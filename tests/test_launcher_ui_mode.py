@@ -79,7 +79,9 @@ $vars | ConvertTo-Json -Compress
             shutil.copyfile(source,launcher)
             # Exercise the real wrapper with a recording child, without game files.
             (scripts/'run-modded.ps1').write_text('''
-@{mode=(Get-Content -LiteralPath $env:SM2VR_ORDINARY_SHADING_CONTROL).Trim(); path=$env:SM2VR_ORDINARY_SHADING_CONTROL} | ConvertTo-Json -Compress
+$overridePath=$env:SM2VR_DIAG_SHADOW_REFRESH_CONTROL
+$overrideMode=if($overridePath){(Get-Content -LiteralPath $overridePath).Trim()}
+@{mode=(Get-Content -LiteralPath $env:SM2VR_ORDINARY_SHADING_CONTROL).Trim(); path=$env:SM2VR_ORDINARY_SHADING_CONTROL; overrideMode=$overrideMode; overridePath=$overridePath} | ConvertTo-Json -Compress
 ''',encoding='utf-8')
             for flags,expected in (([],'light_union_shadow_refresh'),(['-ShadingControl'],'none'),
                                    (['-NativeShadows'],'light_union')):
@@ -88,6 +90,13 @@ $vars | ConvertTo-Json -Compress
                 actual=json.loads(result.stdout)
                 self.assertEqual(actual['mode'],expected)
                 self.assertTrue(Path(actual['path']).is_absolute())
+                self.assertIsNone(actual['overridePath'])
+            diagnostic=subprocess.run([pwsh(),'-NoProfile','-File',str(launcher),'-ShadowRefreshControl'],capture_output=True,text=True,timeout=10)
+            self.assertEqual(diagnostic.returncode,0,diagnostic.stderr)
+            actual=json.loads(diagnostic.stdout)
+            self.assertEqual(actual['mode'],'light_union_shadow_refresh')
+            self.assertEqual(actual['overrideMode'],'auto')
+            self.assertEqual(Path(actual['overridePath']),Path(actual['path']).with_name('shadow_refresh.txt'))
             for flags,message in ((['-NativeShadows','-ShadingControl'],'-NativeShadows is implied by -ShadingControl'),):
                 conflict=subprocess.run([pwsh(),'-NoProfile','-File',str(launcher),*flags],capture_output=True,text=True,timeout=10)
                 self.assertNotEqual(conflict.returncode,0)

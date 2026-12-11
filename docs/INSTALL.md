@@ -8,9 +8,9 @@ problems. Developers building from source: [DEVELOPING.md](DEVELOPING.md).
 - **Space Marine 2 on Steam**, on the exact game version the release supports. The installer
   window checks it. Steam updates the game on its own, and the mod refuses to start on a version
   it doesn't know (its hooks are tied to one build), so after a game patch you wait for a mod
-  update. There's no way to roll the game back. Supported now: **patch 16.0**, the Steam build of
-  27 November 2026 (`CLIENT 16.0.PATCH.1533309` in the window title, `Retail.exe` timestamp
-  `0x6afcca92`).
+  update. There's no way to roll the game back. Supported now: **patch 16.1**, the Steam build of
+  9 December 2026 (`CLIENT 16.1.PATCH.1573851` in the window title, `Retail.exe` timestamp
+  `0x6b0f432c`).
 - **A PC VR headset with SteamVR set as the OpenXR runtime.** It's been played on a Valve Index,
   and a little on a Meta Quest 3 over Steam Link. OpenXR is the default and should reach other
   headsets through SteamVR.
@@ -97,7 +97,7 @@ It's playable, not finished. What you'll most likely hit:
 **Left-handed?** Set **Main hand** in the SM2VR app before you press Play. Weapons, holsters,
 gestures and buttons change sides ([LEFT_HANDED](LEFT_HANDED.md)).
 
-**Comfort.** The body turns with your head and you move with the stick, with snap turn. Walking
+**Comfort.** The body turns with your head and you move with the stick, with snap turn (or smooth turn: the app's Turning box). Walking
 around your room moves the Marine too. Against a wall the Marine stops and your view stops soon
 after, while your head carries on: step back. If you get motion sick easily, start with short
 sessions, or try the chase camera. To turn room walking off, set `room_enabled=0` in

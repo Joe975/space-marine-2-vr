@@ -36,14 +36,14 @@ from pathlib import Path
 
 # Events kept from cpu_trace.csv (a long run has millions of rows).
 SPANS = {
-    "present_hook", "pair_submitted", "stereo_hold", "wall_clock", "trace_writer_cpu", "trace_rows",
+    "present_hook", "pair_submitted", "ordinary_submit_accepted_cpu", "stereo_hold", "wall_clock", "trace_writer_cpu", "trace_rows",
     "thread_cpu_simulation", "thread_cpu_render", "thread_cpu_present", "process_cpu", "system_cpu_busy",
     "ordinary_dispatch_total_cpu", "ordinary_dispatch_native_cpu", "ordinary_dispatch_thread_cpu",
     "ordinary_scene_left_cpu", "ordinary_scene_right_cpu", "ordinary_scene_left_thread_cpu", "ordinary_scene_right_thread_cpu",
     "ordinary_temporal_total_cpu", "ordinary_temporal_native_cpu", "ordinary_sdk_total_cpu", "ordinary_sdk_native_cpu",
     "ordinary_colour_total_cpu", "ordinary_colour_native_cpu", "ordinary_bloom_selector_cpu",
     "inline_copy_finish_cpu", "ordinary_tracking_and_lock_cpu",
-    "scene_left_depth_ready_cpu", "scene_right_depth_ready_cpu",
+    "scene_left_depth_ready_cpu", "scene_right_depth_ready_cpu", "shadow_prepare_left_cpu", "shadow_prepare_right_cpu",
     "pcl_simulation_start", "pcl_simulation_end", "pcl_render_submit_start", "pcl_render_submit_end",
     "openxr_wait_frame_cpu", "openxr_begin_frame_cpu", "openxr_end_frame_cpu", "openxr_pair_cpu",
 }
@@ -85,11 +85,13 @@ def median(values):
     return statistics.median(values) if values else None
 
 
-def percentile(values, fraction):
-    if not values:
-        return None
-    ordered = sorted(values)
-    return ordered[min(len(ordered) - 1, int(fraction * len(ordered)))]
+def interval_metrics(events):
+    intervals = sorted(later[0] - earlier[0] for earlier, later in zip(events, events[1:]))
+    metrics = {"median": median(intervals)}
+    for percentile in (90, 95, 99):
+        index = min(len(intervals) - 1, int((percentile / 100) * len(intervals)))
+        metrics[f"p{percentile}"] = intervals[index] if intervals else None
+    return metrics
 
 
 def ratio(a, b):
@@ -290,19 +292,21 @@ def render_submit_ms(trace, start, end):
     return median(durations)
 
 
-def window_metrics(trace, start, end, presentmon=None, gpu_log=None, samplers=None, unix_offset=None):
+def window_metrics(trace, start, end, presentmon=None, gpu_log=None, samplers=None, unix_offset=None, *, mode="stereo"):
     seconds = (end - start) / 1000
     presents = trace.between("present_hook", start, end)
-    intervals = [b[0] - a[0] for a, b in zip(presents, presents[1:])]
-    frame_ms = median(intervals)
+    frame_intervals = interval_metrics(presents)
+    frame_ms = frame_intervals["median"]
     dispatches = trace.between("ordinary_dispatch_native_cpu", start, end)
     frames = len(dispatches)
-    pairs = trace.between("pair_submitted", start, end)
+    # The runtime also reports two images for each flat-panel transfer during mono hold.
+    pairs = trace.between("pair_submitted", start, end) if mode == "stereo" else []
     metrics = {
         "seconds": round(seconds, 3),
         "game_fps": len(presents) / seconds if seconds else None,
-        "frame_ms": {"median": frame_ms, "p90": percentile(intervals, .9)},
+        "frame_ms": frame_intervals,
         "fresh_pairs_per_s": len(pairs) / seconds if seconds else None,
+        "fresh_pair_interval_ms": interval_metrics(pairs),
         "pose_age_ms_median": median([p[2] for p in pairs]),
         "dispatches_per_s": frames / seconds if seconds else None,
     }
@@ -355,6 +359,12 @@ def window_metrics(trace, start, end, presentmon=None, gpu_log=None, samplers=No
         "depth_ready_fence_ms": per_frame(trace, ["scene_left_depth_ready_cpu", "scene_right_depth_ready_cpu"], start, end, frames),
         "scene_waits_ms": {name: per_frame(trace, [name], start, end, frames, trace.waits) for name in waits},
     }
+    for eye in ("left", "right"):
+        spans = trace.between(f"shadow_prepare_{eye}_cpu", start, end)
+        metrics["dispatch"][f"{eye}_shadow_prepare"] = {
+            "wall_ms_per_dispatch": sum(span[1] for span in spans) / frames if spans and frames else None,
+            "refresh_args": dict(Counter(int(span[2]) for span in spans)),
+        }
     fence = (metrics["dispatch"]["depth_ready_fence_ms"] or 0) + sum(v or 0 for v in metrics["dispatch"]["scene_waits_ms"].values())
     metrics["dispatch"]["native_fences_ms"] = fence if frames else None
     # The mod's own time per frame: the Present hook plus each wrapper's time outside its native call.
@@ -441,6 +451,14 @@ def second_states(trace):
         index = int((start - begin) // 1000)
         if 0 <= index < count:
             pairs[index] += 1
+    # Runtime transfers also count the flat loading/pause panel. Require the
+    # native stereo producer, or right-eye work when detailed probes are absent.
+    stereo_work = [False] * count
+    native_pairs = trace.events.get("ordinary_submit_accepted_cpu") or trace.events.get("ordinary_scene_right_cpu", [])
+    for start, _, _, _ in native_pairs:
+        index = math.floor((start - begin) / 1000)
+        if 0 <= index < count:
+            stereo_work[index] = True
     hold_rows = trace.events.get("stereo_hold", [])
     hold_starts = [r[0] for r in hold_rows]
     states = []
@@ -453,7 +471,7 @@ def second_states(trace):
         mode = None
         # A second in which the hold changed belongs to neither mode.
         if seen[index] and gameplay[index] and held == held_at(at + 999):
-            mode = "mono" if held else "stereo" if pairs[index] else None
+            mode = "mono" if held else "stereo" if pairs[index] and stereo_work[index] else None
         states.append((at, mode))
     return states
 
@@ -517,7 +535,7 @@ def analyze(directory: Path, windows=(), min_seconds=20):
               "inputs": {"presentmon": presentmon is not None, "gpu_log": gpu_log is not None, "samplers": sorted(samplers)},
               "windows": []}
     for a, b, mode, label in chosen:
-        metrics = window_metrics(trace, a, b, presentmon, gpu_log, samplers, offset)
+        metrics = window_metrics(trace, a, b, presentmon, gpu_log, samplers, offset, mode=mode)
         code, sentence = verdict(metrics)
         report["windows"].append({"label": label, "mode": mode, "qpc_start_ms": a, "qpc_end_ms": b,
                                   "local_start": local_clock(a, offset), "local_end": local_clock(b, offset),

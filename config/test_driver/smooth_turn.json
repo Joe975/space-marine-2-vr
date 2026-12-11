@@ -1,0 +1,12 @@
+{
+  "description": "Smooth turn: full right for 3 s (360 deg at 120 deg/s), rest, then walk forward turning left at 0.6 for 3 s (180 deg), rest.",
+  "duration_ms": 9000,
+  "frames": [
+    {"ms": 0},
+    {"ms": 1000, "turn": 1},
+    {"ms": 4000},
+    {"ms": 5000, "move": [0, 1], "turn": -0.6},
+    {"ms": 8000},
+    {"ms": 9000}
+  ]
+}

@@ -1,4 +1,5 @@
 #include "VrSession.h"
+#include "OrdinaryBridgeCompletionProbe.h"
 #include "SceneMode.h"
 #include "PerformanceTrace.h"
 #include <algorithm>
@@ -12,7 +13,31 @@ VrSession::~VrSession() {
         for (auto& pending : m_pending) { retained->push_back(std::move(pending)); }
     }
 }
-void VrSession::invalidate() { m_support_contact.reset(); m_reference.reset(); m_relative_controllers={}; m_fingers={}; m_swing_pose.reset();m_swing.reset();m_holster.reset();m_left_pose.reset();m_left_motion.reset();m_two_handed.reset();m_gun_gate.reset();m_power_trigger.reset();m_left_push.reset();m_guard.reset();m_grenade.reset();m_throw_aim.reset(); m_rig = vr_camera::IDENTITY; m_eyes.clear();m_ordinary_frames.clear(); ++m_epoch; ++m_reference_epoch; }
+void VrSession::invalidate() { m_support_contact.reset(); m_reference.reset(); m_relative_controllers={}; m_fingers={}; m_swing_pose.reset();m_swing.reset();m_holster.reset();m_left_pose.reset();m_left_motion.reset();m_two_handed.reset();m_gun_gate.reset();m_power_trigger.reset();m_left_push.reset();m_guard.reset();m_grenade.reset();m_throw_aim.reset(); m_rig = vr_camera::IDENTITY; invalidate_eye_frames(); ++m_reference_epoch; }
+void VrSession::invalidate_eye_frames() {
+    cancel_queued_ordinary_locked();
+    m_eyes.clear();
+    m_ordinary_frames.clear();
+    ++m_epoch;
+}
+namespace {
+void trace_early_ordinary(const char* name,const EyeTextureCapture::Pair& pair) {
+    if(PerformanceTrace::get().probes())
+        PerformanceTrace::get().record(name,PerformanceTrace::now_ms(),0,double(pair.left.metadata.render_id));
+}
+}
+void VrSession::cancel_queued_ordinary() {
+    std::lock_guard lock{m_mutex};cancel_queued_ordinary_locked();
+}
+void VrSession::cancel_queued_ordinary_locked() {
+    if(!m_worker) return;
+    std::lock_guard lock{m_worker->mutex};
+    ++m_worker->ready_generation;
+    if(m_worker->queued && m_worker->queued->ready_deadline!=std::chrono::steady_clock::time_point{}) {
+        trace_early_ordinary("xr_early_invalidated",m_worker->queued->pair);
+        m_worker->queued.reset();
+    }
+}
 void VrSession::enable(bool enabled) {
     std::lock_guard lock{m_mutex};
     if (m_enabled == enabled) { return; }
@@ -47,11 +72,7 @@ void VrSession::collect_worker_locked() {
     bool failed{};
     {
         auto& w=*m_worker; std::lock_guard lock{w.mutex};
-        while(!w.pending.empty()) {
-            const auto completed=w.pending.front().fence->GetCompletedValue();
-            if(completed==UINT64_MAX || completed<w.pending.front().value) break;
-            w.pending.pop_front();
-        }
+        retire_pending(w.pending);
         failed=w.failed;
     }
     if(failed) { stop_worker_locked(); m_failed=true; invalidate(); m_backend->stop(); m_started=false; }
@@ -66,17 +87,45 @@ void VrSession::worker_loop(Worker& w) {
         std::optional<Worker::Job> job;
         {
             std::unique_lock lock{w.mutex};
-            // Wakes for a pair, else every 5 ms to keep the runtime's events flowing.
-            w.wake.wait_for(lock,std::chrono::milliseconds(5),[&]{return w.stop || (w.queued && !w.failed);});
+            // Use the existing event wake to check both copy fences without blocking the producer.
+            const auto ready=[&]{
+                if(!w.queued || w.failed) return false;
+                const auto deadline=w.queued->ready_deadline;
+                if(deadline==std::chrono::steady_clock::time_point{}) return true;
+                if(std::chrono::steady_clock::now()>deadline) {
+                    trace_early_ordinary("xr_early_expired",w.queued->pair);
+                    w.queued.reset();return false;
+                }
+                if(!w.queued->pair.left.ready() || !w.queued->pair.right.ready()) return false;
+                if(!w.queued->defer_when_full) return true;
+                retire_pending(w.pending);
+                if(w.pending.size()<2) return true;
+                if(!w.queued->reported_capacity_wait) {
+                    trace_early_ordinary("xr_early_waiting_capacity",w.queued->pair);
+                    w.queued->reported_capacity_wait=true;
+                }
+                return false;
+            };
+            w.wake.wait_for(lock,std::chrono::milliseconds(5),[&]{return w.stop || ready();});
             if(w.stop) return;
             if(w.failed) continue; // The session stops this thread at its next poll.
-            if(w.queued) { job=std::move(w.queued); w.queued.reset(); w.busy=true; }
+            if(ready()) { job=std::move(w.queued); w.queued.reset(); w.busy=true; }
         }
         auto result=VrBackend::Transfer::skipped; double cpu_ms{}; HRESULT signaled{S_OK}; uint64_t value{};
         const auto step=[&]{
+            if(OrdinaryBridgeCompletionProbe::enabled())OrdinaryBridgeCompletionProbe::get().poll();
             m_backend->tick();
             if(!job) return;
             const auto start=std::chrono::steady_clock::now();
+            if(job->ready_deadline!=std::chrono::steady_clock::time_point{}) {
+                std::lock_guard lock{w.mutex};
+                if(w.stop || job->ready_generation!=w.ready_generation || start>job->ready_deadline) {
+                    trace_early_ordinary(start>job->ready_deadline?"xr_early_expired":"xr_early_invalidated",job->pair);
+                    w.busy=false;job.reset();return;
+                }
+                job->now=start;
+                trace_early_ordinary("xr_early_worker_take",job->pair);
+            }
             result=m_backend->transfer(job->pair,job->queue.Get());
             cpu_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
             {
@@ -100,12 +149,13 @@ void VrSession::worker_loop(Worker& w) {
         w.oldest_pose_age_ms=std::chrono::duration<double,std::milli>(job->now-std::min(left,right)).count();
     }
 }
-void VrSession::retire() {
-    while (!m_pending.empty()) {
-        const auto& pending = m_pending.front();
+void VrSession::retire() { retire_pending(m_pending); }
+void VrSession::retire_pending(std::deque<Pending>& leases) {
+    while (!leases.empty()) {
+        const auto& pending = leases.front();
         const auto completed = pending.fence->GetCompletedValue();
         if (completed == UINT64_MAX || completed < pending.value) { break; }
-        m_pending.pop_front();
+        leases.pop_front();
     }
 }
 void VrSession::poll(std::chrono::steady_clock::time_point now,ID3D12CommandQueue* queue) {
@@ -493,7 +543,9 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
     if(sample) sample->left_push=pushed;
     if(sample) m_combat.update(*sample,secondary_equipped,supporting,now,loadout_unknown);else m_combat.reset();
     m_guard_guide.update(m_guard.settings(),{false,m_guard_enabled,sword,gestures_allowed,m_guard.snapshot(),left_fresh?VrGuardGuide::measure(*left_head,*zone_left):std::nullopt},now);
+    const auto snaps_before=input.snapshot(now).snaps;
     const auto delta = input.update(sample,heading,foreground,now,native_look);
+    const bool snapped=input.snapshot(now).snaps!=snaps_before;
     update_sprint_camera(input,now);
     if(vr_trace::Recorder::get().enabled()) trace_input_locked(input,now,sample,raw_sample,supporting,two_handed,false);
     if (delta == 0) { return; }
@@ -503,8 +555,12 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
     turn[12] = head[12]-(head[12]*cosine-head[14]*sine);
     turn[14] = head[14]-(head[12]*sine+head[14]*cosine);
     m_rig = vr_camera::multiply(m_rig,turn);
+    // A smooth turn step (VrControllerInput::SMOOTH_*) is a degree or two: frames in flight carry
+    // their own rig in their eyes and hands, so showing one rendered before the step only delays
+    // the turn by a frame. Swing, holster and two-hand state read raw tracking, not the rig.
+    if(!snapped) { ++m_smooth_turn_steps;return; }
     m_swing.reset();m_swing_pose.reset();m_holster.reset();
-    m_eyes.clear();m_ordinary_frames.clear(); ++m_epoch; // Keep head reference; discard images rendered before this snap.
+    invalidate_eye_frames(); // Keep head reference; discard images rendered before this snap.
 }
 void VrSession::trace_input_locked(const VrControllerInput& input,std::chrono::steady_clock::time_point now,const std::optional<VrControllerSample>& sample,
     const std::optional<VrControllerSample>& raw_sample,bool supporting,bool two_handed,bool menu) {
@@ -589,7 +645,7 @@ void VrSession::poll_viewer(VrControllerInput& input,bool foreground,std::chrono
             const auto pose=vr_camera::multiply(*m_relative_controllers[hand],m_rig);rig.hands[hand]=vr_viewer::Vec{pose[12],pose[13],pose[14]};
         }
         if(raw) {const auto grips=vr_hand::physical_grips(raw->parry,raw->melee,m_left_handed);rig.left_grip=grips[0];rig.right_grip=grips[1];rig.move_x=raw->move_x;rig.move_y=raw->move_y;rig.turn_x=raw->turn_x;rig.turn_y=raw->turn_y;rig.preset=raw->fire;}
-        rig.snap_degrees=input.snapshot(now).snap_degrees;
+        {const auto pad=input.snapshot(now);rig.snap_degrees=pad.snap_degrees;rig.smooth_turn=pad.smooth_turn;rig.smooth_degrees_per_second=pad.smooth_degrees_per_second;}
         m_viewer.update(rig,std::chrono::duration<float>(now-m_viewer_polled).count());
     }
     m_viewer_polled=now;
@@ -752,7 +808,7 @@ bool VrSession::OrdinaryFrame::valid_at(std::chrono::steady_clock::time_point no
     return valid_at(now,std::chrono::milliseconds(100));
 }
 bool VrSession::OrdinaryFrame::valid_for_submission(std::chrono::steady_clock::time_point now)const{
-    return valid_at(now,std::chrono::milliseconds(250));
+    return valid_at(now,SUBMISSION_MAX_AGE);
 }
 bool VrSession::OrdinaryFrame::valid_at(std::chrono::steady_clock::time_point now,std::chrono::milliseconds max_age)const{
     const auto& left=eyes[0];const auto& right=eyes[1];
@@ -812,12 +868,33 @@ bool VrSession::submit(const EyeTextureCapture::Pair& pair,ID3D12CommandQueue* q
 }
 bool VrSession::submit_ordinary(const OrdinaryImages& ordinary,ID3D12CommandQueue* queue,std::chrono::steady_clock::time_point now) {
     std::lock_guard lock{m_mutex};retire();collect_worker_locked();
-    const auto refuse=[&](size_t reason){++m_statistics.ordinary_refusals[reason];return false;};
-    if(m_render_path!=RenderPath::ordinary || !m_enabled || !m_started || m_failed || !queue || (ordinary.queue && ordinary.queue.Get()!=queue) || in_flight_locked()>=2 || !ordinary.dispatch)return refuse(0);
+    return submit_ordinary_locked(ordinary,queue,now,std::nullopt);
+}
+bool VrSession::queue_ordinary_when_ready(const OrdinaryImages& ordinary,ID3D12CommandQueue* queue,ReadyAdmission admission,std::chrono::steady_clock::time_point now) {
+    std::lock_guard lock{m_mutex};retire();collect_worker_locked();
+    trace_early_ordinary("xr_early_offer",ordinary.images);
+    if(!m_worker || !ordinary.images.left.metadata.native_hud || !ordinary.images.right.metadata.native_hud ||
+       ordinary.images.left.metadata.screen_menu || ordinary.images.right.metadata.screen_menu) {
+        trace_early_ordinary("xr_early_refused_validation",ordinary.images);
+        return false;
+    }
+    return submit_ordinary_locked(ordinary,queue,now,admission);
+}
+bool VrSession::submit_ordinary_locked(const OrdinaryImages& ordinary,ID3D12CommandQueue* queue,std::chrono::steady_clock::time_point now,std::optional<ReadyAdmission> admission) {
+    const auto refuse=[&](size_t reason,const char* event="xr_early_refused_validation"){
+        ++m_statistics.ordinary_refusals[reason];
+        if(admission)trace_early_ordinary(event,ordinary.images);
+        return false;
+    };
+    if(m_render_path!=RenderPath::ordinary || !m_enabled || !m_started || m_failed || !queue || (ordinary.queue && ordinary.queue.Get()!=queue) || !ordinary.dispatch)return refuse(0);
+    const bool defer=admission==ReadyAdmission::deferred;
+    // Inherited leases are kept by the session. The worker cannot retire them itself.
+    if(defer?!m_pending.empty():in_flight_locked()>=2)return refuse(0,"xr_early_refused_capacity");
     const auto& pair=ordinary.images;const auto& left=pair.left;const auto& right=pair.right;
     m_statistics.ordinary_generations={left.generation,right.generation};
     m_statistics.ordinary_pose_age_ms=std::chrono::duration<double,std::milli>(now-left.metadata.pose_captured).count();
-    if(!left.ready() || !right.ready() || !left.generation || left.generation!=right.generation || left.metadata.eye!=0 || right.metadata.eye!=1 ||
+    if(!left.texture() || !right.texture() || !left.fence || !right.fence || !left.fence_value || !right.fence_value ||
+       (!admission && (!left.ready() || !right.ready())) || !left.generation || left.generation!=right.generation || left.metadata.eye!=0 || right.metadata.eye!=1 ||
        left.metadata.render_id!=right.metadata.render_id || left.metadata.game_token!=right.metadata.game_token ||
        left.metadata.render_id<=m_last_submitted || left.texture()==right.texture())return refuse(1);
     const auto issued=std::ranges::find(m_ordinary_frames,left.metadata.render_id,&OrdinaryFrame::render_id);
@@ -828,7 +905,8 @@ bool VrSession::submit_ordinary(const OrdinaryImages& ordinary,ID3D12CommandQueu
         if(!meta.tracked_stereo || meta.screen_menu!=left.metadata.screen_menu || meta.tracking_epoch!=m_epoch || eye.tracking_epoch!=meta.tracking_epoch ||
            meta.pose_captured!=eye.captured || meta.runtime_head!=eye.runtime_head || meta.runtime_eye_to_head!=eye.runtime_eye_to_head)return refuse(4);
     }
-    const bool sent=transfer_images(pair,queue,now);
+    const auto deadline=admission?issued->eyes[0].captured+OrdinaryFrame::SUBMISSION_MAX_AGE:std::chrono::steady_clock::time_point{};
+    const bool sent=transfer_images(pair,queue,now,deadline,defer);
     if(sent)m_panel_over_stereo_until=left.metadata.screen_menu?now+std::chrono::milliseconds(250):std::chrono::steady_clock::time_point{};
     return sent;
 }
@@ -860,25 +938,43 @@ bool VrSession::submit_menu(const EyeTextureCapture::Pair& pair,ID3D12CommandQue
     if(sent)m_menu_input_until=now+std::chrono::milliseconds(250);
     return sent;
 }
-bool VrSession::transfer_images(const EyeTextureCapture::Pair& pair,ID3D12CommandQueue* queue,std::chrono::steady_clock::time_point now) {
+bool VrSession::transfer_images(const EyeTextureCapture::Pair& pair,ID3D12CommandQueue* queue,std::chrono::steady_clock::time_point now,
+    std::chrono::steady_clock::time_point ready_deadline,bool defer_when_full) {
     const auto& left=pair.left;const auto& right=pair.right;
+    const bool early=ready_deadline!=std::chrono::steady_clock::time_point{};
+    const auto refuse_transfer=[&]{
+        if(early)trace_early_ordinary("xr_early_refused_transfer",pair);
+        return false;
+    };
     Microsoft::WRL::ComPtr<ID3D12Device> device;
-    if (FAILED(queue->GetDevice(IID_PPV_ARGS(&device))) || queue->GetDesc().Type != D3D12_COMMAND_LIST_TYPE_DIRECT || device->GetNodeCount() != 1) { return false; }
+    if (FAILED(queue->GetDevice(IID_PPV_ARGS(&device))) || queue->GetDesc().Type != D3D12_COMMAND_LIST_TYPE_DIRECT || device->GetNodeCount() != 1) { return refuse_transfer(); }
     for (const auto* image : {&left,&right}) {
         Microsoft::WRL::ComPtr<ID3D12Device> image_device;
-        if (FAILED(image->texture()->GetDevice(IID_PPV_ARGS(&image_device))) || image_device.Get() != device.Get()) { return false; }
+        if (FAILED(image->texture()->GetDevice(IID_PPV_ARGS(&image_device))) || image_device.Get() != device.Get()) { return refuse_transfer(); }
     }
     const bool queued=m_worker && [&]{std::lock_guard lock{m_worker->mutex};return m_worker->queued.has_value();}();
-    if (m_queue && m_queue.Get() != queue && (in_flight_locked() || queued)) { return false; }
+    if (m_queue && m_queue.Get() != queue && (in_flight_locked() || queued)) { return refuse_transfer(); }
     if (!m_queue || m_queue.Get() != queue) {
         m_queue = queue; m_device = device;
-        if (FAILED(device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&m_fence)))) { m_queue.Reset(); return false; }
+        if (FAILED(device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&m_fence)))) { m_queue.Reset(); return refuse_transfer(); }
         m_tick = 0;
     }
     if (m_worker) {
         // Hand over; the submit thread transfers, leases and counts it. A pair it has not taken yet is replaced.
         auto& w=*m_worker;
-        { std::lock_guard lock{w.mutex}; if (w.queued) { ++w.replaced; } w.queued=Worker::Job{pair,queue,m_fence,now}; }
+        {
+            std::lock_guard lock{w.mutex};
+            if(w.queued && early) {
+                trace_early_ordinary("xr_early_refused_occupied",pair);
+                return false;
+            }
+            if(w.queued) {
+                if(w.queued->ready_deadline!=std::chrono::steady_clock::time_point{})
+                    trace_early_ordinary("xr_early_replaced",w.queued->pair);
+                ++w.replaced;
+            }
+            w.queued=Worker::Job{pair,queue,m_fence,now,ready_deadline,w.ready_generation,defer_when_full};
+        }
         w.wake.notify_one();
         m_last_submitted = right.metadata.render_id;
         return true;
@@ -907,6 +1003,7 @@ std::string VrSession::status() const {
     return !m_enabled ? "disabled" : m_failed ? "submission failed; disable/re-enable to retry: " + m_backend->status() : m_backend->status();
 }
 uint64_t VrSession::epoch() const { std::lock_guard lock{m_mutex}; return m_epoch; }
+uint64_t VrSession::smooth_turn_steps() const { std::lock_guard lock{m_mutex}; return m_smooth_turn_steps; }
 VrSession::Statistics VrSession::statistics() const {
     std::lock_guard lock{m_mutex}; auto out=m_statistics;
     if(m_worker) {

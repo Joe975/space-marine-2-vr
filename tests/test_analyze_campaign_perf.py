@@ -42,8 +42,8 @@ class Run:
                 self.add("scene_left_depth_ready_cpu", t + 2, depth_ready * f, frame_index, RENDER)
             self.add("scene_left_other_wait_cpu", t + 2, 0.01, 0, RENDER)
             self.add("present_hook", t + d + 2, present_hook * f, 1 if gameplay else 3, PRESENT)
-            if not held:
-                self.add("pair_submitted", t + d + 3, 0, 120.0, PRESENT)
+            # The runtime emits the same marker while submitting the mono flat panel.
+            self.add("pair_submitted", t + d + 3, 0, 120.0, PRESENT)
             self.pm.append((t + d + 2, f, f * 0.9, f * 0.1, gpu * f, f * (1 - gpu)))
             t += f
             frame_index += 1
@@ -132,11 +132,35 @@ class CampaignPerfTests(unittest.TestCase):
         self.assertAlmostEqual(m["profiler"]["trace_writer_ms_per_s"], 2.0, places=6)
         self.assertEqual(window["local_start"], datetime.fromtimestamp(UNIX + 3).strftime("%H:%M:%S"))
 
+    def test_fresh_pair_intervals_capture_stalls_between_steady_presents(self):
+        run = Run(seconds=1)
+        run.rows = [
+            row for row in run.rows
+            if row[1] != "pair_submitted" or not BASE + 100 <= row[0] < BASE + 300
+        ]
+        run.write(self.directory)
+        trace = perf.Trace.load(self.directory / "cpu_trace.csv")
+        metrics = perf.window_metrics(trace, BASE, BASE + 1000)
+        self.assertEqual(metrics["frame_ms"], {"median": 40, "p90": 40, "p95": 40, "p99": 40})
+        self.assertEqual(metrics["fresh_pair_interval_ms"], {"median": 40, "p90": 40, "p95": 240, "p99": 240})
+
     def test_missing_inputs_are_null_not_zero(self):
         m = self.only(self.run_fixture(Run(presentmon=False)))["metrics"]
         self.assertIsNone(m["gpu"])
         self.assertIsNone(m["gpu_utilization_nvidia_smi"])
         self.assertNotIn("stacks", m)
+        self.assertIsNone(m["dispatch"]["left_shadow_prepare"]["wall_ms_per_dispatch"])
+
+    def test_shadow_prepare_reports_actual_refresh_arguments_and_wall_time(self):
+        run = Run(seconds=1)
+        run.add("shadow_prepare_left_cpu", BASE + 15, 5.0, 1, RENDER)
+        run.add("shadow_prepare_left_cpu", BASE + 55, 7.5, 0, RENDER)
+        run.add("shadow_prepare_right_cpu", BASE + 25, 2.5, 2, RENDER)
+        run.write(self.directory)
+        trace = perf.Trace.load(self.directory / "cpu_trace.csv")
+        metrics = perf.window_metrics(trace, BASE, BASE + 1000)["dispatch"]
+        self.assertEqual(metrics["left_shadow_prepare"], {"wall_ms_per_dispatch": .5, "refresh_args": {0: 1, 1: 1}})
+        self.assertEqual(metrics["right_shadow_prepare"], {"wall_ms_per_dispatch": .1, "refresh_args": {2: 1}})
 
     def test_flat_and_stereo_windows(self):
         # 30 s stereo, 30 s mono hold, 30 s stereo: seconds holding a change and the 3 s after it are dropped.
@@ -146,6 +170,7 @@ class CampaignPerfTests(unittest.TestCase):
         mono = [w for w in report["windows"] if w["mode"] == "mono"][0]["metrics"]
         self.assertAlmostEqual(mono["game_fps"], 50.0, delta=1)
         self.assertEqual(mono["fresh_pairs_per_s"], 0)
+        self.assertEqual(mono["fresh_pair_interval_ms"], {"median": None, "p90": None, "p95": None, "p99": None})
         flat = report["flat_vs_vr"]
         self.assertAlmostEqual(flat["flat_fps"], 50.0, delta=1)
         self.assertAlmostEqual(flat["vr_pairs_per_s"], 25.0, delta=0.5)
@@ -153,6 +178,16 @@ class CampaignPerfTests(unittest.TestCase):
 
     def test_paused_or_menu_seconds_are_not_windows(self):
         self.assertEqual(self.run_fixture(Run(gameplay=False))["windows"], [])
+
+    def test_flat_panel_transfers_do_not_create_stereo_windows(self):
+        run = Run(seconds=60)
+        run.rows = [
+            row for row in run.rows
+            if row[1] != "ordinary_scene_right_cpu" or row[0] >= BASE + 25_000
+        ]
+        stereo = self.only(self.run_fixture(run))
+        self.assertGreaterEqual(stereo["qpc_start_ms"], BASE + 27_000)
+        self.assertLess(stereo["qpc_start_ms"], BASE + 29_000)
 
     def test_wall_clock_window(self):
         run = Run(seconds=90, mono=[(30, 60)])

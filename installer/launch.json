@@ -19,5 +19,7 @@
   "photo_native_pose": false,
   "thumbs_up": "play",
   "trace": false,
-  "snap_degrees": 30
+  "snap_degrees": 30,
+  "turn": "snap",
+  "smooth_turn_speed": 120
 }

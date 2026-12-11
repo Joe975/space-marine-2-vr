@@ -95,6 +95,9 @@ public:
         float left_grip{},right_grip{};
         float move_x{},move_y{},turn_x{},turn_y{};
         float snap_degrees{30};
+        // Smooth turn, as in first person (VrControllerInput::SMOOTH_*): past the dead zone the
+        // right stick turns at up to this rate instead of snapping.
+        bool smooth_turn{};float smooth_degrees_per_second{120};
         float preset{}; // right trigger: a press cycles the scale presets
     };
     enum class Grab {none,left,right,both};
@@ -200,15 +203,26 @@ private:
             {step[1]+=std::copysign((std::min(std::abs(in.turn_y),1.f)-.3f)/.7f,in.turn_y)*m_settings.vertical_metres_per_second*seconds;m_state.grounded=false;}
         const auto moved=vr_viewer::direction(m_state.anchor,step);
         for(int j=0;j<3;++j) m_state.anchor[12+j]+=m_state.units_per_metre*moved[j];
-        if(!std::isfinite(in.turn_x) || std::abs(in.turn_x)<=.3f) m_snap_ready=true;
-        else if(m_snap_ready && std::abs(in.turn_x)>=.7f && std::isfinite(in.snap_degrees)) {
-            // Turn about the head, so the head keeps its place in the world.
-            const auto pivot=vr_viewer::translation(in.head);const auto target=vr_viewer::world(m_state.anchor,m_state.units_per_metre,pivot);
-            auto anchor=vr_viewer::turned(m_state.anchor,std::copysign(in.snap_degrees*.01745329252f,in.turn_x));
-            Matrix level{};if(vr_camera::level_anchor(anchor,level,false)) anchor=level;
-            vr_viewer::place(anchor,m_state.units_per_metre,pivot,target);
-            m_state.anchor=anchor;m_snap_ready=false;++m_state.snaps;
+        if(in.smooth_turn) {
+            m_snap_ready=false;
+            const float past=std::isfinite(in.turn_x)?std::abs(std::clamp(in.turn_x,-1.f,1.f))-SMOOTH_DEADZONE:0;
+            if(past>0 && std::isfinite(in.smooth_degrees_per_second))
+                turn_about_head(in.head,std::copysign(past/(1-SMOOTH_DEADZONE)*in.smooth_degrees_per_second*.01745329252f*std::min(seconds,.05f),in.turn_x));
         }
+        else if(!std::isfinite(in.turn_x) || std::abs(in.turn_x)<=.3f) m_snap_ready=true;
+        else if(m_snap_ready && std::abs(in.turn_x)>=.7f && std::isfinite(in.snap_degrees)) {
+            turn_about_head(in.head,std::copysign(in.snap_degrees*.01745329252f,in.turn_x));
+            m_snap_ready=false;++m_state.snaps;
+        }
+    }
+    static constexpr float SMOOTH_DEADZONE=.2f;
+    // Turn about the head, so the head keeps its place in the world.
+    void turn_about_head(const Matrix& head,float radians) {
+        const auto pivot=vr_viewer::translation(head);const auto target=vr_viewer::world(m_state.anchor,m_state.units_per_metre,pivot);
+        auto anchor=vr_viewer::turned(m_state.anchor,radians);
+        Matrix level{};if(vr_camera::level_anchor(anchor,level,false)) anchor=level;
+        vr_viewer::place(anchor,m_state.units_per_metre,pivot,target);
+        m_state.anchor=anchor;
     }
     // Hold the world floor at the physical floor: anchor.y + scale*room_y == world_y.
     void ground() {
@@ -266,7 +280,10 @@ public:
     struct Step {uint16_t buttons{};Clock::time_point until{};Outcome outcome{Outcome::none};};
     static bool photo(uint32_t flags) {return (flags&PHOTO) && !(flags&MENU);}
     static bool pause(uint32_t flags) {return (flags&PAUSE_MENU)==PAUSE_MENU;}
-    static bool gameplay(uint32_t flags) {return !(flags&(MENU|PHOTO));}
+    // Exactly 0x800 is the walkable Battle Barge: after a load the game keeps publishing it until a
+    // pause menu opens and closes, so photo mode refused every hold there until then (Joe, 11 Dec;
+    // GAME_AUTOMATION.md, 27 Oct). 0xc00 (still paused from the load) and the title (0x1800) stay out.
+    static bool gameplay(uint32_t flags) {return !(flags&(MENU|PHOTO)) || flags==MENU;}
     static const char* name(State state) {
         switch(state) {case State::off:return "off";case State::resuming:return "resuming";case State::releasing:return "releasing";
             case State::opening_pause:return "opening_pause";case State::opening_photo:return "opening_photo";

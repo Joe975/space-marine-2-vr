@@ -191,7 +191,7 @@ class LaunchFlagDriftTests(unittest.TestCase):
         for name, rows in flags_switches().items():
             if key := rows[0][3].strip('`'):
                 by_key.setdefault(key, []).append((name, rows[0][1]))
-        self.assertEqual(sorted(by_key), sorted(set(profile) - {'schema', 'snap_degrees'}),
+        self.assertEqual(sorted(by_key), sorted(set(profile) - {'schema', 'snap_degrees', 'smooth_turn_speed'}),
                          'every launch.json key has its launcher switch in docs/FLAGS.md')
         text = LAUNCHER.read_text(encoding='utf-8')
         for key, value in profile.items():
@@ -275,6 +275,19 @@ class LauncherFlagTests(unittest.TestCase):
             printed = run_ps(root / 'scripts' / LAUNCHER.name, '-Controls', '-Gestures', '-Tag', 'flags', '-PrintEnv')
             self.assertEqual(printed.returncode, 0, printed.stderr)
             self.assertNotIn('verdict', printed.stdout, '-PrintEnv prints only the environment')
+            self.assertNotIn('SM2VR_ORDINARY_HANDOFF_CONTROL', json.loads(printed.stdout))
+            for switch, mode in (('-HandoffControl', 'present'), ('-EarlyOpenXrHandoff', 'xr_ready')):
+                with self.subTest(handoff=switch):
+                    self.assertIn(switch, flags('-Controls', '-Gestures', switch)['diagnostics'])
+                    result = run_ps(root / 'scripts' / LAUNCHER.name, '-Controls', switch, '-Tag', 'flags', '-PrintEnv')
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    control = Path(json.loads(result.stdout)['SM2VR_ORDINARY_HANDOFF_CONTROL'])
+                    self.assertEqual(control.read_text(encoding='ascii').strip(), mode)
+            for switches in (('-Runtime', 'OpenVR'), ('-NoOpenXrSubmitThread',), ('-NoCompactHud',)):
+                with self.subTest(incompatible=switches):
+                    result = run_ps(root / 'scripts' / LAUNCHER.name, '-Controls', '-EarlyOpenXrHandoff', *switches, '-PrintEnv')
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('-EarlyOpenXrHandoff needs', result.stderr)
 
     def test_launcher_refuses_a_controls_pack_of_another_button_layout(self):
         # A rebuilt DLL over an old pack puts interact on the trackpad. run-modded.ps1 stays out of this

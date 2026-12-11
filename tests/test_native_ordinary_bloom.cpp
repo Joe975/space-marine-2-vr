@@ -10,6 +10,8 @@
 #include "NativeOrdinaryReflectionSelection.h"
 #include "NativeOrdinaryShadowFit.h"
 #include "NativeOrdinaryShadowCache.h"
+#include "NativeShadowAtlasProbe.h"
+#include "OrdinaryBridgeCompletionProbe.h"
 #include "NativeOrdinaryShadowLights.h"
 #include "NativeOcclusionHarvestOnce.h"
 #include "NativeOrdinaryLightSection.h"
@@ -114,7 +116,13 @@ __declspec(noinline)void selection_native(uintptr_t a,uintptr_t b,uintptr_t view
 __declspec(noinline)void invoke_selection(NativeOrdinaryReflectionSelection::Native volatile fn,uintptr_t block,uintptr_t view,uintptr_t owner){fn(block,22,view,44,owner);volatile auto used=selection_calls;(void)used;}
 unsigned shadow_fit_calls{};std::array<uintptr_t,6> shadow_fit_args{};std::function<void()> shadow_fit_between;
 unsigned shadow_cache_calls{};std::array<uintptr_t,6> shadow_cache_args{};
-__declspec(noinline)void shadow_cache(uintptr_t light,uintptr_t view,uintptr_t count,int32_t quality,uint8_t special,uint8_t refresh){++shadow_cache_calls;shadow_cache_args={light,view,count,uintptr_t(quality),special,refresh};}
+bool shadow_cache_simulate_fit{};
+__declspec(noinline)void shadow_cache(uintptr_t light,uintptr_t view,uintptr_t count,int32_t quality,uint8_t special,uint8_t refresh){
+    ++shadow_cache_calls;shadow_cache_args={light,view,count,uintptr_t(quality),special,refresh};
+    if(shadow_cache_simulate_fit){
+        put(count,0,int32_t(1));put(light,0x109,uint8_t(refresh!=0));put(light,0x10c,uint32_t(0));
+    }
+}
 unsigned shadow_lights_calls{};std::array<uintptr_t,4> shadow_lights_args{};
 __declspec(noinline)void shadow_lights(uintptr_t owner,int32_t slot,uint8_t a,uint8_t b){++shadow_lights_calls;shadow_lights_args={owner,uintptr_t(slot),a,b};}
 __declspec(noinline)void invoke_shadow_lights(NativeOrdinaryShadowLights::Native volatile fn,uintptr_t owner,int32_t slot){fn(owner,slot,5,6);volatile auto used=shadow_lights_calls;(void)used;}
@@ -214,7 +222,7 @@ void harvest_once(){
     // Second camera's light queries take the plain proxy test (NativeSecondCameraPlainLightTest.h).
     using P=NativeSecondCameraPlainLightTest;
     require(P::parse("plain")==P::Mode::plain && P::parse("native\r")==P::Mode::native && !P::parse("plai"),"plain-test control words");
-    require(P::prepare_rva(game_build::REFERENCE_EXE)==0x1efae60 && P::prepare_rva(0x6ad10fcb)==0x1efb1a0 && P::prepare_rva(0x6afcca92)==0x1f01360 && !P::prepare_rva(0x6ad10fcb+1),"known builds only");
+    require(P::prepare_rva(game_build::REFERENCE_EXE)==0x1efae60 && P::prepare_rva(0x6ad10fcb)==0x1efb1a0 && P::prepare_rva(0x6afcca92)==0x1f01360 && P::prepare_rva(0x6b0f432c)==0x1f01280 && !P::prepare_rva(0x6ad10fcb+1),"known builds only");
     require(P::last_record(0x10000,3)==0x10000+2*0x278 && !P::last_record(0,3) && !P::last_record(0x10000,0) && !P::last_record(0x10000,5000),"the appended record is the list's last");
     require(P::decide(P::Mode::plain,1,true,0x10000,uint8_t(1))==P::Change::cleared,"camera 1's cached test is cleared in plain mode");
     require(P::decide(P::Mode::plain,1,true,0x10000,uint8_t(0))==P::Change::already_plain,"a plain record is left as it is");
@@ -300,7 +308,73 @@ int main(int argc,char** argv){try{
         selection_partition=0;fixture.step(0);
     }
     {
-        using Cache=NativeOrdinaryShadowCache;auto& cache=Cache::get();bool enabled=false;
+        using Cache=NativeOrdinaryShadowCache;using Refresh=Cache::Refresh;
+        using Atlas=NativeShadowAtlasProbe;
+        std::array<Atlas::Descriptor,2> eye_descriptors{};
+        eye_descriptors[1][0x1b4]=5;
+        require(Atlas::matching_eyes(eye_descriptors[1],eye_descriptors,3)==2,
+            "the published descriptor must match the auxiliary camera as well as the fit");
+        require(Atlas::matching_eyes(eye_descriptors[1],eye_descriptors,1)==0,
+            "a missing eye cannot claim the published descriptor");
+        // Its hooks and caller sites go through the table on every ported build (it was pinned to
+        // 16.0 addresses before the 2026-12-09 port and would have switched itself off).
+        for(const uint32_t stamp:{0x6ad10fcbu,0x6afcca92u,game_build_ported::EXE})
+            for(const auto& pair:Atlas::SITES)for(const auto& site:pair)
+                require(game_build::rva(stamp,site.reference) &&
+                        game_build::code(stamp,site.reference,game_build::testing::ported(stamp,site.reference),site),
+                        "shadow atlas sites are verified on every ported build");
+        using Commands=ShadowDepthCommandProbe;
+        using Kind=Commands::Kind;
+        HistoryDescriptorProbe::View view;
+        view.kind=HistoryDescriptorProbe::Kind::dsv;view.resource=0x800;view.known=true;view.explicit_view=true;
+        view.mip_slice=1;view.first_array=2;view.array_size=1;view.serial=23;
+        view.view_flags=D3D12_DSV_FLAG_READ_ONLY_DEPTH;
+        require(!Commands::depth_event(0x800,view,Kind::clear),"read-only depth cannot claim an explicit clear");
+        const auto binding=Commands::depth_event(0x800,view,Kind::bind_writable);
+        require(binding && binding->kind==Kind::bind_read_only,"read-only depth bindings are counted separately");
+        view.view_flags=D3D12_DSV_FLAG_READ_ONLY_STENCIL;
+        const D3D12_RECT rect{11,22,33,44};
+        const auto clear=Commands::depth_event(0x800,view,Kind::clear,1,&rect);
+        require(clear && clear->mip_or_subresource==1 && clear->slice_or_other_subresource==2 &&
+                clear->first_rect.left==11 && clear->descriptor_serial==23,"depth clears retain exact view and rectangle evidence");
+        require(!Commands::depth_event(0x801,view,Kind::clear),"foreign depth resource excluded");
+        Commands probe;probe.watch(0x800);
+        probe.record(0x120,*clear);
+        probe.copy(0x120,0x900,0x800,8,3);
+        ID3D12CommandList* lists[]{reinterpret_cast<ID3D12CommandList*>(0x120)};
+        require(!probe.stats().submitted[size_t(Kind::clear)],"recording alone cannot count as a submitted clear");
+        probe.submitted(0x400,1,lists,8);
+        const auto result=probe.stats();
+        const auto& copied=result.last[size_t(Kind::copy_out)];
+        require(result.submitted[size_t(Kind::clear)]==1 && copied.sequence==8 && copied.event.other==0x900 &&
+                copied.event.mip_or_subresource==3 && copied.event.slice_or_other_subresource==8,
+                "submitted cache copies distinguish target subresource from the other texture");
+        probe.reset(0x120);
+        probe.submitted(0x400,1,lists,9);
+        require(probe.stats().last[size_t(Kind::copy_out)].sequence==8,"a reused list cannot replay its previous recording");
+        probe.watch(0x802);
+        require(probe.stats().target_changes==2 && !probe.stats().submitted[size_t(Kind::clear)],
+                "a recreated cache starts a fresh evidence window");
+        using Guard=Cache::GuardResult;
+        Cache::GuardInput inputs;
+        inputs.count=2;
+        const Cache::GuardReference reference{inputs,7,210};
+        require(Cache::guard_decision(0,inputs,reference,8,211)==Guard::reuse,"adjacent matching fit can use native temporal reuse");
+        require(Cache::guard_decision(2,inputs,reference,8,211)==Guard::native_request,"native camera cut keeps refits");
+        require(Cache::guard_decision(0,std::nullopt,reference,8,211)==Guard::unreadable,"missing native inputs refit");
+        require(Cache::guard_decision(0,inputs,reference,9,211)==Guard::no_reference &&
+            Cache::guard_decision(0,inputs,reference,8,212)==Guard::no_reference &&
+            Cache::guard_decision(0,inputs,{},8,211)==Guard::no_reference,"pair, frame or mode discontinuity requires a new forced reference");
+        inputs.light[0xe0]=1;
+        require(Cache::guard_decision(0,inputs,reference,8,211)==Guard::static_cache,"static depth-cache eligibility always forces a fit");
+        inputs=reference.input;inputs.camera[0]^=1;
+        require(Cache::guard_decision(0,inputs,reference,8,211)==Guard::changed,"camera change refits");
+        inputs=reference.input;inputs.cascades[1].generation++;
+        require(Cache::guard_decision(0,inputs,reference,8,211)==Guard::changed,"generation change refits");
+        inputs=reference.input;inputs.cascades[0].fit[0]^=1;
+        require(Cache::guard_decision(0,inputs,reference,8,211)==Guard::changed,"changed native fit refits");
+        require(Cache::select_refresh(Refresh::both,"guarded")==Refresh::guarded,"control selects guarded reuse explicitly");
+        auto& cache=Cache::get();auto mode=Refresh::native;
         const auto probe_path=std::filesystem::temp_directory_path()/("sm2vr_shadow_probe_"+std::to_string(GetCurrentProcessId())+".csv");
         require(PerformanceTrace::get().open(probe_path,{},10000,true),"native shadow preparation probe enabled explicitly");
         std::vector<uint8_t> storage(0x21000);const auto owner=reinterpret_cast<uintptr_t>(storage.data());
@@ -310,15 +384,15 @@ int main(int argc,char** argv){try{
         require(Cache::pair_for_view(fixture.scope.pair.left.entry).has_value() && Cache::pair_for_view(fixture.scope.pair.right.entry).has_value(),"preparation resolves actual incoming registered list without assuming global render list");
         require(!Cache::pair_for_view(fixture.scope.pair.right.entry+0xa60),"unregistered view cannot borrow preparation pair");
         right_world[12]+=.1f;put(fixture.scope.pair.right.entry,0x34,right_world);require(!Cache::pair_for_view(fixture.scope.pair.left.entry),"changed other eye invalidates actual preparation pair");right_world[12]-=.1f;put(fixture.scope.pair.right.entry,0x34,right_world);
-        require(cache.install(reinterpret_cast<void*>(shadow_cache),[&](uintptr_t view)->std::optional<Cache::Pair>{return scoped?Cache::pair_for_view(view):std::nullopt;},[&]{return owner;},[&]{return enabled;}),"actual cascade refresh detour installed");
+        require(cache.install(reinterpret_cast<void*>(shadow_cache),[&](uintptr_t view)->std::optional<Cache::Pair>{return scoped?Cache::pair_for_view(view):std::nullopt;},[&]{return owner;},[&]{return mode;}),"actual cascade refresh detour installed");
         std::array<std::array<uintptr_t,6>,2> args{};
         for(unsigned eye=0;eye<2;++eye){const auto block=owner+0x90+eye*0x3ed0,light=block+0x10;
             put(block,0,int32_t(1));put(light,0xa4,int32_t(1));args[eye]={light,eye?fixture.scope.pair.right.entry:fixture.scope.pair.left.entry,light+0xf00,3,0,0};
             invoke_shadow_cache(shadow_cache,args[eye]);require(shadow_cache_args==args[eye],"default preserves every native cascade argument");
         }
-        enabled=true;invoke_shadow_cache(shadow_cache,args[0]);require(shadow_cache_args[5]==0,"file change cannot split existing pair choice");
+        mode=Refresh::both;invoke_shadow_cache(shadow_cache,args[0]);require(shadow_cache_args[5]==0,"file change cannot split existing pair choice");
         fixture.step(1);invoke_shadow_cache(shadow_cache,args[0]);require(shadow_cache_args[5]==1,"next pair enters native refresh branch");
-        enabled=false;invoke_shadow_cache(shadow_cache,args[1]);auto expected=args[1];expected[5]=1;
+        mode=Refresh::native;invoke_shadow_cache(shadow_cache,args[1]);auto expected=args[1];expected[5]=1;
         require(shadow_cache_args==expected,"both eyes use same frozen refresh choice; all other native arguments unchanged");
         for(unsigned kind=0;kind<6;++kind){auto foreign=args[1];
             if(kind==0)scoped=false;if(kind==1)put(fixture.scope.pair.right.entry,0x33,uint8_t(2));if(kind==2)++foreign[2];if(kind==3)foreign[4]=1;if(kind==4)++foreign[0];if(kind==5)foreign[1]+=0xa60;
@@ -327,7 +401,66 @@ int main(int argc,char** argv){try{
         }
         fixture.step(2);invoke_shadow_cache(shadow_cache,args[1]);require(shadow_cache_args==args[1],"new pair restores native reuse when diagnostic disabled");
         require(cache.stats()[4]==1 && cache.stats()[5]==1 && shadow_cache_calls==12,"refresh counts distinguish both owned eyes from refused calls");
+        mode=Refresh::left;fixture.step(3);
+        invoke_shadow_cache(shadow_cache,args[0]);require(shadow_cache_args[5]==1,"left mode forces the left eye");
+        mode=Refresh::right;
+        invoke_shadow_cache(shadow_cache,args[1]);require(shadow_cache_args==args[1],"left mode preserves the right eye even when the control changes mid-pair");
+        fixture.step(4);
+        auto native_refresh=args[0];native_refresh[5]=2;
+        invoke_shadow_cache(shadow_cache,native_refresh);require(shadow_cache_args==native_refresh,"right mode preserves the left eye's native refresh request");
+        invoke_shadow_cache(shadow_cache,args[1]);require(shadow_cache_args==expected,"right mode forces only the right eye");
+        require(cache.stats()[4]==2 && cache.stats()[5]==2,"single-eye modes increment only the forced eye's counter");
+        require(Cache::select_refresh(Refresh::both,"native")==Refresh::native &&
+            Cache::select_refresh(Refresh::both,"left")==Refresh::left &&
+            Cache::select_refresh(Refresh::native,"right")==Refresh::right &&
+            Cache::select_refresh(Refresh::native,"both")==Refresh::both &&
+            Cache::select_refresh(Refresh::both,"auto")==Refresh::both &&
+            Cache::select_refresh(Refresh::native,"invalid")==Refresh::native,
+            "cascade control overrides only valid diagnostic values and otherwise uses the shading mode");
+        shadow_cache_simulate_fit=true;
+        put(args[0][0],0xd4,int32_t(1));put(args[1][0],0xd4,int32_t(1));
+        mode=Refresh::guarded;
+        fixture.step(5);
+        invoke_shadow_cache(shadow_cache,args[0]);require(shadow_cache_args[5]==1,"entering guarded refits the left eye first");
+        fixture.step(6);
+        invoke_shadow_cache(shadow_cache,args[0]);require(shadow_cache_args[5]==0,"adjacent stable left eye receives native reuse");
+        invoke_shadow_cache(shadow_cache,args[1]);require(shadow_cache_args[5]==1,"right eye refits during guarded reuse");
+        fixture.step(7);
+        invoke_shadow_cache(shadow_cache,args[0]);require(shadow_cache_args[5]==1,"reuse requires a fresh stock fit on the next pair");
+        mode=Refresh::native;
+        fixture.step(8);
+        invoke_shadow_cache(shadow_cache,args[0]);require(shadow_cache_args[5]==0,"leaving guarded selects the requested diagnostic mode");
+        mode=Refresh::guarded;
+        fixture.step(9);
+        invoke_shadow_cache(shadow_cache,args[0]);require(shadow_cache_args[5]==1,"guarded reentry refits after native reuse");
+        fixture.step(10);
+        put(args[0][0],0xe0,uint8_t(1));
+        invoke_shadow_cache(shadow_cache,args[0]);require(shadow_cache_args[5]==1,"static depth cache forces refresh");
+        const auto guard_stats=cache.guard_stats();
+        require(guard_stats.reused_cascades==1 && guard_stats.refit_cascades==4,"receipts count actual native fit decisions");
+        shadow_cache_simulate_fit=false;
+        EyeTextureCapture::Image left_complete{},right_complete{};
+        require(SUCCEEDED(fixture.host.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&left_complete.fence))) &&
+            SUCCEEDED(fixture.host.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&right_complete.fence))),
+            "both bridge diagnostic fences are available");
+        left_complete.metadata.eye=0;right_complete.metadata.eye=1;
+        left_complete.metadata.native_hud=right_complete.metadata.native_hud=true;
+        left_complete.metadata.render_id=right_complete.metadata.render_id=951;
+        left_complete.fence_value=right_complete.fence_value=1;
+        auto& ready_probe=OrdinaryBridgeCompletionProbe::get();
+        ready_probe.offer(left_complete,right_complete);
+        require(SUCCEEDED(left_complete.fence->Signal(1)),"one eye completed");
+        ready_probe.poll();
+        PerformanceTrace::get().flush();
+        {
+            std::ifstream before{probe_path};
+            const std::string rows{std::istreambuf_iterator<char>{before},{}};
+            require(rows.find(",ordinary_bridge_worker_ready,")==std::string::npos,"one ready eye cannot signal both");
+        }
+        require(SUCCEEDED(right_complete.fence->Signal(1)),"other eye completed");
+        ready_probe.poll();
         PerformanceTrace::get().flush();std::ifstream probe_file{probe_path};const std::string probe_text{std::istreambuf_iterator<char>{probe_file},{}};
+        require(probe_text.find(",ordinary_bridge_worker_ready,")!=std::string::npos,"two completed fences produce a ready receipt");
         require(probe_text.find(",shadow_prepare_left_cpu,")!=std::string::npos && probe_text.find(",shadow_prepare_right_cpu,")!=std::string::npos,"actual authenticated native calls publish preparation timings for both eyes without changing native call count or refresh guards");
         require(NativeOrdinaryShadingControl::parse("light_union_shadow_refresh")==0 && NativeOrdinaryLightVisibility::parse("light_union_shadow_refresh")==NativeOrdinaryLightVisibility::Mode::stereo_union,"refresh retains native effects and light union");
         require(Cache::refreshes("light_union_shadow_refresh") && !Cache::refreshes("light_union") && !Cache::refreshes("none") && !Cache::refreshes("light_union_all") &&

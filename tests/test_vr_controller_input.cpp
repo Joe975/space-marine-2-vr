@@ -240,6 +240,21 @@ int main(int argc,char** argv) {
         require(input.set_snap_degrees(45) && !input.set_snap_degrees(0),"snap angle must be live and bounded");
         turn.turn_x = -1;
         require(std::abs(input.update(turn,0,true,now)+0.7853981634f) < 1e-6f,"changed angle must affect actual snap output");
+        {   // Smooth turn: rate from deflection, step from elapsed time, capped at SMOOTH_MAX_STEP.
+            VrControllerInput smooth;smooth.enable(true);smooth.set_smooth_turn(true);smooth.set_smooth_speed(120);
+            const auto t=[&](int ms){return now+std::chrono::milliseconds(ms);};
+            VrControllerSample stick{};smooth.update(stick,0,true,t(0));smooth.update(stick,0,true,t(10));
+            stick.turn_x=1;
+            require(smooth.update(stick,0,true,t(20))>0,"smooth turn starts on the first deflected update");
+            require(std::abs(smooth.update(stick,0,true,t(30))-120*.01f*.01745329252f)<1e-6f,"10 ms at full stick turns 1.2 degrees");
+            require(std::abs(smooth.update(stick,0,true,t(110))-120*.05f*.01745329252f)<1e-6f,"a long gap steps at most 50 ms");
+            stick.turn_x=-.6f;
+            require(std::abs(smooth.update(stick,0,true,t(120))+60*.01f*.01745329252f)<1e-6f,"left, at half rate past the dead zone");
+            stick.turn_x=.2f;require(smooth.update(stick,0,true,t(130))==0,"the dead zone does not turn");
+            require(!smooth.snapshot(t(130)).snaps && smooth.snapshot(t(130)).smooth_turn,"no snaps in smooth mode");
+            smooth.stall(true,t(140));stick.turn_x=1;smooth.update(stick,0,true,t(160));
+            require(smooth.update(stick,0,true,t(170))>0,"turning carries on after a stall");
+        }
         VrControllerSample buttons{}; buttons.confirm = buttons.interact = buttons.sprint = buttons.menu = true;
         for(float degrees:{-180.f,-90.f,0.f,30.f,90.f,180.f}) {
             VrControllerSample dodge;dodge.confirm=true;dodge.move_x=.1f;dodge.move_y=-.1f;

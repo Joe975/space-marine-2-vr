@@ -10,6 +10,7 @@
 #include "NativeOrdinaryShadowFit.h"
 #include "NativeOrdinaryShadowCache.h"
 #include "NativeOrdinaryShadowLights.h"
+#include "NativeShadowAtlasProbe.h"
 #include "NativeOcclusionHarvestOnce.h"
 #include "NativeHzbControl.h"
 #include "NativeOrdinaryLightSection.h"
@@ -55,10 +56,15 @@ bool NativeOrdinaryBloom::install_in_game(HMODULE module){
     if(!(GetEnvironmentVariableW(L"SM2VR_ORDINARY_STEREO_REFLECTIONS",reflections,8)==1 && reflections[0]==L'0') &&
        !NativeOrdinaryReflectionSelection::get().install_in_game(base,shading_size?std::filesystem::path{shading}:std::filesystem::path{}))return false;
     if(shading_size && !NativeOrdinaryShadowFit::get().install_in_game(base))return false;
-    if(shading_size && !NativeOrdinaryShadowCache::get().install_in_game(base,shading))return false;
+    std::wstring shadow_refresh(32768,0);const auto shadow_refresh_size=GetEnvironmentVariableW(L"SM2VR_DIAG_SHADOW_REFRESH_CONTROL",shadow_refresh.data(),32768);
+    shadow_refresh.resize(shadow_refresh_size<32768?shadow_refresh_size:0);
+    if(shading_size && !NativeOrdinaryShadowCache::get().install_in_game(base,shading,shadow_refresh))return false;
     // Optional: a refused install leaves each eye's own shadowed lights (OrdinaryShadowLights: installed=false).
     if(shading_size)NativeOrdinaryShadowLights::get().install_in_game(base,shading);
     if(shading_size)NativeOrdinarySpotShadowShare::get().install_in_game(base,shading);
+    wchar_t atlas[2]{};
+    if(ShadowDepthCommandProbe::requested() || (GetEnvironmentVariableW(L"SM2VR_DIAG_SHADOW_ATLAS",atlas,2)==1 && atlas[0]==L'1'))
+        NativeShadowAtlasProbe::get().install(base);
     // Diagnostic (docs/RIGHT_EYE_FLICKER_2026-10-28.md): optional; a refused install logs installed=false.
     std::wstring harvest(32768,0);const auto harvest_size=GetEnvironmentVariableW(L"SM2VR_DIAG_HARVEST_ONCE_CONTROL",harvest.data(),32768);harvest.resize(harvest_size<32768?harvest_size:0);
     if(harvest_size && harvest_size<32768)NativeOcclusionHarvestOnce::get().install_in_game(base,harvest);

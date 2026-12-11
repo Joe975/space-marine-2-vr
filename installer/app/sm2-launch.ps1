@@ -162,6 +162,7 @@ function Start-Sm2Play {
     $install = Read-Sm2InstallState $StateRoot
     $settings = Read-Sm2Json (Join-Path $StateRoot 'settings.json')
     $playProfile = Set-Sm2MainHand (Read-Sm2Profile $Package.Profile) $(if ($settings) { $settings.main_hand })
+    $playProfile = Set-Sm2Turn $playProfile $(if ($settings) { $settings.turn }) $(if ($settings) { $settings.turn_speed })
     $runDir = Join-Path $StateRoot ('runs\' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '_play')
     $launch = ConvertTo-Sm2Launch -Profile $playProfile -ConfigDirectory (Join-Path $StateRoot 'config') -DumpDirectory (Join-Path $runDir 'dump') -Chase:($View -eq 'chase')
     $pack = $(if ($View -eq 'chase') { $install.pack.chase.path } else { $install.pack.path })

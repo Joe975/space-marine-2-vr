@@ -23,6 +23,7 @@ CASES = {
     'left_handed_keep_sticks': ({'left_handed': True, 'left_handed_keep_sticks': True}, ['-LeftHanded', '-LeftHandedKeepSticks']),
     'thumbs_up_photo': ({'thumbs_up': 'photo'}, ['-ThumbsUp', 'photo']),
     'thumbs_up_off': ({'thumbs_up': 'off'}, ['-ThumbsUp', 'off']),
+    'smooth_turn': ({'turn': 'smooth'}, ['-Turn', 'smooth']),
     'opt_outs': ({'chainsword_rev': False, 'gaze_camera': False, 'grenade_aim': False,
                   'compact_hud': False, 'upright_torso': False, 'keep_head_visible': True, 'haptics': False},
                  ['-NoChainswordRev', '-NoGazeCamera', '-NoGrenadeAim', '-NoCompactHud',
@@ -51,7 +52,7 @@ class ProfileParityTests(unittest.TestCase):
     def test_every_player_toggle_has_a_parity_case(self):
         # A launch.json key without a case here could change the installer's env with no launcher switch to match.
         flipped = {key for changes, _ in CASES.values() for key in changes}
-        self.assertEqual(set(BASE) - {'schema', 'controls', 'snap_degrees'} - flipped, set())
+        self.assertEqual(set(BASE) - {'schema', 'controls', 'snap_degrees', 'smooth_turn_speed'} - flipped, set())
 
     def test_profile_matches_dev_launcher(self):
         TEMP.mkdir(parents=True, exist_ok=True)
@@ -111,6 +112,27 @@ class ProfileParityTests(unittest.TestCase):
                 dev = run_ps_json(script, *dev_switches(switches), '-Tag', 'hand', '-PrintEnv')
                 app = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', dev['SM2VR_ORDINARY_DUMP_DIR'], '-MainHand', hand)
                 self.assertEqual(dict(sorted(app['env'].items())), dev)
+
+    def test_turning_from_the_app_sets_what_the_launcher_switch_sets(self):
+        # The app's Turning box (settings.json) over the packaged profile; snap is the default.
+        TEMP.mkdir(parents=True, exist_ok=True)
+        script = REPO / 'scripts' / 'run-ordinary-headset.ps1'
+        dev = run_ps_json(script, *dev_switches(['-Turn', 'smooth']), '-Tag', 'turn', '-PrintEnv')
+        app = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', dev['SM2VR_ORDINARY_DUMP_DIR'], '-Turn', 'smooth')
+        self.assertEqual(dict(sorted(app['env'].items())), dev)
+        self.assertEqual((dev['SM2VR_SMOOTH_TURN'], dev['SM2VR_SMOOTH_TURN_SPEED']), ('1', '120'))
+        snap = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', dev['SM2VR_ORDINARY_DUMP_DIR'], '-Turn', 'snap')
+        self.assertNotIn('SM2VR_SMOOTH_TURN', snap['env'])
+        with tempfile.TemporaryDirectory(dir=TEMP) as work:
+            self.assertNotEqual(run_ps(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', work, '-Turn', 'Smooth').returncode, 0)
+            profile = Path(work) / 'launch.json'
+            profile.write_text(json.dumps({**BASE, 'smooth_turn_speed': 1000}), encoding='utf-8')
+            self.assertNotEqual(run_ps(FIXTURES / 'profile_env.ps1', profile, REPO / 'config', work).returncode, 0)
+            for bad in ('20', '400', 'fast'):
+                self.assertNotEqual(run_ps(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', work, '-Turn', 'smooth', '-TurnSpeed', bad).returncode, 0, bad)
+        # The app's Speed box sets the rate the DLL reads.
+        fast = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', dev['SM2VR_ORDINARY_DUMP_DIR'], '-Turn', 'smooth', '-TurnSpeed', '200')
+        self.assertEqual((fast['env']['SM2VR_SMOOTH_TURN'], fast['env']['SM2VR_SMOOTH_TURN_SPEED']), ('1', '200'))
 
     def test_main_hand_right_wins_over_the_profile_and_none_leaves_it(self):
         TEMP.mkdir(parents=True, exist_ok=True)

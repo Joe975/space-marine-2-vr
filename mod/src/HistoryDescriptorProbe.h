@@ -8,6 +8,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <ostream>
 #include <vector>
 
@@ -26,22 +27,41 @@ public:
     };
     struct Observation {bool installed{};uint64_t serial{},errors{},evictions{};std::vector<View> views;};
     static HistoryDescriptorProbe& get(){static auto* value=new HistoryDescriptorProbe;return *value;}
-    bool install(ID3D12Device* device){
+    static bool global_history_requested(){
+        char value[2]{};
+        return GetEnvironmentVariableA("SM2VR_ORDINARY_GLOBAL_HISTORY",value,sizeof(value))==1 && value[0]=='1';
+    }
+    bool install(ID3D12Device* device,bool capture_srv=true){
         if(!device)return false;std::lock_guard lock{m_install};auto** table=*reinterpret_cast<void***>(device);
-        const std::array<void*,2> addresses{table[18],table[21]};
+        const std::array<void*,2> addresses{capture_srv?table[18]:nullptr,table[21]};
         if(m_installed)return addresses==m_addresses;
         const auto init=MH_Initialize();if(init!=MH_OK && init!=MH_ERROR_ALREADY_INITIALIZED)return false;
         const std::array<void*,2> hooks{reinterpret_cast<void*>(&on_srv),reinterpret_cast<void*>(&on_dsv)};std::array<void*,2> originals{};size_t made{};
-        for(;made<2;++made)if(MH_CreateHook(addresses[made],hooks[made],&originals[made])!=MH_OK)break;
-        if(made!=2){for(size_t i=0;i<made;++i)MH_RemoveHook(addresses[i]);return false;}
+        for(;made<2;++made)if(addresses[made] && MH_CreateHook(addresses[made],hooks[made],&originals[made])!=MH_OK)break;
+        if(made!=2){for(size_t i=0;i<made;++i)if(addresses[i])MH_RemoveHook(addresses[i]);return false;}
         m_srv=reinterpret_cast<Srv>(originals[0]);m_dsv=reinterpret_cast<Dsv>(originals[1]);
-        for(auto address:addresses)if(MH_EnableHook(address)!=MH_OK){for(auto a:addresses)MH_DisableHook(a);for(auto a:addresses)MH_RemoveHook(a);++m_errors;return false;}
+        for(auto address:addresses)if(address && MH_EnableHook(address)!=MH_OK){for(auto a:addresses)if(a)MH_DisableHook(a);for(auto a:addresses)if(a)MH_RemoveHook(a);++m_errors;return false;}
         m_addresses=addresses;m_installed=true;return true;
     }
     Observation observe(uintptr_t resource)const{
         std::lock_guard lock{m_mutex};Observation value{m_installed.load(),m_serial,m_errors.load(),m_evictions,{}};
         if(resource)for(const auto& [key,view]:m_views)if(view.resource==resource)value.views.push_back(view);
         return value;
+    }
+    std::optional<View> depth_view(uintptr_t handle) const {
+        std::lock_guard lock{m_mutex};
+        const auto found=m_views.find({Kind::dsv,handle});
+        return found==m_views.end()?std::nullopt:std::optional{found->second};
+    }
+    void copied_depth_descriptors(UINT ranges,const D3D12_CPU_DESCRIPTOR_HANDLE* starts,
+                                  const UINT* sizes,UINT stride) {
+        if(!ranges || !starts || !stride)return;
+        std::lock_guard lock{m_mutex};
+        // A copied handle has no creation witness. Drop its previous record.
+        for(UINT range=0;range<ranges;++range){
+            const UINT count=sizes?sizes[range]:1;
+            for(UINT i=0;i<count;++i)m_views.erase({Kind::dsv,starts[range].ptr+uintptr_t(i)*stride});
+        }
     }
     static void write(std::ostream& out,const Observation& value){
         out<<"{\"model\":\"history_descriptor_creation_v1\",\"creation_only\":true,\"resource_leases\":false,\"bound_writer_verified\":false,\"installed\":"<<(value.installed?"true":"false")<<",\"serial\":"<<value.serial<<",\"errors\":"<<value.errors<<",\"evictions\":"<<value.evictions<<",\"views\":[";

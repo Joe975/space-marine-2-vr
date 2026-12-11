@@ -110,6 +110,7 @@ public:
         std::optional<VrControllerSample> input;
         bool valid_at(std::chrono::steady_clock::time_point)const;
         // GPU completion may outlive input freshness; this only permits image submission.
+        static constexpr auto SUBMISSION_MAX_AGE=std::chrono::milliseconds(250);
         bool valid_for_submission(std::chrono::steady_clock::time_point)const;
     private:
         bool valid_at(std::chrono::steady_clock::time_point,std::chrono::milliseconds max_age)const;
@@ -262,8 +263,14 @@ public:
         std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
     bool submit_ordinary(const OrdinaryImages&,ID3D12CommandQueue*,
         std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
+    enum class ReadyAdmission { immediate, deferred };
+    bool queue_ordinary_when_ready(const OrdinaryImages&,ID3D12CommandQueue*,ReadyAdmission,
+        std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
+    void cancel_queued_ordinary();
     std::string status() const;
     uint64_t epoch() const;
+    // Smooth turn steps applied to the rig without discarding frames (snaps discard them).
+    uint64_t smooth_turn_steps() const;
     Statistics statistics() const;
     // Runtime frame work on a thread of its own (docs/OPENXR_SUBMIT_THREAD.md): the backend's tick()
     // and transfer() run there, so a blocking xrWaitFrame/xrBeginFrame holds that thread instead of
@@ -280,6 +287,8 @@ private:
         uint64_t value{};
     };
     void invalidate();
+    void invalidate_eye_frames();
+    void cancel_queued_ordinary_locked();
     bool update_tracking(const VrBackend::Tracking&,std::chrono::steady_clock::time_point);
     std::optional<EngineCameraProbe::VrEye> make_eye(const VrBackend::Tracking&,int,uint64_t,std::chrono::steady_clock::time_point)const;
     std::optional<ControllerPoses> make_controller_poses(std::chrono::steady_clock::time_point)const;
@@ -309,17 +318,27 @@ private:
     float units_locked() const;
     std::optional<EngineCameraProbe::VrEye> acquire_eye(const FrameSyncClock::Frame&,std::chrono::steady_clock::time_point,bool reuse);
     void retire();
-    bool transfer_images(const EyeTextureCapture::Pair&,ID3D12CommandQueue*,std::chrono::steady_clock::time_point);
+    static void retire_pending(std::deque<Pending>&);
+    bool submit_ordinary_locked(const OrdinaryImages&,ID3D12CommandQueue*,std::chrono::steady_clock::time_point,std::optional<ReadyAdmission>);
+    bool transfer_images(const EyeTextureCapture::Pair&,ID3D12CommandQueue*,std::chrono::steady_clock::time_point,
+        std::chrono::steady_clock::time_point ready_deadline={},bool defer_when_full=false);
     // Submit thread state. Lock order: m_mutex, then Worker::mutex; the thread itself only ever
     // takes Worker::mutex, so joining it under m_mutex cannot deadlock.
     struct Worker {
-        struct Job { EyeTextureCapture::Pair pair; Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue; Microsoft::WRL::ComPtr<ID3D12Fence> fence; std::chrono::steady_clock::time_point now; };
+        struct Job {
+            EyeTextureCapture::Pair pair;
+            Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
+            Microsoft::WRL::ComPtr<ID3D12Fence> fence;
+            std::chrono::steady_clock::time_point now,ready_deadline;
+            uint64_t ready_generation{};
+            bool defer_when_full{},reported_capacity_wait{};
+        };
         std::mutex mutex; std::condition_variable wake; std::thread thread;
         bool stop{},failed{},busy{};
         std::optional<Job> queued;
         std::deque<Pending> pending; // Transferred pairs, leased until their fence value.
         ID3D12Fence* tick_fence{}; uint64_t tick{};
-        uint64_t submitted{},failed_transfers{},replaced{},last_render_id{};
+        uint64_t submitted{},failed_transfers{},replaced{},last_render_id{},ready_generation{};
         double oldest_pose_age_ms{},submit_cpu_ms{};
     };
     void worker_loop(Worker&);
@@ -348,6 +367,7 @@ private:
     uint64_t m_reference_epoch{};
     std::optional<vr_camera::Matrix> m_reference;
     vr_camera::Matrix m_rig{vr_camera::IDENTITY},m_relative_head{vr_camera::IDENTITY};
+    uint64_t m_smooth_turn_steps{};
     std::array<std::optional<vr_camera::Matrix>,2> m_relative_controllers;
     std::array<std::optional<vr_finger::Curl>,2> m_fingers;
     std::chrono::steady_clock::time_point m_head_received{};

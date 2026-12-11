@@ -23,7 +23,28 @@ function Read-Sm2Profile([string]$Path) {
     if ($p.haptics -and ([double]$p.haptics_gain -lt 0 -or [double]$p.haptics_gain -gt 2)) { throw 'launch.json: haptics_gain must be 0-2.' }
     if ($p.grenade_aim -and -not $p.gestures) { throw 'launch.json: grenade_aim needs gestures.' }
     if ([int]$p.snap_degrees -le 0 -or [int]$p.snap_degrees -gt 90) { throw 'launch.json: snap_degrees must be 1-90.' }
+    # turn: snap (default when absent) or smooth, at smooth_turn_speed degrees/s (docs/CONTROLS.md).
+    if ($null -ne $p.turn -and $p.turn -cnotin $Sm2Turns.Keys) { throw "launch.json turn must be snap or smooth (got '$($p.turn)')." }
+    if ($null -ne $p.smooth_turn_speed -and ([double]$p.smooth_turn_speed -lt 30 -or [double]$p.smooth_turn_speed -gt 360)) { throw 'launch.json: smooth_turn_speed must be 30-360.' }
     return $p
+}
+
+# Right stick turning, from the app's Turning box (settings.json), like the main hand below.
+$Sm2Turns = [ordered]@{ snap = 'Snap'; smooth = 'Smooth' }
+# Speed: the box beside it, degrees/s; nothing chosen leaves the profile's smooth_turn_speed.
+$Sm2TurnSpeeds = @{ Minimum = 30; Maximum = 360; Default = 120 }
+function Set-Sm2Turn($Profile, [string]$Turn, $Speed) {
+    if ($Turn) {
+        if ($Turn -cnotin $Sm2Turns.Keys) { throw "settings.json turn must be snap or smooth (got '$Turn')." }
+        $Profile | Add-Member -Force NoteProperty turn $Turn
+    }
+    if ($null -ne $Speed -and "$Speed" -ne '') {
+        $value = 0.0
+        if (-not [double]::TryParse([string]$Speed, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$value) -or
+            $value -lt $Sm2TurnSpeeds.Minimum -or $value -gt $Sm2TurnSpeeds.Maximum) { throw "settings.json turn_speed must be $($Sm2TurnSpeeds.Minimum)-$($Sm2TurnSpeeds.Maximum) (got '$Speed')." }
+        $Profile | Add-Member -Force NoteProperty smooth_turn_speed $value
+    }
+    return $Profile
 }
 
 # The player's main hand, from the app's Main hand box (settings.json). The app's settings stay
@@ -65,6 +86,8 @@ function ConvertTo-Sm2Launch {
         $e['SM2VR_ACTION_MANIFEST'] = Join-Path $ConfigDirectory 'vr_actions.json'
         if ($Profile.runtime -eq 'OpenXR') { $e['SM2VR_OPENXR_GRIP_CALIBRATION'] = Join-Path $ConfigDirectory 'openxr_index_grip.calibration' }
         $e['SM2VR_SNAP_DEGREES'] = [string][int]$Profile.snap_degrees
+        if ($Profile.turn -eq 'smooth') { $e['SM2VR_SMOOTH_TURN'] = '1' }
+        $e['SM2VR_SMOOTH_TURN_SPEED'] = $(if ($null -ne $Profile.smooth_turn_speed) { ([double]$Profile.smooth_turn_speed).ToString([Globalization.CultureInfo]::InvariantCulture) } else { '120' })
         $e['SM2VR_HANDS'] = '1'
         $e['SM2VR_HANDS_CALIBRATION'] = Join-Path $ConfigDirectory 'index_hands_accepted.calibration'
         if (-not $Profile.keep_head_visible) { $e['SM2VR_HIDE_HEAD'] = '1' }

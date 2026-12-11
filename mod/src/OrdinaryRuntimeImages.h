@@ -1,6 +1,7 @@
 #pragma once
 #include "GpuOrdinaryPairRetention.h"
 #include "PerformanceTrace.h"
+#include "OrdinaryBridgeCompletionProbe.h"
 
 // Present-thread bridge from completed native copies to runtime-owned shader
 // resources. No raw resource-cache pointers or fabricated AFR frame numbers.
@@ -64,18 +65,29 @@ public:
             if(captured!=S_OK)return refuse(captured==S_FALSE?Refusal::stale:captured==E_PENDING?Refusal::slot_busy:Refusal::capture_failed);
         }
         m_pending=dispatch;m_probe_started=begin;m_pending_queue=bridge_queue;
+        if(hud && OrdinaryBridgeCompletionProbe::enabled()){
+            const auto left=m_copies[0].latest(0),right=m_copies[1].latest(1);
+            if(left && right)OrdinaryBridgeCompletionProbe::get().offer(*left,*right);
+        }
         if(begin){PerformanceTrace::get().record("ordinary_bridge_begin",begin,0,double(prepared.render_id));PerformanceTrace::get().record("ordinary_bridge_dispatch",begin,0,double(dispatch));}
         if(begin && queue_ordered)PerformanceTrace::get().record("ordinary_bridge_queue_ordered",begin,0,double(dispatch));
         if(begin)PerformanceTrace::get().record("ordinary_bridge_isolated",begin,0,isolated?1:0);
         return true;
     }
-    std::optional<VrSession::OrdinaryImages> take(){
-        if(!m_pending)return {};for(auto& copy:m_copies)copy.poll();
+    std::optional<VrSession::OrdinaryImages> pending_images()const{
+        if(!m_pending)return {};
         const auto left=m_copies[0].latest(0),right=m_copies[1].latest(1);
-        if(!left || !right || !left->ready() || !right->ready() || left->metadata.render_id!=right->metadata.render_id)return {};
-        VrSession::OrdinaryImages result{{*left,*right},*m_pending,m_pending_queue};
+        if(!left || !right || left->metadata.render_id!=right->metadata.render_id)return {};
+        return VrSession::OrdinaryImages{{*left,*right},*m_pending,m_pending_queue};
+    }
+    void mark_queued(){m_queued=true;}
+    std::optional<VrSession::OrdinaryImages> take(bool* already_queued=nullptr){
+        if(!m_pending)return {};for(auto& copy:m_copies)copy.poll();
+        auto result=pending_images();
+        if(!result || !result->images.left.ready() || !result->images.right.ready())return {};
         if(m_probe_started)PerformanceTrace::get().record("ordinary_bridge_pending_cpu",m_probe_started,PerformanceTrace::now_ms()-m_probe_started,double(*m_pending));
-        m_pending.reset();m_pending_queue.Reset();m_probe_started=0;return result;
+        if(already_queued)*already_queued=m_queued;
+        m_queued=false;m_pending.reset();m_pending_queue.Reset();m_probe_started=0;return result;
     }
     // A camera mode photo (EyePhoto): the left eye of the next pair. Left is the game's own eye, the
     // one the right eye's parity work is compared against.
@@ -85,10 +97,12 @@ public:
     const std::array<uint64_t,size_t(Refusal::count)>& refusals()const{return m_refusals;}
     // "slot_busy:12 stale:3", only the non-zero reasons ("none" when there are none).
     std::string refusal_summary()const{std::string out;for(size_t i=0;i<m_refusals.size();++i)if(m_refusals[i]){if(!out.empty())out+=' ';out+=REFUSALS[i];out+=':';out+=std::to_string(m_refusals[i]);}return out.empty()?"none":out;}
-    bool reset(bool wait=false){for(auto& copy:m_copies)if(!copy.reset(wait))return false;m_pending.reset();m_pending_queue.Reset();m_isolated_queue.Reset();m_probe_started=0;return true;}
+    bool reset(bool wait=false){for(auto& copy:m_copies)if(!copy.reset(wait))return false;
+        if(OrdinaryBridgeCompletionProbe::enabled())OrdinaryBridgeCompletionProbe::get().reset();
+        m_queued=false;m_pending.reset();m_pending_queue.Reset();m_isolated_queue.Reset();m_probe_started=0;return true;}
 private:
     bool refuse(Refusal why){++m_refusals[size_t(why)];return false;}
     std::array<uint64_t,size_t(Refusal::count)> m_refusals{};
-    std::array<EyeTextureCapture,2> m_copies;std::optional<uint64_t> m_pending;double m_probe_started{};
+    std::array<EyeTextureCapture,2> m_copies;std::optional<uint64_t> m_pending;double m_probe_started{};bool m_queued{};
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> m_pending_queue,m_isolated_queue;
 };

@@ -22,8 +22,8 @@ import scan_game_build  # noqa: E402
 from port_rvas import BuildMap  # noqa: E402
 
 NEW_EXE, NEW_DLL = 0x6AD10FCB, 0x6AD110A6
-# (exe, dll) of every ported build: 2026-10-21 and 2026-11-27 (Steam 26944055).
-PORTED_PAIRS = ((NEW_EXE, NEW_DLL), (0x6AFCCA92, 0x6AFCCEC4))
+# (exe, dll) of every ported build: 2026-10-21, 2026-11-27 (Steam 26944055), 2026-12-09 (Steam 27227744).
+PORTED_PAIRS = ((NEW_EXE, NEW_DLL), (0x6AFCCA92, 0x6AFCCEC4), (0x6B0F432C, 0x6B0F408A))
 SRC = ROOT / "mod" / "src"
 DLL_REFERENCES = {0xD6C170, 0xD6C19C, 0x136A0E0, 0x3FC7300}
 
@@ -179,6 +179,33 @@ class NamedConstantTest(unittest.TestCase):
         self.assertEqual(bad, [])
 
 
+class PinnedBuildTest(unittest.TestCase):
+    """A module must name reference RVAs and let game_build translate them. Until the 2026-12-09 port,
+    NativeShadowAtlasProbe.h checked active()==0x6afcca92 and hooked base+<16.0 RVA>: on the next build
+    it switched itself off, and the generator read its 16.0 addresses as reference RVAs."""
+
+    @staticmethod
+    def pinned(text):
+        stamps = {s for pair in PORTED_PAIRS for s in pair}
+        found = []
+        for n, line in enumerate(text.splitlines(), 1):
+            code = line.split("//")[0]
+            if any(int(v, 16) in stamps for v in re.findall(r"\b0x([0-9a-fA-F]{8})\b", code)):
+                found.append((n, "ported build timestamp"))
+            if re.search(r"\b\w*(?:base|module|image)\w*\s*\+\s*0x[0-9a-fA-F]{6,7}\b", code, re.IGNORECASE):
+                found.append((n, "image base plus a raw address"))
+        return found
+
+    def test_no_module_pins_a_ported_build(self):
+        bad = [f"{name}:{n}: {why}" for name, text in source().items() for n, why in self.pinned(text)]
+        self.assertEqual(bad, [])
+
+    def test_detector_catches_the_old_shadow_atlas_probe(self):
+        old = "if(game_build::active()!=0x6afcca92)return false; // 16.0 only\nm_callers={base+0x1804907,base+0x1f01e95};"
+        self.assertEqual(self.pinned(old), [(1, "ported build timestamp"), (2, "image base plus a raw address")])
+        self.assertEqual(self.pinned("// 0x1f00059 in 0x6afcca92\nbase+game_build::rva(0x1f7d939)"), [])
+
+
 class MergeTest(unittest.TestCase):
     """gen_game_build_table --merge-inventory: a new port keeps the earlier ported builds."""
 
@@ -198,10 +225,11 @@ class MergeTest(unittest.TestCase):
                          [0x300000], "a literal the kept build never translated is reported")
         self.assertEqual(gen.merge_builds(fresh, []), [])
 
-    def test_committed_table_keeps_both_ported_builds(self):
+    def test_committed_table_keeps_every_ported_build(self):
         names = {(b.image, b.timestamp): b.name for b in game_build.builds()}
         self.assertEqual(names, {("exe", NEW_EXE): "2026-10-21", ("dll", NEW_DLL): "2026-10-21",
-                                 ("exe", 0x6AFCCA92): "2026-11-27", ("dll", 0x6AFCCEC4): "2026-11-27"})
+                                 ("exe", 0x6AFCCA92): "2026-11-27", ("dll", 0x6AFCCEC4): "2026-11-27",
+                                 ("exe", 0x6B0F432C): "2026-12-09", ("dll", 0x6B0F408A): "2026-12-09"})
 
 
 class BuildMapTest(unittest.TestCase):

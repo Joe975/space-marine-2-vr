@@ -19,7 +19,7 @@
 // that instruction is 0, so the cap keeps the 240 nearest lights instead, a key that holds still.
 // The same 8 bytes (JLE +4; MOV BL,1; JMP +2; XOR BL,BL) are at 0x1ef9b59 in the reference build;
 // GameBuildTable.inc places them in every ported build (0x1ef9e99 in 0x6ad10fcb, 0x1f00059 in
-// 0x6afcca92); the write is checked against them.
+// 0x6afcca92, 0x1efff79 in 0x6b0f432c); the write is checked against them.
 namespace light_cap_sort {
 constexpr uintptr_t REFERENCE_SITE = 0x1ef9b59;
 constexpr std::array<uint8_t, 8> NATIVE{0x7e, 0x04, 0xb3, 0x01, 0xeb, 0x02, 0x32, 0xdb};

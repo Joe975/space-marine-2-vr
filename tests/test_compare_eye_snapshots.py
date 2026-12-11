@@ -34,6 +34,13 @@ class CompareEyeSnapshotsTests(unittest.TestCase):
         resized, cropped = compare.score(self.reference, test)
         self.assertLess(cropped, resized)
 
+    def test_same_aspect_distinguishes_resize_and_unscaled_crop(self):
+        size = (2560, 1440)
+        resized, cropped = compare.score(self.reference, self.reference.resize(size, Image.BILINEAR))
+        self.assertLess(resized + 2.0, cropped)
+        resized, cropped = compare.score(self.reference, self.reference.crop((0, 0, *size)))
+        self.assertLess(cropped + 2.0, resized)
+
     def test_command_line_and_pose_check(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)

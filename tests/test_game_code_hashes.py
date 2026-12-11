@@ -3,7 +3,7 @@
 The repo carries digests of the game's code, never the bytes, so the native suites run their guards
 on synthetic code. This test closes the loop on a machine that has the RVA-mapped images of the
 reference build and the ported builds (build/gamebin/old_{exe,dll}.image for the reference,
-new_* for 2026-10-21, b26944055_* for 2026-11-27, made by the porting method in
+new_* for 2026-10-21, b26944055_* for 2026-11-27, b27227744_* for 2026-12-09, made by the porting method in
 docs/GAME_PATCH_2026-10-21.md): each digest is the reference build's code at its RVA, and on each
 ported build the code read at the table's RVA, with the table's delta undone, hashes the same.
 Every digest must verify on every ported build: a digest whose verified prefix fell short would
@@ -25,7 +25,8 @@ import game_build  # noqa: E402
 
 HASHED = re.compile(r'game_build::hashed\((0x[0-9a-fA-F]+),(\d+),"([0-9a-f]{64})"(,game_build::Image::dll)?\)')
 # Image prefix in build/gamebin -> that build's timestamps. The first is required, later ones optional.
-PORTED = {"new": {"exe": 0x6AD10FCB, "dll": 0x6AD110A6}, "b26944055": {"exe": 0x6AFCCA92, "dll": 0x6AFCCEC4}}
+PORTED = {"new": {"exe": 0x6AD10FCB, "dll": 0x6AD110A6}, "b26944055": {"exe": 0x6AFCCA92, "dll": 0x6AFCCEC4},
+          "b27227744": {"exe": 0x6B0F432C, "dll": 0x6B0F408A}}
 # Digests a ported build is known not to verify (prefix, file, rva): its feature stays off there.
 NOT_PORTED = set()
 

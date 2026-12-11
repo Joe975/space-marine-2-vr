@@ -5,6 +5,7 @@
 #include "RenderTargetProbe.h"
 #include "GpuClosedListProbe.h"
 #include "GpuApiForwardScope.h"
+#include "ShadowDepthCommandProbe.h"
 #include <span>
 #include <MinHook.h>
 #include <algorithm>
@@ -79,6 +80,11 @@ bool GpuCompletionProbe::install(ID3D12Device* device,ID3D12CommandQueue* queue,
     GpuClosedListProbe::get().creation_observer([this](uintptr_t command,bool closed) {
         if(s_internal) return;reset(command);if(m_inline)m_inline->closed(reinterpret_cast<ID3D12GraphicsCommandList*>(command),closed);std::lock_guard lock{m_mutex};const auto found=m_recordings.find(command);if(found!=m_recordings.end()) found->second.closed=closed;
     });
+    if(ShadowDepthCommandProbe::requested()){
+        const bool descriptors=HistoryDescriptorProbe::get().install(device,HistoryDescriptorProbe::global_history_requested());
+        const bool clear=(m_extended_writers.status().hook_mask&(1u<<GpuTargetAccess::Extended::depth))!=0;
+        ShadowDepthCommandProbe::get().hooks(descriptors,clear);
+    }
     m_enhanced_hook_installed=has_extended;m_base_writer_hook_mask=GpuStateEvidence::BASE_WRITER_HOOKS;m_binding_hook_mask=m_list4_supported?7:1;return true;
 }
 bool GpuCompletionProbe::create_work(Work& w) {
@@ -106,6 +112,7 @@ bool GpuCompletionProbe::target(ID3D12Resource* resource) {
 }
 void GpuCompletionProbe::clear_target() {target(nullptr);}
 void GpuCompletionProbe::reset(uintptr_t command) {
+    if(ShadowDepthCommandProbe::requested())ShadowDepthCommandProbe::get().reset(command);
     const auto covered=binding_covered(command);
     std::lock_guard lock{m_mutex};
     if(m_recordings.size()>=2048 && !m_recordings.contains(command)) {m_recordings.clear();++m_snapshot_status.recording_cache_clears;}
@@ -427,6 +434,7 @@ bool GpuCompletionProbe::complete_foreign_copy(ID3D12CommandQueue* queue,uint64_
 }
 void GpuCompletionProbe::execute(ID3D12CommandQueue* queue,UINT count,ID3D12CommandList*const* lists,uintptr_t callsite) {
     std::unique_lock lock{m_mutex};++m_submission;
+    if(ShadowDepthCommandProbe::requested())ShadowDepthCommandProbe::get().submitted(reinterpret_cast<uintptr_t>(queue),count,lists,m_submission);
     // No observed target (every play session: only the desktop PiP experiment sets one): the evidence
     // below only judges that target. Submit without the lock, which every recording thread's draw,
     // barrier and Reset hook also takes (MOD_REVIEW_2026-10-29).
@@ -581,8 +589,29 @@ void STDMETHODCALLTYPE GpuCompletionProbe::on_clear(ID3D12GraphicsCommandList* c
     {GpuApiForwardScope forwarding;s_clear(c,handle,colour,count,rects);}
     if(s_probe && classify && s_probe->m_inline && s_probe->m_resolve){const auto resource=s_probe->m_resolve(handle.ptr);if(resource)s_probe->m_inline->raster(c,resource);else s_probe->m_inline->hazard(c,GpuStateEvidence::implicit_binding);}
 }
-void STDMETHODCALLTYPE GpuCompletionProbe::on_copy(ID3D12GraphicsCommandList* c,ID3D12Resource* target,ID3D12Resource* source) {if(s_probe && !s_internal && !GpuApiForwardScope::active()) s_probe->write(reinterpret_cast<uintptr_t>(c),GpuAllocationProbe::identity(target),Kind::copy,reinterpret_cast<uintptr_t>(_ReturnAddress()));GpuApiForwardScope forwarding;s_copy(c,target,source);}
-void STDMETHODCALLTYPE GpuCompletionProbe::on_copy_texture(ID3D12GraphicsCommandList* c,const D3D12_TEXTURE_COPY_LOCATION* target,UINT x,UINT y,UINT z,const D3D12_TEXTURE_COPY_LOCATION* source,const D3D12_BOX* box) {if(s_probe && target && !s_internal && !GpuApiForwardScope::active()) s_probe->write(reinterpret_cast<uintptr_t>(c),GpuAllocationProbe::identity(target->pResource),Kind::copy_texture,reinterpret_cast<uintptr_t>(_ReturnAddress()));GpuApiForwardScope forwarding;s_copy_texture(c,target,x,y,z,source,box);}
+void STDMETHODCALLTYPE GpuCompletionProbe::on_copy(ID3D12GraphicsCommandList* c,ID3D12Resource* target,ID3D12Resource* source) {
+    if(s_probe && !s_internal && !GpuApiForwardScope::active()){
+        const auto command=reinterpret_cast<uintptr_t>(c);
+        s_probe->write(command,GpuAllocationProbe::identity(target),Kind::copy,reinterpret_cast<uintptr_t>(_ReturnAddress()));
+        if(ShadowDepthCommandProbe::requested())try{
+            ShadowDepthCommandProbe::get().copy(command,reinterpret_cast<uintptr_t>(target),reinterpret_cast<uintptr_t>(source));
+        }catch(...){}
+    }
+    GpuApiForwardScope forwarding;s_copy(c,target,source);
+}
+void STDMETHODCALLTYPE GpuCompletionProbe::on_copy_texture(ID3D12GraphicsCommandList* c,const D3D12_TEXTURE_COPY_LOCATION* target,UINT x,UINT y,UINT z,const D3D12_TEXTURE_COPY_LOCATION* source,const D3D12_BOX* box) {
+    if(s_probe && target && !s_internal && !GpuApiForwardScope::active()){
+        const auto command=reinterpret_cast<uintptr_t>(c);
+        s_probe->write(command,GpuAllocationProbe::identity(target->pResource),Kind::copy_texture,reinterpret_cast<uintptr_t>(_ReturnAddress()));
+        if(source && ShadowDepthCommandProbe::requested())try{
+            const auto subresource=[](const D3D12_TEXTURE_COPY_LOCATION& location){
+                return location.Type==D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX?location.SubresourceIndex:ShadowDepthCommandProbe::WHOLE_RESOURCE;
+            };
+            ShadowDepthCommandProbe::get().copy(command,reinterpret_cast<uintptr_t>(target->pResource),reinterpret_cast<uintptr_t>(source->pResource),subresource(*target),subresource(*source));
+        }catch(...){}
+    }
+    GpuApiForwardScope forwarding;s_copy_texture(c,target,x,y,z,source,box);
+}
 void STDMETHODCALLTYPE GpuCompletionProbe::on_resolve(ID3D12GraphicsCommandList* c,ID3D12Resource* target,UINT target_sub,ID3D12Resource* source,UINT source_sub,DXGI_FORMAT format) {if(s_probe && !s_internal && !GpuApiForwardScope::active()) s_probe->write(reinterpret_cast<uintptr_t>(c),GpuAllocationProbe::identity(target),Kind::resolve,reinterpret_cast<uintptr_t>(_ReturnAddress()));GpuApiForwardScope forwarding;s_resolve(c,target,target_sub,source,source_sub,format);}
 void STDMETHODCALLTYPE GpuCompletionProbe::on_barriers(ID3D12GraphicsCommandList* c,UINT count,const D3D12_RESOURCE_BARRIER* values) {if(s_probe && s_probe->m_sdk && !s_internal)internal([&]{s_probe->m_sdk->barriers(c,count,values);});if(s_probe) s_probe->barriers(reinterpret_cast<uintptr_t>(c),count,values,reinterpret_cast<uintptr_t>(_ReturnAddress()));s_barriers(c,count,values);}
 void STDMETHODCALLTYPE GpuCompletionProbe::on_enhanced(ID3D12GraphicsCommandList7* c,UINT count,const D3D12_BARRIER_GROUP* groups) {
@@ -620,7 +649,17 @@ void STDMETHODCALLTYPE GpuCompletionProbe::on_clear_state(ID3D12GraphicsCommandL
     s_clear_state(command,pso);if(s_probe) s_probe->binding_state(reinterpret_cast<uintptr_t>(command),0);
 }
 void STDMETHODCALLTYPE GpuCompletionProbe::on_begin_pass(ID3D12GraphicsCommandList4* command,UINT count,const D3D12_RENDER_PASS_RENDER_TARGET_DESC* targets,const D3D12_RENDER_PASS_DEPTH_STENCIL_DESC* depth,D3D12_RENDER_PASS_FLAGS flags) {
-    if(s_probe && !s_internal) {Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> base;const auto key=SUCCEEDED(command->QueryInterface(IID_PPV_ARGS(&base)))?reinterpret_cast<uintptr_t>(base.Get()):0;s_probe->binding_state(key,1);}
+    if(s_probe && !s_internal) {
+        Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> base;
+        const auto key=SUCCEEDED(command->QueryInterface(IID_PPV_ARGS(&base)))?reinterpret_cast<uintptr_t>(base.Get()):0;
+        s_probe->binding_state(key,1);
+        if(key && depth && ShadowDepthCommandProbe::requested())try{
+            auto& shadow=ShadowDepthCommandProbe::get();
+            shadow.depth(key,depth->cpuDescriptor,ShadowDepthCommandProbe::Kind::bind_writable);
+            if(!(flags&D3D12_RENDER_PASS_FLAG_RESUMING_PASS) && depth->DepthBeginningAccess.Type==D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_CLEAR)
+                shadow.depth(key,depth->cpuDescriptor,ShadowDepthCommandProbe::Kind::pass_clear);
+        }catch(...){}
+    }
     s_begin_pass(command,count,targets,depth,flags);
 }
 void STDMETHODCALLTYPE GpuCompletionProbe::on_end_pass(ID3D12GraphicsCommandList4* command) {

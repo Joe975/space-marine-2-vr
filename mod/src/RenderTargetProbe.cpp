@@ -2,6 +2,7 @@
 #include <MinHook.h>
 #include <wrl/client.h>
 #include "GpuApiForwardScope.h"
+#include "ShadowDepthCommandProbe.h"
 
 bool RenderTargetProbe::observe_creation(ID3D12Device* device) {
     if(!device) return false;
@@ -47,6 +48,9 @@ void STDMETHODCALLTYPE RenderTargetProbe::on_bind(ID3D12GraphicsCommandList* com
     std::optional<Binding> replacement;
     try{if(auto probe=s_probe.load())replacement=probe->transformed(commands,count,handles,contiguous,depth);}catch(...){if(auto probe=s_probe.load())++probe->m_errors;}
     if(replacement){if(auto probe=s_probe.load())probe->restore_binding(commands,*replacement);return;}
+    if(depth && ShadowDepthCommandProbe::requested())try{
+        ShadowDepthCommandProbe::get().depth(reinterpret_cast<uintptr_t>(commands),*depth,ShadowDepthCommandProbe::Kind::bind_writable);
+    }catch(...){}
     {GpuApiForwardScope forwarding;s_bind.load()(commands,count,handles,contiguous,depth);}
     try {if(auto probe=s_probe.load()) probe->bound(reinterpret_cast<uintptr_t>(commands),count,handles,contiguous!=FALSE,probe->m_stride);} catch(...) {if(auto probe=s_probe.load()) {++probe->m_errors;probe->clear();}}
 }
@@ -57,6 +61,9 @@ std::optional<RenderTargetProbe::Binding> RenderTargetProbe::transformed(ID3D12G
     auto result=transform_binding(command,native,std::span{views}.first(count));if(result && result->count!=count)return std::nullopt;return result;
 }
 void RenderTargetProbe::restore_binding(ID3D12GraphicsCommandList* command,const Binding& binding){
+    if(binding.depth && ShadowDepthCommandProbe::requested())try{
+        ShadowDepthCommandProbe::get().depth(reinterpret_cast<uintptr_t>(command),*binding.depth,ShadowDepthCommandProbe::Kind::bind_writable);
+    }catch(...){}
     {GpuApiForwardScope forwarding;s_bind.load()(command,binding.count,binding.handles.data(),FALSE,binding.depth?&*binding.depth:nullptr);}
     bound(reinterpret_cast<uintptr_t>(command),binding.count,binding.handles.data(),false,m_stride);
 }
@@ -64,8 +71,14 @@ void STDMETHODCALLTYPE RenderTargetProbe::on_copy(ID3D12Device* device,UINT nd,c
     UINT ns,const D3D12_CPU_DESCRIPTOR_HANDLE* sources,const UINT* ss,D3D12_DESCRIPTOR_HEAP_TYPE type) {
     s_copy(device,nd,destinations,ds,ns,sources,ss,type);
     try {if(type==D3D12_DESCRIPTOR_HEAP_TYPE_RTV) if(auto probe=s_probe.load()) probe->copied(nd,destinations,ds,ns,sources,ss,device->GetDescriptorHandleIncrementSize(type));} catch(...) {if(auto probe=s_probe.load()) probe->clear();}
+    if(type==D3D12_DESCRIPTOR_HEAP_TYPE_DSV && ShadowDepthCommandProbe::requested())try{
+        HistoryDescriptorProbe::get().copied_depth_descriptors(nd,destinations,ds,device->GetDescriptorHandleIncrementSize(type));
+    }catch(...){}
 }
 void STDMETHODCALLTYPE RenderTargetProbe::on_simple(ID3D12Device* device,UINT count,D3D12_CPU_DESCRIPTOR_HANDLE destination,D3D12_CPU_DESCRIPTOR_HANDLE source,D3D12_DESCRIPTOR_HEAP_TYPE type) {
     s_simple(device,count,destination,source,type);
     try {if(type==D3D12_DESCRIPTOR_HEAP_TYPE_RTV) if(auto probe=s_probe.load()) probe->copied(1,&destination,&count,1,&source,&count,device->GetDescriptorHandleIncrementSize(type));} catch(...) {if(auto probe=s_probe.load()) probe->clear();}
+    if(type==D3D12_DESCRIPTOR_HEAP_TYPE_DSV && ShadowDepthCommandProbe::requested())try{
+        HistoryDescriptorProbe::get().copied_depth_descriptors(1,&destination,&count,device->GetDescriptorHandleIncrementSize(type));
+    }catch(...){}
 }

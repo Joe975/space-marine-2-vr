@@ -38,7 +38,7 @@ holsters and gestures included: [LEFT_HANDED](LEFT_HANDED.md).
 
 | Input | Does | Native pad |
 |---|---|---|
-| Stick left/right | Snap turn 30° | none |
+| Stick left/right | Snap turn 30°. With Turning set to Smooth in the app, turns smoothly instead, at full tilt up to the Speed set beside it (120° a second by default) | none |
 | Stick click | Tap: finisher / target lock, at once. Hold 0.5 s: also detonates a placed melta charge. The game's prompt shows its X button, which no controller's X sends; this is the control for it, and the prompt says so. Holds X for as long as the click is held, at least 0.4 s (the game's detonate needs X held 0.3 s). With no charge out, the long hold uses your equipment instead, as a trackpad press would: it can throw a grenade or place a charge | RS click, X held from 0.5 s |
 | A | Dodge in the stick direction (backwards with the stick centred); menu confirm. Held, it is the same one dodge, at 0.35 s, and never a run: sprint is the left stick click | A |
 | B | Hold: interact (pick up, activate, open the armoury). Tap: reload. In a cutscene: hold to skip (the game's prompt may say Hold Enter). The game chooses the target from its own camera, which follows your gaze (not your hand; [docs/INTERACTION.md](INTERACTION.md)) | B |
@@ -110,7 +110,7 @@ The game pauses into its own photo mode and you fly a free camera
 | Input | Does |
 |---|---|
 | Left stick | Slide, relative to where you look |
-| Right stick | Left/right snap turns, up/down flies |
+| Right stick | Left/right turns (snap, or smooth if Turning is Smooth in the app), up/down flies |
 | One grip | Drag the world |
 | Both grips | Scale the world (hands apart = bigger) and turn it |
 | Right trigger | Next preset scale: life size, 1:12 action figure, world four times bigger |

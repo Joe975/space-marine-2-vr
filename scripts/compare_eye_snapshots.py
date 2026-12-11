@@ -27,8 +27,15 @@ def grey(image):
 def candidates(reference, test_size):
     """The correct (resized) and the zoomed (left crop) renderings of the reference at test_size."""
     resized = reference.resize(test_size, Image.BILINEAR)
-    crop_width = min(reference.width, test_size[0] * reference.height // test_size[1])
-    cropped = reference.crop((0, 0, crop_width, reference.height)).resize(test_size, Image.BILINEAR)
+    width, height = test_size
+    if width * reference.height == height * reference.width and width < reference.width:
+        # A smaller output with the same aspect can still expose just the upper-left
+        # pixels of a larger render. An aspect-derived crop would equal the full frame.
+        crop_width, crop_height = width, height
+    else:
+        crop_width = min(reference.width, width * reference.height // height)
+        crop_height = reference.height
+    cropped = reference.crop((0, 0, crop_width, crop_height)).resize(test_size, Image.BILINEAR)
     return resized, cropped
 
 

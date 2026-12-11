@@ -49,6 +49,7 @@
 #include "NativeOrdinaryShadowFit.h"
 #include "NativeOrdinaryShadowCache.h"
 #include "NativeOrdinaryShadowLights.h"
+#include "NativeShadowAtlasProbe.h"
 #include "NativeOcclusionHarvestOnce.h"
 #include "NativeOrdinaryLightSection.h"
 #include "NativeSecondCameraPlainLightTest.h"
@@ -830,6 +831,7 @@ void Sm2Probe::on_device_reset()
 {
     m_desktop_window_pending = true;
     m_handoff.reset();
+    if(m_vr_session)m_vr_session->cancel_queued_ordinary();
     // The stereo producers and the pair retention stop now (their GPU-side leases are about to
     // go) and come back on a later present: the swap chain object, device and queue survive a
     // ResizeBuffers, so nothing they depend on has changed (docs/HEADSET_STANDBY_DEVICE_RESET_2026-10-22.md).
@@ -907,6 +909,7 @@ void Sm2Probe::cold_restart_ordinary_headset()
         spdlog::error("OrdinaryHeadsetStopped: budget=exhausted cold_restarts={} in_window={} attempts={} {} (stopped for the session)",m_cold_restart.total(),m_cold_restart.in_window(),m_cold_restart.attempts(),describe());return;}
     if(action!=OrdinaryColdRestart::Action::attempt)return;
     if(retention.stopped){
+        if(m_vr_session)m_vr_session->cancel_queued_ordinary();
         const auto& hook=g_framework->get_d3d12_hook();Microsoft::WRL::ComPtr<IDXGISwapChain3> swap;
         if(!hook || !hook->get_swap_chain() || FAILED(hook->get_swap_chain()->QueryInterface(IID_PPV_ARGS(&swap))))return;
         // As after a device reset: no copy of a refused pair may still be pending.
@@ -1170,6 +1173,14 @@ void Sm2Probe::on_present()
         if (m_runtime_enabled) {
             m_controller_input.configure(m_runtime_enabled,controller_mode,synthetic_enabled);
             if (GetEnvironmentVariableA("SM2VR_SNAP_DEGREES",snap,sizeof(snap))) { m_controller_input.set_snap_degrees(float(std::atof(snap))); }
+            {   // Smooth turning (launch.json "turn": "smooth"); SM2VR_SMOOTH_TURN_SPEED in degrees/s.
+                char turn[16]{},speed[16]{};
+                if (GetEnvironmentVariableA("SM2VR_SMOOTH_TURN",turn,sizeof(turn)) && std::atoi(turn)==1) { m_controller_input.set_smooth_turn(true); }
+                if (GetEnvironmentVariableA("SM2VR_SMOOTH_TURN_SPEED",speed,sizeof(speed)) && !m_controller_input.set_smooth_speed(float(std::atof(speed))))
+                    spdlog::warn("VrControllers: SM2VR_SMOOTH_TURN_SPEED='{}' is not {}-{} degrees/s; keeping the default",speed,VrControllerInput::SMOOTH_MIN_DPS,VrControllerInput::SMOOTH_MAX_DPS);
+                const auto turning=m_controller_input.snapshot();
+                spdlog::info("VrControllers: turn={} smooth_degrees_per_second={} snap_degrees={}",turning.smooth_turn?"smooth":"snap",turning.smooth_degrees_per_second,turning.snap_degrees);
+            }
             {   // How input re-arms after a stall or a loss (docs/CONTROL_CUTOUT_2026-10-26.md).
                 char stall_ms[16]{},neutral[8]{};
                 const bool has_stall=GetEnvironmentVariableA("SM2VR_INPUT_STALL_RESUME_MS",stall_ms,sizeof(stall_ms))>0;
@@ -1753,9 +1764,9 @@ void Sm2Probe::on_present()
                 m_logged_secondary_equipped?(*m_logged_secondary_equipped?"secondary":"primary"):"unknown",
                 arm_weapon.weapon_grip?vr_weapon::name(*arm_weapon.weapon_grip):"none",arm_weapon.weapon_grip_switches,arm_weapon.weapon_left_refused,arm_weapon.weapon_primary_draws,arm_weapon.weapon_seated,m_vr_session->support_statistics().engagements+m_vr_session->two_hand_state().engagements);
             spdlog::info("TwoHandAim: active={} committed={} refused={} pose={} arms={} unmapped={} hierarchy={} reserved={} held={}",arm_weapon.two_hand_active,arm_weapon.two_hand_updates,arm_weapon.two_hand_refused,arm_weapon.two_hand_refusals[0],arm_weapon.two_hand_refusals[1],arm_weapon.two_hand_refusals[2],arm_weapon.two_hand_refusals[3],m_vr_session->two_hand_state().reserved,m_vr_session->two_hand_state().held);
-            spdlog::info("VrControllers: enabled={} armed={} status={} pad_packet={} move=[{},{}] buttons={:#x} snaps={} snap_degrees={} native_state_polls={} input_gate={} native_hook={} native_updates={} native_registrations={} native_failures={} native_dispatch_healthy={} native_dispatch_repairs={}",
+            spdlog::info("VrControllers: enabled={} armed={} status={} pad_packet={} move=[{},{}] buttons={:#x} snaps={} snap_degrees={} smooth_turn={} smooth_degrees={:.0f} native_state_polls={} input_gate={} native_hook={} native_updates={} native_registrations={} native_failures={} native_dispatch_healthy={} native_dispatch_repairs={}",
                 input.enabled,input.armed,m_vr_session->input_status(),input.pad.dwPacketNumber,input.pad.Gamepad.sThumbLX,
-                input.pad.Gamepad.sThumbLY,input.pad.Gamepad.wButtons,input.snaps,input.snap_degrees,EngineControllerRegistration::get().state_polls(),input.reason,
+                input.pad.Gamepad.sThumbLY,input.pad.Gamepad.wButtons,input.snaps,input.snap_degrees,input.smooth_turn,input.smooth_degrees,EngineControllerRegistration::get().state_polls(),input.reason,
                 static_cast<int>(EngineControllerRegistration::get().status()),EngineControllerRegistration::get().updates(),
                 EngineControllerRegistration::get().registrations(),EngineControllerRegistration::get().failures(),
                 EngineControllerRegistration::get().dispatch_healthy(),EngineControllerRegistration::get().dispatch_repairs());
@@ -2009,18 +2020,41 @@ void Sm2Probe::ordinary_pair_boundary(const NativeOrdinaryPairColour::Event* eve
     if(m_ordinary_pair_retention.status().stopped){NativeOrdinaryCamera::get().request_stop();NativeTrackedOrdinaryCamera::get().request_stop();}
 }
 
+void Sm2Probe::note_ordinary_submission(uint64_t dispatch,unsigned point,double begin,bool submitted)
+{
+    if(begin){
+        PerformanceTrace::get().record("ordinary_submit_point",begin,0,point);
+        PerformanceTrace::get().record(submitted?"ordinary_submit_accepted_cpu":"ordinary_submit_refused_cpu",begin,PerformanceTrace::now_ms()-begin,double(dispatch));
+    }
+    if(submitted){++m_ordinary_submitted;m_last_ordinary_submit=std::chrono::steady_clock::now();m_submit_gaps.submit(m_last_ordinary_submit);}
+    else ++m_ordinary_runtime_dropped;
+}
+
+void Sm2Probe::queue_ordinary_when_ready()
+{
+    const auto images=m_ordinary_runtime_images.pending_images();
+    if(!images)return;
+    const auto begin=PerformanceTrace::get().probes()?PerformanceTrace::now_ms():0;
+    bool queued{};
+    const auto admission=m_handoff.xr_deferred()?VrSession::ReadyAdmission::deferred:VrSession::ReadyAdmission::immediate;
+    GpuCompletionProbe::internal([&]{queued=m_vr_session->queue_ordinary_when_ready(*images,images->queue.Get(),admission);});
+    if(!queued)return; // The usual Present check can still take the completed pair.
+    m_ordinary_runtime_images.mark_queued();
+    note_ordinary_submission(images->dispatch,3,begin,true);
+}
+
 void Sm2Probe::submit_ordinary_ready(unsigned point)
 {
     if(!m_ordinary_headset || !m_vr_session || !m_ordinary_pair_ready)return;
     const auto& hook=g_framework->get_d3d12_hook();if(!hook)return;
     auto* queue=hook->get_command_queue();if(!queue)return;
-    if(const auto images=m_ordinary_runtime_images.take()){
+    bool already_queued{};
+    if(const auto images=m_ordinary_runtime_images.take(&already_queued)){
+        if(already_queued)return;
         if(images->queue)queue=images->queue.Get();
         const auto submit_begin=PerformanceTrace::get().probes()?PerformanceTrace::now_ms():0;
-        if(submit_begin)PerformanceTrace::get().record("ordinary_submit_point",submit_begin,0,point);
         bool submitted{};GpuCompletionProbe::internal([&]{submitted=m_vr_session->submit_ordinary(*images,queue);});
-        if(submit_begin)PerformanceTrace::get().record(submitted?"ordinary_submit_accepted_cpu":"ordinary_submit_refused_cpu",submit_begin,PerformanceTrace::now_ms()-submit_begin,double(images->dispatch));
-        if(submitted){++m_ordinary_submitted;m_last_ordinary_submit=std::chrono::steady_clock::now();m_submit_gaps.submit(m_last_ordinary_submit);}else ++m_ordinary_runtime_dropped;
+        note_ordinary_submission(images->dispatch,point,submit_begin,submitted);
         const auto now=std::chrono::steady_clock::now();
         if(!m_eye_dump_directory.empty() && !PerformanceTrace::get().enabled()){
             if(const auto joined=OrdinaryJoinedCapture::get().claim(images->dispatch,images->images.left.metadata.render_id,images->images.right.metadata.render_id,submitted)){
@@ -2228,6 +2262,8 @@ void Sm2Probe::capture_ordinary_pair(bool after_dispatch)
             if(photo)if(const auto tapped=m_ordinary_runtime_images.take_tapped())m_eye_photo.tapped(*tapped,std::chrono::steady_clock::now());
             m_ordinary_bridge_attempted=dispatch;
             if(captured && PerformanceTrace::get().probes())PerformanceTrace::get().record("ordinary_bridge_point",PerformanceTrace::now_ms(),0,after_dispatch?1:0);
+            if(captured && hud && !menu_active && !photo && m_handoff.xr_ready() && (m_eye_dump_directory.empty() || PerformanceTrace::get().enabled()))
+                queue_ordinary_when_ready();
             if(hud){
                 if(captured){m_native_hud_refusals.record(true);++m_native_hud_frames;if(m_native_hud_frames==1 || m_native_hud_frames%120==0)spdlog::info("NativeHud: composed={} dispatch={} source={}x{} refusals={}",m_native_hud_frames,dispatch,hud->GetDesc().Width,hud->GetDesc().Height,m_native_hud_refusals.total);}
                 else if(!m_native_hud_refusals.record(false)){m_native_hud_requested=false;spdlog::error("NativeHud: {} consecutive capture refusals; status graphics disabled for subsequent frames",m_native_hud_refusals.consecutive);}
@@ -2296,6 +2332,35 @@ void Sm2Probe::capture_ordinary_pair(bool after_dispatch)
             const auto fit=NativeOrdinaryShadowFit::get().stats();spdlog::info("OrdinaryShadowFitCalls: total={} caller={} scope={} owned_scope={} receipts={} last_caller={:x}",fit[0],fit[1],fit[2],fit[3],fit[4],fit[5]);
             {const auto hzb=NativeHzbControl::get().stats();if(hzb.calls)spdlog::info("NativeHzbControl: mode={} calls={} second_eye={} checked={} inherited={} lwi={} lwi_changes={} wide_gap={} edge={:.3f}",native_hzb_culling::name(hzb.mode),hzb.calls,hzb.second_eye,hzb.checked,hzb.inherited,hzb.lwi,hzb.lwi_changes,hzb.wide_gap,hzb.edge);}
             const auto cache=NativeOrdinaryShadowCache::get().stats();spdlog::info("OrdinaryShadowRefresh: total={} caller={} pair={} owned={} left={} right={}",cache[0],cache[1],cache[2],cache[3],cache[4],cache[5]);
+            if(NativeShadowAtlasProbe::get().installed()){
+                const auto atlas=NativeShadowAtlasProbe::get().stats();
+                const auto& p=atlas.last;
+                spdlog::info("ShadowAtlasProbe: published={} sample={} cascade={} static_camera={} eyes={} matches={} primary={}/{} auxiliary={}/{} refit={}/{} cached={}/{} atlas={:x} cache={:x} static_writer={} conditional_reader={} eye_readers={}/{} unattributed={} sources={:x}/{:x}",
+                    atlas.publications,p.sequence,p.cascade,p.static_camera,p.eyes,p.matching_descriptor,
+                    p.primary[0],p.primary[1],p.auxiliary[0],p.auxiliary[1],p.refit[0],p.refit[1],p.cached[0],p.cached[1],p.atlas,p.cache,
+                    atlas.static_writer,atlas.conditional_reader,atlas.readers[0],atlas.readers[1],atlas.unattributed,atlas.sources[0],atlas.sources[1]);
+            }
+            if(ShadowDepthCommandProbe::requested()){
+                const auto& probe=ShadowDepthCommandProbe::get();
+                const auto depth=probe.stats();
+                spdlog::info("ShadowDepthCommands: target={:x} changes={} descriptor_hook={} clear_hook={} lost={} unresolved_views={} writable={} read_only={} clears={} pass_clears={} copies_in={} copies_out={}",
+                    depth.target,depth.target_changes,probe.descriptor_hook(),probe.clear_hook(),depth.lost,depth.unresolved_views,
+                    depth.submitted[0],depth.submitted[1],depth.submitted[2],depth.submitted[3],depth.submitted[4],depth.submitted[5]);
+                constexpr std::array names{"bind_writable","bind_read_only","clear","pass_clear","copy_in","copy_out"};
+                for(size_t i=0;i<names.size();++i){
+                    const auto& last=depth.last[i];
+                    if(!last.sequence)continue;
+                    const auto& e=last.event;
+                    spdlog::info("ShadowDepthLast: kind={} seq={} queue={:x} list={:x} generation={} index={} other={:x} mip_or_sub={} slice_or_other_sub={} slices={} descriptor={} rects={} first_rect={},{},{},{}",
+                        names[i],last.sequence,last.queue,last.list,last.generation,last.list_index,e.other,e.mip_or_subresource,
+                        e.slice_or_other_subresource,e.view_slices,e.descriptor_serial,e.rects,e.first_rect.left,e.first_rect.top,e.first_rect.right,e.first_rect.bottom);
+                }
+            }
+            const auto guard=NativeOrdinaryShadowCache::get().guard_stats();
+            const auto& decisions=guard.decisions;
+            if(std::any_of(decisions.begin(),decisions.end(),[](uint64_t n){return n!=0;}))
+                spdlog::info("OrdinaryGuardedCascades: allowed={} native_request={} unreadable={} static_cache={} no_reference={} changed={} refit_cascades={} reused_cascades={}",
+                    decisions[0],decisions[1],decisions[2],decisions[3],decisions[4],decisions[5],guard.refit_cascades,guard.reused_cascades);
             const auto& shadow_lights=NativeOrdinaryShadowLights::get();const auto lights=shadow_lights.stats();
             if(NativeOrdinaryTaa::get().enabled()){const auto taa=NativeOrdinaryTaa::get().status();const auto& creation=NativeOrdinaryTextureCreation::taa();spdlog::info("OrdinaryTaa: jobs={} owned={} resets={} bootstraps={} failures={} previous_mismatches={} renewals={} difference={:#x} stalled={} creation_refusal={} generation={}",taa.history.jobs,taa.history.owned,taa.history.resets,taa.history.bootstraps,taa.history.failures,taa.history.previous_mismatches,taa.renewals,taa.difference,taa.stalled,uint32_t(creation.refusal()),creation.generation());}
             spdlog::info("OrdinaryShadowLights: installed={} calls={} second_eye={} same={} copied={} refused={}",shadow_lights.installed(),lights[0],lights[1],lights[2],lights[3],lights[4]);
@@ -3082,6 +3147,8 @@ void Sm2Probe::on_draw_ui()
         controllers.enabled=m_controller_input.motion_preference();
         if (ImGui::Checkbox("Index locomotion (first person)",&controllers.enabled)) { m_controller_input.enable(controllers.enabled); }
         if (ImGui::SliderFloat("Snap turn (degrees)",&controllers.snap_degrees,15,90,"%.0f")) { m_controller_input.set_snap_degrees(controllers.snap_degrees); }
+        if (ImGui::Checkbox("Smooth turn",&controllers.smooth_turn)) { m_controller_input.set_smooth_turn(controllers.smooth_turn); }
+        if (ImGui::SliderFloat("Smooth turn (degrees/s)",&controllers.smooth_degrees_per_second,VrControllerInput::SMOOTH_MIN_DPS,VrControllerInput::SMOOTH_MAX_DPS,"%.0f")) { m_controller_input.set_smooth_speed(controllers.smooth_degrees_per_second); }
         auto melee=m_controller_input.melee_enabled();
         if(ImGui::Checkbox("Right grip melee",&melee)) m_controller_input.set_melee_enabled(melee);
         if(ImGui::TreeNode("Weapon holsters")) {

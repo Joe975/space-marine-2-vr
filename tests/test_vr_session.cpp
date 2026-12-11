@@ -12,6 +12,7 @@ struct Backend final : VrBackend {
     Tracking pose;
     Host* gpu{};
     ComPtr<ID3D12Fence> transfer_gate;
+    std::array<ComPtr<ID3D12Fence>,2> capacity_gates;
     std::optional<VrControllerSample> controller_sample;
     Backend() {
         pose.head[13] = 1.7f;
@@ -22,12 +23,14 @@ struct Backend final : VrBackend {
     bool start() override { ++starts; return true; }
     std::optional<Tracking> tracking() override { ++trackings;return valid ? std::optional{pose} : std::nullopt; }
     bool submit(const EyeTextureCapture::Pair& pair,ID3D12CommandQueue* queue) override {
-        ++submissions;
+        const auto submission=++submissions;
         require(pair.left.texture() != pair.right.texture() && pair.left.metadata.eye == 0 && pair.right.metadata.eye == 1,
             "backend must receive two independent eye images in correct order");
         require(pair.left.metadata.runtime_head[13] == 1.7f && pair.right.metadata.runtime_head[13] == 1.7f,
             "submitted images must carry absolute runtime head pose without applying game scale");
         if (transfer_gate) { check(queue->Wait(transfer_gate.Get(),1)); }
+        if(submission<=capacity_gates.size() && capacity_gates[submission-1])
+            check(queue->Wait(capacity_gates[submission-1].Get(),1));
         return submit_ok;
     }
     void stop() override { ++stops; }
@@ -175,6 +178,39 @@ void stereo_pause_keeps_controls(bool ordinary) {
     require(!pad.bRightTrigger && !pad.sThumbLY,"after focus returns the held trigger and stick wait for release");
     s.fire=0;s.move_y=0;render(400);poll(400);s.fire=.9f;s.move_y=1;render(420);pad=poll(420);
     require(pad.bRightTrigger>220 && pad.sThumbLY>30000,"released and pressed again, they work");
+}
+// Smooth turn (GitHub discussion 16): the rig turns a little each frame and walking carries on
+// through it. A snap discards the frames rendered before it; a smooth step must not, or every
+// frame of a held turn would stall the controls.
+void smooth_turn_keeps_frames(bool ordinary) {
+    auto backend=std::make_unique<Backend>();auto* fake=backend.get();fake->present=true;fake->controller_sample=VrControllerSample{};
+    VrSession session{std::move(backend)};session.enable(true);session.set_stereo(true);if(ordinary)session.set_render_path(VrSession::RenderPath::ordinary);
+    const auto now=std::chrono::steady_clock::time_point{std::chrono::seconds(97)};session.poll(now);VrControllerInput input;input.enable(true);uint64_t frame{};
+    input.set_smooth_turn(true);require(input.set_smooth_speed(90) && !input.set_smooth_speed(10) && !input.set_smooth_speed(400),"smooth speed is bounded");
+    const auto at=[&](int ms){return now+std::chrono::milliseconds(ms);};
+    vr_camera::Matrix head{};
+    const auto render=[&](int ms){++frame;
+        if(ordinary){const auto f=session.ordinary_frame({uint32_t(frame),frame,0},at(ms));require(f.has_value(),"smooth fixture frame issued");head=f->eyes[0].relative_head;}
+        else{const auto e=session.eye({uint32_t(frame),frame,int(frame%2)},at(ms));require(e.has_value(),"smooth fixture frame issued");head=e->relative_head;}};
+    const auto poll=[&](int ms){session.poll_controllers(input,true,at(ms),0,false);return input.snapshot(at(ms)).pad.Gamepad;};
+    const auto yaw=[&]{return std::atan2(-head[8],head[10])*57.2957795f;};
+    for(int ms=0;ms<=100;ms+=20){render(ms);poll(ms);}
+    auto& s=*fake->controller_sample;s.move_y=1;s.turn_x=1;
+    const auto epoch=session.epoch();
+    render(120);const float start=yaw();
+    for(int ms=120;ms<=1120;ms+=20){render(ms);const auto pad=poll(ms);
+        require(pad.sThumbLY || pad.sThumbLX,"walking continues on every frame of a smooth turn");}
+    render(1140);
+    require(session.epoch()==epoch && session.smooth_turn_steps()==51 && !input.snapshot(at(1120)).snaps,"smooth steps keep the frame epoch and are not snaps");
+    const float turned=std::abs(std::remainder(yaw()-start,360.f));
+    require(std::abs(turned-91.8f)<.05f,"51 steps of 20 ms at full stick turn at the set rate");
+    s.turn_x=.6f;const float half=yaw();render(1160);poll(1160);render(1180);
+    require(std::abs(std::abs(std::remainder(yaw()-half,360.f))-1.8f)<.05f,"half deflection past the dead zone turns at half rate");
+    s.turn_x=.15f;const float rest=yaw();render(1200);poll(1200);render(1220);
+    require(std::abs(yaw()-rest)<1e-4f,"inside the dead zone nothing turns");
+    // Back to snap: the same stick snaps once and discards the older frames.
+    input.set_smooth_turn(false);s.turn_x=0;render(1240);poll(1240);s.turn_x=1;render(1260);poll(1260);
+    require(input.snapshot(at(1260)).snaps==1 && session.epoch()!=epoch,"snap mode still snaps and discards frames");
 }
 void primary_support_belt_ownership_session(bool ordinary) {
     auto backend=std::make_unique<Backend>();auto* fake=backend.get();fake->present=true;fake->controller_sample=VrControllerSample{};
@@ -824,6 +860,106 @@ void ordinary_submission(Host& gpu) {
     pair.queue=gpu.queue;
     require(session.submit_ordinary(pair,gpu.queue.Get(),now+std::chrono::milliseconds(150)) && fake->submissions==1,"campaign GPU latency above 100ms still transfers the exact issued stereo pair on its producing queue");
     require(!session.submit_ordinary(pair,gpu.queue.Get(),now),"duplicate ordinary pair rejected");
+    check(gpu.queue->Signal(gpu.fence.Get(),++gpu.tick));wait(gpu.fence.Get(),gpu.tick);
+}
+void ordinary_fence_gated_worker(Host& gpu) {
+    auto backend=std::make_unique<Backend>();auto* fake=backend.get();fake->present=true;fake->frame_thread=true;
+    VrSession session{std::move(backend)};
+    session.enable(true);session.set_stereo(true);session.set_submit_thread(true);
+    require(session.set_render_path(VrSession::RenderPath::ordinary),"ordinary path selected for deferred worker");
+    session.poll(std::chrono::steady_clock::now(),gpu.queue.Get());
+    auto red=gpu.color(1,0,0),blue=gpu.color(0,0,1);
+    const auto check_idle=[&](unsigned expected){
+        const auto until=std::chrono::steady_clock::now()+std::chrono::seconds(1);
+        const auto ticks=fake->ticks.load();
+        while(fake->ticks<ticks+2 && std::chrono::steady_clock::now()<until) std::this_thread::yield();
+        require(fake->ticks>=ticks+2 && fake->submissions==expected,"worker must tick without transferring an ineligible pair");
+    };
+    for(uint64_t id:{1,2}) {
+        const auto sampled=std::chrono::steady_clock::now();
+        const auto frame=session.ordinary_frame({uint32_t(id),id,0},sampled);
+        require(frame.has_value(),"issue exactly one tracked stereo pair");
+        std::array<EyeTextureCapture,2> capture;
+        std::array<EyeTextureCapture::Image,2> images;
+        for(int eye=0;eye<2;++eye) {
+            const auto meta=tracked_meta(frame->eyes[eye],uint32_t(id));
+            check(capture[eye].capture(gpu.device.Get(),gpu.queue.Get(),eye?blue.Get():red.Get(),meta));
+            images[eye]=*capture[eye].latest(eye);
+            images[eye].metadata.native_hud=true; // This fixture exercises scheduling after HUD capture.
+            wait(images[eye].fence.Get(),images[eye].fence_value);
+            // Replace only the completion tokens with independently controlled fences.
+            images[eye].fence.Reset();
+            check(gpu.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&images[eye].fence)));
+        }
+        const VrSession::OrdinaryImages pair{{images[0],images[1]},id,gpu.queue};
+        const auto now=std::chrono::steady_clock::now();
+        require(!session.submit_ordinary(pair,gpu.queue.Get(),now),"Present continues to require both fences before queueing");
+        require(session.queue_ordinary_when_ready(pair,gpu.queue.Get(),VrSession::ReadyAdmission::immediate,now),"worker owns the exact pending pair");
+        check(images[0].fence->Signal(images[0].fence_value));
+        check_idle(unsigned(id-1));
+        if(id==2)session.recenter();
+        check(images[1].fence->Signal(images[1].fence_value));
+        if(id==1)require(fake->wait_entered(1),"both fence completions allow one runtime transfer without Present");
+        else check_idle(1);
+    }
+    session.enable(false);
+    require(fake->submissions==1,"invalidation cancels an old pose even when its other fence later completes");
+    check(gpu.queue->Signal(gpu.fence.Get(),++gpu.tick));wait(gpu.fence.Get(),gpu.tick);
+}
+void ordinary_deferred_capacity(Host& gpu,bool invalidate) {
+    using namespace std::chrono;
+    auto backend=std::make_unique<Backend>();auto* fake=backend.get();fake->present=true;fake->frame_thread=true;
+    for(auto& gate:fake->capacity_gates)check(gpu.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&gate)));
+    VrSession session{std::move(backend)};
+    struct UnblockQueue {
+        const std::array<ComPtr<ID3D12Fence>,2>& gates;
+        ~UnblockQueue(){for(const auto& gate:gates)gate->Signal(1);}
+    } unblock{fake->capacity_gates};
+    session.enable(true);session.set_stereo(true);session.set_submit_thread(true);
+    require(session.set_render_path(VrSession::RenderPath::ordinary),"ordinary path selected for the capacity test");
+    const auto now=steady_clock::now();session.poll(now,gpu.queue.Get());
+    auto red=gpu.color(1,0,0),blue=gpu.color(0,0,1);
+    std::array<std::array<EyeTextureCapture,2>,4> captures;
+    std::array<VrSession::OrdinaryImages,4> pairs;
+    for(uint64_t idx=0;idx<pairs.size();++idx) {
+        const auto id=idx+1;
+        const auto frame=session.ordinary_frame({uint32_t(id),id,0},now);
+        require(frame.has_value(),"issue exact tracking for each capacity test pair");
+        auto& capture=captures[idx];
+        for(int eye=0;eye<2;++eye) {
+            check(capture[eye].capture(gpu.device.Get(),gpu.queue.Get(),eye?blue.Get():red.Get(),tracked_meta(frame->eyes[eye],uint32_t(id))));
+            const auto image=*capture[eye].latest(eye);
+            wait(image.fence.Get(),image.fence_value);
+        }
+        auto& pair=pairs[idx];
+        pair={{*capture[0].latest(0),*capture[1].latest(1)},id,gpu.queue};
+        pair.images.left.metadata.native_hud=true;pair.images.right.metadata.native_hud=true;
+    }
+    const auto wait_ticks=[&]{
+        const auto first=fake->ticks.load();const auto until=steady_clock::now()+seconds(1);
+        while(fake->ticks<first+2 && steady_clock::now()<until)std::this_thread::yield();
+        require(fake->ticks>=first+2,"waiting for capacity must leave runtime event polling live");
+    };
+    for(unsigned i=0;i<2;++i) {
+        require(session.submit_ordinary(pairs[i],gpu.queue.Get()),"existing transfer admitted");
+        require(fake->wait_entered(i+1),"the worker takes the transfer before the next offer");
+        wait_ticks();
+    }
+    require(!session.queue_ordinary_when_ready(pairs[2],gpu.queue.Get(),VrSession::ReadyAdmission::immediate),
+        "the earlier experiment declines while both leases are live");
+    require(session.queue_ordinary_when_ready(pairs[2],gpu.queue.Get(),VrSession::ReadyAdmission::deferred),
+        "deferred admission reserves the waiting position while both leases are live");
+    require(!session.queue_ordinary_when_ready(pairs[3],gpu.queue.Get(),VrSession::ReadyAdmission::deferred),
+        "an occupied waiting position declines another offer");
+    wait_ticks();
+    require(fake->submissions==2,"the worker cannot transfer a third pair with both completion leases live");
+    if(invalidate)session.recenter();
+    check(fake->capacity_gates[0]->Signal(1));
+    if(invalidate)wait_ticks();
+    else require(fake->wait_entered(3),"one real completion opens capacity without another Present");
+    check(fake->capacity_gates[1]->Signal(1));
+    session.enable(false);
+    require(fake->submissions==(invalidate?2u:3u),"only the eligible waiting pair can become a transfer");
     check(gpu.queue->Signal(gpu.fence.Get(),++gpu.tick));wait(gpu.fence.Get(),gpu.tick);
 }
 void physical_melee_session() {
@@ -2100,7 +2236,7 @@ int main(int argc,char** argv) {
         standing_reference_session();
         physical_melee_session();
         trigger_gated_melee_and_holsters_session();
-        weapon_controls_session(false);weapon_controls_session(true);stereo_pause_keeps_controls(false);stereo_pause_keeps_controls(true);
+        weapon_controls_session(false);weapon_controls_session(true);stereo_pause_keeps_controls(false);stereo_pause_keeps_controls(true);smooth_turn_keeps_frames(false);smooth_turn_keeps_frames(true);
         primary_support_belt_ownership_session(false);primary_support_belt_ownership_session(true);
         sword_attack_modes_session(false);sword_attack_modes_session(true);
         left_hand_gestures_session(false);left_hand_gestures_session(true);guard_guide_session(false);guard_guide_session(true);grenade_aim_follows_snap_and_head(false);grenade_aim_follows_snap_and_head(true);left_handed_fight_mirrors();left_handed_session_zones();melee_hand_arbitration_session();
@@ -2233,7 +2369,8 @@ int main(int argc,char** argv) {
         }
         if(argc==2 && std::string_view{argv[1]}=="--cpu-only"){std::cout<<"CPU-only session regression and actual support ownership passed\n";return 0;}
         Host gpu;
-        ordinary_submission(gpu);menu_only_submission(gpu);screen_menu_over_stereo(gpu);menu_input_trace(gpu);pause_menu_left_b(gpu);menu_controls_coverage(gpu);
+        ordinary_submission(gpu);ordinary_fence_gated_worker(gpu);ordinary_deferred_capacity(gpu,false);ordinary_deferred_capacity(gpu,true);
+        menu_only_submission(gpu);screen_menu_over_stereo(gpu);menu_input_trace(gpu);pause_menu_left_b(gpu);menu_controls_coverage(gpu);
         lease_follows_completion_queue(gpu);submit_thread_session(gpu);
         skipped_transfers_recover(gpu);
         auto backend = std::make_unique<Backend>(); auto* fake = backend.get(); fake->gpu = &gpu;

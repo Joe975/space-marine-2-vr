@@ -192,10 +192,17 @@ class EyeParityPlanTests(unittest.TestCase):
             capture.build_plan(stations=tuple((f's{i}', 0, 0) for i in range(7)))
         with self.assertRaises(ValueError):
             capture.build_plan(stations=(('a', 0, 0), ('a', 10, 0)))
+        with self.assertRaises(ValueError):
+            capture.build_plan(variants=(('left', 'light_union', 'shadow=off'),))
+        with self.assertRaises(ValueError):
+            capture.build_plan(variant_ms=3000, apply_ms=2500)
 
     def test_run_applies_controls_requests_snapshots_and_restores(self):
+        variants = capture.parse_variants('left/light_union,native/light_union_shadow_refresh/shadow=native,'
+                                          'native/light_union_shadow_refresh/shadow=guarded,'
+                                          'native/light_union_shadow_refresh')
         scenario, schedule = capture.build_plan(stations=(('fwd', 0, 5),),
-                                                variants=(('left', 'light_union'), ('native', 'light_union_shadow_refresh')))
+                                                variants=variants)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             dump, mailbox = root / 'dump', root / 'driver'
@@ -203,6 +210,10 @@ class EyeParityPlanTests(unittest.TestCase):
             mailbox.mkdir()
             (dump / 'shading.txt').write_text('light_union\n')
             (dump / 'eye_source.txt').write_text('native\n')
+            with self.assertRaisesRegex(SystemExit, '-ShadowRefreshControl'):
+                capture.run(dump, mailbox, scenario, schedule)
+            self.assertFalse((mailbox / 'request.txt').exists())
+            (dump / 'shadow_refresh.txt').write_text('right\n')
             status = mailbox / 'status.json'
             seen = []
             state = {'elapsed': 0, 'now': 0.0}
@@ -220,7 +231,8 @@ class EyeParityPlanTests(unittest.TestCase):
                         name = request.read_text().strip()
                         request.unlink()
                         seen.append((name, (dump / 'eye_source.txt').read_text().strip(),
-                                     (dump / 'shading.txt').read_text().strip()))
+                                     (dump / 'shading.txt').read_text().strip(),
+                                     (dump / 'shadow_refresh.txt').read_text().strip()))
                         write_pair(dump / name, scene(64), scene(64))
                     state['elapsed'] += 250
                     done = state['elapsed'] > scenario['duration_ms']
@@ -231,15 +243,19 @@ class EyeParityPlanTests(unittest.TestCase):
             ok, receipt = capture.run(dump, mailbox, scenario, schedule, clock=FakeClock, request_id='parity_test')
             self.assertTrue(ok)
             self.assertTrue((mailbox / 'request.txt').read_text().startswith('SM2VR_TEST 1 parity_test scripted_head'))
-            self.assertEqual(seen, [('fwd_left_union', 'left', 'light_union'),
-                                    ('fwd_native_refresh', 'native', 'light_union_shadow_refresh')])
+            self.assertEqual(seen, [('fwd_left_union', 'left', 'light_union', 'auto'),
+                                    ('fwd_native_refresh_shadow_native', 'native', 'light_union_shadow_refresh', 'native'),
+                                    ('fwd_native_refresh_shadow_guarded', 'native', 'light_union_shadow_refresh', 'guarded'),
+                                    ('fwd_native_refresh', 'native', 'light_union_shadow_refresh', 'auto')])
             self.assertEqual((dump / 'shading.txt').read_text().strip(), 'light_union', 'original mode restored')
             self.assertEqual((dump / 'eye_source.txt').read_text().strip(), 'native')
+            self.assertEqual((dump / 'shadow_refresh.txt').read_text().strip(), 'right')
             results = capture.score(dump, receipt)
-            self.assertEqual([r['verdict'] for r in results], ['match', 'match'])
+            self.assertEqual([r['verdict'] for r in results], ['match', 'match', 'match', 'match'])
+            self.assertEqual([r['shadow'] for r in results], ['auto', 'native', 'guarded', 'auto'])
             self.assertTrue((dump / 'eye_parity.json').is_file())
             with Image.open(dump / 'eye_parity_sheet.png') as sheet:
-                self.assertEqual(sheet.size[0], 3 * 360)
+                self.assertEqual(sheet.size, (3 * 360, 4 * (360 + 18)))
 
     def test_tone_variants_write_tone_source_and_restore_it(self):
         scenario, schedule = capture.build_plan(stations=(('r75', -75, 0),),
@@ -256,6 +272,7 @@ class EyeParityPlanTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 capture.run(dump, mailbox, scenario, schedule)
             (dump / 'tone_source.txt').write_text('native\n')
+            (dump / 'shadow_refresh.txt').write_text('right\n')
             seen, state = [], {'elapsed': 0, 'now': 0.0}
             status = mailbox / 'status.json'
 
@@ -283,6 +300,7 @@ class EyeParityPlanTests(unittest.TestCase):
             self.assertTrue(ok)
             self.assertEqual(seen, [('r75_left_refresh_tnative', 'native'), ('r75_left_refresh_tbloom', 'bloom')])
             self.assertEqual((dump / 'tone_source.txt').read_text().strip(), 'native', 'original tone source restored')
+            self.assertEqual((dump / 'shadow_refresh.txt').read_text(), 'right\n')
             self.assertEqual([r['tone'] for r in capture.score(dump, receipt)], ['native', 'bloom'])
         with self.assertRaises(ValueError):
             capture.build_plan(variants=(('left', 'light_union', 'glow'),))

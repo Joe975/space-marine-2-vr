@@ -159,6 +159,16 @@ class WindowSelfTest(unittest.TestCase):
                                    capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=120)
             self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
             self.assertEqual(json.loads(again.stdout)['main_hand'], shown)
+        # The Turning and Speed boxes show the saved choice; a bad speed falls back to 120.
+        for saved, shown in (({'turn': 'smooth', 'turn_speed': 200}, ('Smooth', 200)), ({'turn': 'nonsense', 'turn_speed': 'x'}, ('Snap', 120)),
+                             ({}, ('Snap', 120))):
+            (work / 'state/settings.json').write_text(json.dumps({'game_root': None, 'channel': 'stable', **saved}), encoding='utf-8')
+            again = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
+                                    str(package / 'app/Sm2VrApp.ps1'), '-SelfTest'],
+                                   capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=120)
+            self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+            shown_view = json.loads(again.stdout)
+            self.assertEqual((shown_view['turn'], shown_view['turn_speed']), shown)
         self.assertIn('SM2VR 0.1.0 for game version 2026-10-21', view['log'])
         # Steam/SteamVR are this machine's real state, so only the install step's wording is fixed.
         self.assertIn(steps[3][1], ('todo', 'fail'))

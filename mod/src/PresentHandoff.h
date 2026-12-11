@@ -16,6 +16,8 @@ public:
         else if(value=="opportunistic")m_mode=1;
         else if(value=="queued")m_mode=2;
         else if(value=="isolated")m_mode=3;
+        else if(value=="xr_ready")m_mode=4;
+        else if(value=="xr_deferred")m_mode=5;
         else return false;
         return true;
     }
@@ -34,6 +36,8 @@ public:
     bool extra()const{return m_mode==1;}
     bool queued()const{return m_mode==2;}
     bool isolated()const{return m_mode==3;}
+    bool xr_ready()const{return m_mode>=4;}
+    bool xr_deferred()const{return m_mode==5;}
     unsigned code()const{return m_mode;}
     bool capture_here(bool after_dispatch,bool native_hud)const{return !queued() || native_hud || after_dispatch;}
     void reset(){m_owner=0;}

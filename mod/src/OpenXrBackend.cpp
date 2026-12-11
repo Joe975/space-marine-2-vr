@@ -1,4 +1,5 @@
 #include "OpenXrBackend.h"
+#include "OrdinaryBridgeCompletionProbe.h"
 #include "OpenXrConversions.h"
 #include "OpenXrHands.h"
 #include "OpenXrInput.h"
@@ -166,11 +167,16 @@ struct OpenXrBackend::State {
     }
     struct Frame {
         State& s; XrFrameState state{XR_TYPE_FRAME_STATE}; bool begun{};
+        double wait_start{}, wait_return{};
         explicit Frame(State& owner):s{owner} {}
         bool begin() {
             XrFrameWaitInfo wait{XR_TYPE_FRAME_WAIT_INFO};
             { PerformanceTrace::Scope scope{"openxr_wait_frame_cpu"};
-              if(!s.check(s.api.WaitFrame(s.session,&wait,&state),"xrWaitFrame")) return false; }
+              if(!s.check(s.api.WaitFrame(s.session,&wait,&state),"xrWaitFrame")) return false;
+              if(OrdinaryBridgeCompletionProbe::enabled()){
+                  wait_start=scope.start;
+                  wait_return=PerformanceTrace::now_ms();
+              } }
             XrFrameBeginInfo begin{XR_TYPE_FRAME_BEGIN_INFO};
             { PerformanceTrace::Scope scope{"openxr_begin_frame_cpu"};
               if(!s.check(s.api.BeginFrame(s.session,&begin),"xrBeginFrame")) return false; }
@@ -709,6 +715,27 @@ VrBackend::Transfer OpenXrBackend::transfer(const EyeTextureCapture::Pair& pair,
     const auto* hud=s.compact_hud(std::chrono::steady_clock::now());
     if(hud) layers[1]=hud;
     if(!frame.end({layers.data(),hud?2u:1u})) return Transfer::failed;
+    const auto& left=pair.left.metadata;
+    const auto& right=pair.right.metadata;
+    if(frame.wait_start && left.native_hud && right.native_hud && !left.screen_menu &&
+       !right.screen_menu && left.render_id==right.render_id && frame.state.predictedDisplayPeriod>0){
+        static const double ticks_per_ms=[]{
+            LARGE_INTEGER frequency{};
+            QueryPerformanceFrequency(&frequency);
+            return double(frequency.QuadPart)/1000.0;
+        }();
+        LARGE_INTEGER counter{};
+        XrTime runtime_now{};
+        if(ticks_per_ms>0 && QueryPerformanceCounter(&counter) &&
+           XR_SUCCEEDED(s.qpc_to_time(s.instance,&counter,&runtime_now))){
+            const auto submitted=double(counter.QuadPart)/ticks_per_ms;
+            const auto period=double(frame.state.predictedDisplayPeriod)/1e6;
+            const auto predicted=submitted+double(frame.state.predictedDisplayTime-runtime_now)/1e6;
+            trace.record("xr_hud_projection_wait",frame.wait_start,frame.wait_return-frame.wait_start,double(left.render_id));
+            trace.record("xr_hud_projection_done",submitted,0,double(left.render_id));
+            trace.record("xr_hud_predicted_display",predicted,period,double(left.render_id));
+        }
+    }
     if(trace.enabled()) trace.record("pair_submitted",PerformanceTrace::now_ms(),0,
         std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-std::min(pair.left.metadata.pose_captured,pair.right.metadata.pose_captured)).count());
     return Transfer::accepted;

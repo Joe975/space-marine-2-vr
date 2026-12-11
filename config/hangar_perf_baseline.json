@@ -1,0 +1,8 @@
+{
+  "render_resolution": "UltraPerformance",
+  "measured": "11 Dec 2026, master 1c3ccf3c on patch 16.1, Index unworn, scripted head: still 39.5, rotate 38.6 pairs/s (build/drive/own_queue_ab_perf_20261211_1435, launch 2B). Floors are about 85% of that.",
+  "steps": {
+    "still": {"min_pairs_per_second": 34},
+    "rotate": {"min_pairs_per_second": 33}
+  }
+}

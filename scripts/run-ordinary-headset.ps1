@@ -16,9 +16,9 @@
 # -PerfCampaign is the campaign profiling recipe (docs/validation/campaign-perf-plan-2026-10-21.md):
 # -Profile -PerformanceProbes, a flat/stereo A/B control (scripts\stereo-hold.ps1) and a hidden
 # companion that records PresentMon, nvidia-smi and 20 Hz thread stacks next to cpu_trace.csv.
-param([int]$Seconds=900,[string]$Tag='ordinary_headset',[switch]$DirectLaunch,[switch]$CapturePixels,[switch]$ShareVolumeFrame,[switch]$Profile,[switch]$ShadingControl,
+param([int]$Seconds=900,[string]$Tag='ordinary_headset',[switch]$DirectLaunch,[switch]$CapturePixels,[switch]$ShareVolumeFrame,[switch]$Profile,[switch]$ShadingControl,[switch]$ShadowRefreshControl,
     [switch]$Controls,[switch]$Gestures,[double]$HapticsGain=1,[switch]$NoHaptics,[switch]$Trace,[switch]$NoUprightTwist,[switch]$KeepHeadVisible,[switch]$LeftHanded,[switch]$LeftHandedKeepSticks,[switch]$PhotoNativePose,[switch]$BodyPlacementCandidate,[switch]$PlayerPartVisibilityCandidate,[switch]$EyeSourceControl,[switch]$AsyncLightingControl,[switch]$LightHoldControl,[switch]$HarvestOnceControl,[switch]$FarLightCacheControl,[switch]$SecondCameraPlainTestControl,[switch]$LightListLog,[switch]$LightClampControl,[switch]$LightCapSortControl,[switch]$LightListCopyControl,[switch]$ToneSourceControl,[switch]$FlareProbe,[switch]$FlareHideControl,[switch]$NoAdaptationMirror,[switch]$AdaptationControl,[int]$SecondCameraId=-1,[switch]$NativeHzb,[switch]$NoTrackerGuard,[int]$StereoWarmupJobs=0,[switch]$InvalidateArmPoseCandidate,[switch]$ResolveArmPoseCandidate,[switch]$TestDriver,[switch]$ScriptedHead,[switch]$EyeSnapshots,[switch]$PlayerDistanceFade,[switch]$TakeoverControl,[switch]$NoChainswordRev,[switch]$NativeShadows,[switch]$NoGrenadeAim,[switch]$GrenadeVelocityProbe,[switch]$NoGazeCamera,[switch]$GuardGuide,
-    [ValidateSet('OpenVR','OpenXR')][string]$Runtime='OpenXR',[ValidateSet('shared','copy','capsort','native')][string]$StereoLights='capsort',[ValidateSet('play','photo','off')][string]$ThumbsUp='play',[ValidateSet('replay','animation','hand')][string]$MeleeSweep='replay',[switch]$GripFitLog,[switch]$CopyAllocationControl,[switch]$PerformanceProbes,[switch]$HandoffControl,[switch]$QueryDependencies,[switch]$DrawVisibilityProbe,[switch]$WorkerVisibilityProbe,[switch]$RenderDocCapture,[int]$InjectStereoSuspendSeconds=0,[int]$InjectRecordsMoveSeconds=0,
+    [ValidateSet('OpenVR','OpenXR')][string]$Runtime='OpenXR',[ValidateSet('shared','copy','capsort','native')][string]$StereoLights='capsort',[ValidateSet('play','photo','off')][string]$ThumbsUp='play',[ValidateSet('snap','smooth')][string]$Turn='snap',[ValidateSet('replay','animation','hand')][string]$MeleeSweep='replay',[switch]$GripFitLog,[switch]$CopyAllocationControl,[switch]$PerformanceProbes,[switch]$HandoffControl,[switch]$EarlyOpenXrHandoff,[switch]$QueryDependencies,[switch]$DrawVisibilityProbe,[switch]$WorkerVisibilityProbe,[switch]$RenderDocCapture,[int]$InjectStereoSuspendSeconds=0,[int]$InjectRecordsMoveSeconds=0,
     [string]$Resolution='',[string]$WindowMode='',[string]$RenderResolution='',[string]$Antialiasing='',[string]$GameArgs='',[string]$DesktopWindow='',[string]$OutputSize='',[string]$OutputSizeMode='',[switch]$ExperimentalOutputSize,[switch]$PerfCampaign,[ValidateRange(0,50)][int]$PerfSampleHz=20,[switch]$QueueTimeline,[switch]$OpenXrGameQueue,[switch]$NoOpenXrSubmitThread,[switch]$ChaseCam,[switch]$PrintEnv,[switch]$AutoContinue,[string]$InGameKeys='',[string]$EnvOff='',[string]$EnvSet='',[string]$EffectsPack='',[ValidateSet('','off','native','left_only','shared_objects','shared')][string]$HzbControl='',[switch]$NoCompactHud,[switch]$NoUprightTorso,[switch]$NoTwoHandAim)
 # Without [CmdletBinding()] PowerShell drops unknown switches into $args; a misspelt or removed
 # switch must stop the launch instead of silently running something else (docs/FLAGS.md).
@@ -28,8 +28,8 @@ if ($args.Count) { throw "Unknown launcher arguments: $($args -join ' ') (switch
 # run's launch-flags.json and its "launch flags:" line, so a log shows whether it ran what players get.
 $switchClass = [ordered]@{
     'shipped' = @('Controls','Gestures','ChaseCam')
-    'opt-out' = @('NoTwoHandAim','NoChainswordRev','NoCompactHud','NoGazeCamera','NoGrenadeAim','NoUprightTorso','NoHaptics','HapticsGain','KeepHeadVisible','LeftHanded','LeftHandedKeepSticks','PhotoNativePose','ThumbsUp','MeleeSweep','GuardGuide','NativeShadows','Trace','Runtime')
-    'diagnostic' = @('HzbControl','StereoLights','CapturePixels','ShareVolumeFrame','ShadingControl','NoUprightTwist','BodyPlacementCandidate','PlayerPartVisibilityCandidate','EyeSourceControl','AsyncLightingControl','LightHoldControl','HarvestOnceControl','FarLightCacheControl','SecondCameraPlainTestControl','LightListLog','LightClampControl','LightCapSortControl','LightListCopyControl','ToneSourceControl','FlareProbe','NoAdaptationMirror','AdaptationControl','SecondCameraId','NativeHzb','NoTrackerGuard','StereoWarmupJobs','InvalidateArmPoseCandidate','ResolveArmPoseCandidate','PlayerDistanceFade','TakeoverControl','GrenadeVelocityProbe','CopyAllocationControl','HandoffControl','DrawVisibilityProbe','WorkerVisibilityProbe','InjectStereoSuspendSeconds','InjectRecordsMoveSeconds','OutputSize','OutputSizeMode','ExperimentalOutputSize','OpenXrGameQueue','NoOpenXrSubmitThread','EnvOff','EnvSet')
+    'opt-out' = @('NoTwoHandAim','NoChainswordRev','NoCompactHud','NoGazeCamera','NoGrenadeAim','NoUprightTorso','NoHaptics','HapticsGain','KeepHeadVisible','LeftHanded','LeftHandedKeepSticks','PhotoNativePose','ThumbsUp','Turn','MeleeSweep','GuardGuide','NativeShadows','Trace','Runtime')
+    'diagnostic' = @('HzbControl','StereoLights','CapturePixels','ShareVolumeFrame','ShadingControl','ShadowRefreshControl','NoUprightTwist','BodyPlacementCandidate','PlayerPartVisibilityCandidate','EyeSourceControl','AsyncLightingControl','LightHoldControl','HarvestOnceControl','FarLightCacheControl','SecondCameraPlainTestControl','LightListLog','LightClampControl','LightCapSortControl','LightListCopyControl','ToneSourceControl','FlareProbe','NoAdaptationMirror','AdaptationControl','SecondCameraId','NativeHzb','NoTrackerGuard','StereoWarmupJobs','InvalidateArmPoseCandidate','ResolveArmPoseCandidate','PlayerDistanceFade','TakeoverControl','GrenadeVelocityProbe','CopyAllocationControl','HandoffControl','EarlyOpenXrHandoff','DrawVisibilityProbe','WorkerVisibilityProbe','InjectStereoSuspendSeconds','InjectRecordsMoveSeconds','OutputSize','OutputSizeMode','ExperimentalOutputSize','OpenXrGameQueue','NoOpenXrSubmitThread','EnvOff','EnvSet')
     'dev tool' = @('Seconds','Tag','PrintEnv','DirectLaunch','Profile','PerformanceProbes','QueryDependencies','QueueTimeline','PerfCampaign','PerfSampleHz','FlareHideControl','EffectsPack','TestDriver','ScriptedHead','EyeSnapshots','RenderDocCapture','GripFitLog','Resolution','WindowMode','RenderResolution','Antialiasing','DesktopWindow','GameArgs','AutoContinue','InGameKeys')
 }
 # Run bookkeeping, not configuration; -EnvSet/-EnvOff are listed by variable instead.
@@ -61,6 +61,9 @@ if ($HapticsGain -lt 0 -or $HapticsGain -gt 2) { throw '-HapticsGain must be 0..
 if ($NoCompactHud -and -not ($Controls -or $ChaseCam)) { throw '-NoCompactHud needs -Controls or -ChaseCam (the game HUD only exists there).' }
 if ($NoUprightTorso -and -not $Controls) { throw '-NoUprightTorso needs -Controls (the upright torso only exists with controls).' }
 $nativeHudOn = ($Controls -or $ChaseCam) -and -not $NoCompactHud
+if ($EarlyOpenXrHandoff -and ($Runtime -ne 'OpenXR' -or $NoOpenXrSubmitThread -or -not $nativeHudOn)) {
+    throw '-EarlyOpenXrHandoff needs the OpenXR submit thread and the native HUD.'
+}
 $uprightTorsoOn = $Controls -and -not $NoUprightTorso
 if ($NoUprightTwist -and -not $uprightTorsoOn) { throw '-NoUprightTwist needs the upright torso (-Controls without -NoUprightTorso); it keeps the lean correction and leaves the native shoulder twist (A/B for docs/PAULDRON.md).' }
 if ($KeepHeadVisible -and -not $Controls) { throw '-KeepHeadVisible needs -Controls (diagnostic comparison of existing head hiding).' }
@@ -138,9 +141,10 @@ try {
     if ($EyeSnapshots) { $env:SM2VR_EYE_DUMP_DIR=$env:SM2VR_ORDINARY_DUMP_DIR }
     if ($DrawVisibilityProbe) { $env:SM2VR_ORDINARY_DRAW_VISIBILITY=$env:SM2VR_ORDINARY_DUMP_DIR }
     if ($WorkerVisibilityProbe) { $env:SM2VR_ORDINARY_WORKER_VISIBILITY='1' }
-    if ($HandoffControl) {
+    if ($HandoffControl -or $EarlyOpenXrHandoff) {
         $env:SM2VR_ORDINARY_HANDOFF_CONTROL=Join-Path $env:SM2VR_ORDINARY_DUMP_DIR 'handoff.txt'
-        Set-Content -LiteralPath $env:SM2VR_ORDINARY_HANDOFF_CONTROL -Value 'present' -Encoding ascii
+        $handoffMode=if ($EarlyOpenXrHandoff) { 'xr_ready' } else { 'present' }
+        Set-Content -LiteralPath $env:SM2VR_ORDINARY_HANDOFF_CONTROL -Value $handoffMode -Encoding ascii
     }
     if ($Profile) {
         $env:SM2VR_PROFILE=Join-Path $env:SM2VR_ORDINARY_DUMP_DIR 'cpu_trace.csv'
@@ -169,6 +173,10 @@ try {
     # keeps the game's cascade reuse for A/B.
     $shadingMode = if ($ShadingControl) { 'none' } elseif ($NativeShadows) { 'light_union' } else { 'light_union_shadow_refresh' }
     Set-Content -LiteralPath $env:SM2VR_ORDINARY_SHADING_CONTROL -Value $shadingMode -Encoding ascii
+    if ($ShadowRefreshControl) {
+        $env:SM2VR_DIAG_SHADOW_REFRESH_CONTROL=Join-Path $env:SM2VR_ORDINARY_DUMP_DIR 'shadow_refresh.txt'
+        Set-Content -LiteralPath $env:SM2VR_DIAG_SHADOW_REFRESH_CONTROL -Value 'auto' -Encoding ascii
+    }
     # Occlusion culling A/B (docs/HZB_STEREO_2026-11-01.md): hzb.txt beside shading.txt switches it live.
     if ($HzbControl) {
         $env:SM2VR_HZB_CONTROL=Join-Path $env:SM2VR_ORDINARY_DUMP_DIR 'hzb.txt'
@@ -215,6 +223,9 @@ try {
         if ($Runtime -eq 'OpenXR') { $env:SM2VR_OPENXR_GRIP_CALIBRATION=Join-Path $config 'openxr_index_grip.calibration' }
         if ($GripFitLog) { $env:SM2VR_OPENXR_GRIP_LOG=Join-Path $env:SM2VR_ORDINARY_DUMP_DIR 'openxr_grips.csv' }
         $env:SM2VR_SNAP_DEGREES='30'
+        # Right stick turning: snap (default) or smooth, at SMOOTH_TURN_SPEED degrees/s (launch.json turn, smooth_turn_speed).
+        if ($Turn -eq 'smooth') { $env:SM2VR_SMOOTH_TURN='1' }
+        $env:SM2VR_SMOOTH_TURN_SPEED='120'
         $env:SM2VR_HANDS='1'; $env:SM2VR_HANDS_CALIBRATION=Join-Path $config 'index_hands_accepted.calibration'
         if ($InvalidateArmPoseCandidate) { $env:SM2VR_INVALIDATE_ARM_POSE='1' }
         if ($ResolveArmPoseCandidate) { $env:SM2VR_RESOLVE_ARM_POSE='1' }

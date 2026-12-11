@@ -6,11 +6,14 @@
 #
 # Publishing is refused until docs/DISTRIBUTION.md records the release decision: the doc must hold a
 # line starting "Release authorized:" naming who decided and when, and the GitHub repo must be public.
+# It is also refused unless scripts\hangar-perf-check.ps1 passed on this commit (docs/RELEASING.md);
+# -SkipHangarPerfReason 'why' publishes anyway and prints the reason.
 param([Parameter(Mandatory)][string]$Version, [ValidateSet('stable', 'beta')][string]$Channel = 'stable', [string]$Changelog = '',
-    [switch]$DryRun, [switch]$SkipBuild)
+    [switch]$DryRun, [switch]$SkipBuild, [string]$SkipHangarPerfReason = '')
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'installer-package.ps1')
+. (Join-Path $PSScriptRoot 'release-gates.ps1')
 . (Join-Path $repo 'installer\app\sm2-update.ps1')
 $tag = "v$Version"
 # The public repo; scripts/export_public.py builds its tree from this one.
@@ -32,6 +35,11 @@ if (-not $DryRun) {
     $blocked = @(Test-Sm2ReleaseAuthorized -DistributionDoc (Join-Path $repo 'docs\DISTRIBUTION.md') -Visibility $visibility)
     if ($blocked.Count) { throw ("Publishing is not allowed yet:`n" + ($blocked -join "`n") + "`nUse -DryRun to test the pipeline.") }
 }
+# Hangar perf: refused when publishing, a warning on a dry run.
+$perf = @(Test-Sm2HangarPerf -PerfDirectory (Join-Path $repo 'build\perf') -Commit (git -C $repo rev-parse HEAD).Trim())
+if ($perf.Count -and $SkipHangarPerfReason) { Write-Warning ("Hangar perf check skipped: $SkipHangarPerfReason`n" + ($perf -join "`n")) }
+elseif ($perf.Count -and $DryRun) { Write-Warning ("Publishing would be refused:`n" + ($perf -join "`n")) }
+elseif ($perf.Count) { throw ("Publishing is not allowed yet:`n" + ($perf -join "`n")) }
 
 $dll = ''
 if (-not $SkipBuild) {

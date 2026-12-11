@@ -1,5 +1,5 @@
 {
- "name": "2026-11-27",
+ "name": "2026-12-09",
  "builds": [
   {
    "image": "exe",
@@ -49,7 +49,7 @@
       },
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 45,
+       "line": 46,
        "symbol": ""
       },
       {
@@ -1430,6 +1430,107 @@
      ]
     },
     {
+     "reference": 25163730,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 45,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25164978,
+     "verified": 95,
+     "xor": [
+      [
+       1,
+       96
+      ],
+      [
+       2,
+       14
+      ],
+      [
+       9,
+       26
+      ],
+      [
+       13,
+       224
+      ],
+      [
+       14,
+       6
+      ],
+      [
+       21,
+       16
+      ],
+      [
+       22,
+       27
+      ],
+      [
+       28,
+       224
+      ],
+      [
+       29,
+       10
+      ],
+      [
+       33,
+       160
+      ],
+      [
+       34,
+       14
+      ],
+      [
+       40,
+       48
+      ],
+      [
+       41,
+       5
+      ],
+      [
+       62,
+       121
+      ],
+      [
+       63,
+       81
+      ],
+      [
+       72,
+       240
+      ],
+      [
+       73,
+       27
+      ],
+      [
+       80,
+       48
+      ],
+      [
+       81,
+       5
+      ],
+      [
+       88,
+       16
+      ],
+      [
+       89,
+       5
+      ]
+     ]
+    },
+    {
      "reference": 25179071,
      "image": "exe",
      "sites": [
@@ -2139,7 +2240,7 @@
      "sites": [
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 264,
+       "line": 270,
        "symbol": "rva"
       }
      ],
@@ -2590,7 +2691,7 @@
      "sites": [
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 345,
+       "line": 351,
        "symbol": "rva"
       }
      ],
@@ -4155,17 +4256,17 @@
      "sites": [
       {
        "file": "Sm2Probe.cpp",
-       "line": 197,
+       "line": 198,
        "symbol": "hashed"
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 198,
+       "line": 199,
        "symbol": "stamp"
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 200,
+       "line": 201,
        "symbol": "stamp"
       }
      ],
@@ -4561,6 +4662,22 @@
      "xor": []
     },
     {
+     "reference": 32487824,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 47,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 32488656,
+     "verified": 93,
+     "xor": []
+    },
+    {
      "reference": 33004624,
      "image": "exe",
      "sites": [
@@ -4815,17 +4932,17 @@
      "sites": [
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 57,
+       "line": 119,
        "symbol": "rva"
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 57,
+       "line": 119,
        "symbol": "code"
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 57,
+       "line": 119,
        "symbol": "hashed"
       }
      ],
@@ -4850,7 +4967,7 @@
      "sites": [
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 62,
+       "line": 133,
        "symbol": "rva"
       }
      ],
@@ -4915,22 +5032,22 @@
      "sites": [
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 54,
+       "line": 116,
        "symbol": "hashed"
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 56,
+       "line": 118,
        "symbol": "rva"
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 56,
+       "line": 118,
        "symbol": "code"
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 58,
+       "line": 120,
        "symbol": "rva"
       }
      ],
@@ -5071,6 +5188,63 @@
      "xor": []
     },
     {
+     "reference": 33058800,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 44,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33059632,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 33059984,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 46,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33060816,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 33064659,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 49,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33065491,
+     "verified": 93,
+     "xor": [
+      [
+       49,
+       128
+      ],
+      [
+       50,
+       3
+      ]
+     ]
+    },
+    {
      "reference": 33067504,
      "image": "exe",
      "sites": [
@@ -5112,6 +5286,43 @@
       [
        27,
        4
+      ]
+     ]
+    },
+    {
+     "reference": 33068480,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 48,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33069312,
+     "verified": 94,
+     "xor": [
+      [
+       27,
+       64
+      ],
+      [
+       37,
+       64
+      ],
+      [
+       38,
+       15
+      ],
+      [
+       90,
+       128
+      ],
+      [
+       91,
+       7
       ]
      ]
     },
@@ -7831,17 +8042,17 @@
      "sites": [
       {
        "file": "Sm2Probe.cpp",
-       "line": 504,
+       "line": 505,
        "symbol": "rva"
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 550,
+       "line": 551,
        "symbol": "rva"
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 1299,
+       "line": 1302,
        "symbol": "rva"
       }
      ],
@@ -8075,12 +8286,12 @@
      "sites": [
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 355,
+       "line": 361,
        "symbol": "rva"
       },
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 358,
+       "line": 364,
        "symbol": "rva"
       },
       {
@@ -8122,7 +8333,7 @@
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 58,
+       "line": 120,
        "symbol": "rva"
       },
       {
@@ -8148,6 +8359,11 @@
       {
        "file": "NativeOrdinaryShadowLights.h",
        "line": 124,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 68,
        "symbol": "rva"
       }
      ],
@@ -8210,7 +8426,7 @@
      "sites": [
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 345,
+       "line": 351,
        "symbol": "rva"
       },
       {
@@ -8316,7 +8532,7 @@
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 1079,
+       "line": 1082,
        "symbol": "rva"
       }
      ],
@@ -8362,7 +8578,7 @@
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 1078,
+       "line": 1081,
        "symbol": "rva"
       }
      ],
@@ -8388,7 +8604,7 @@
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 2439,
+       "line": 2496,
        "symbol": "rva"
       }
      ],
@@ -8435,7 +8651,7 @@
      "sites": [
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 45,
+       "line": 46,
        "symbol": ""
       },
       {
@@ -8656,7 +8872,7 @@
       },
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 45,
+       "line": 46,
        "symbol": ""
       },
       {
@@ -10114,6 +10330,127 @@
      ]
     },
     {
+     "reference": 25163730,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 45,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25184514,
+     "verified": 95,
+     "xor": [
+      [
+       1,
+       208
+      ],
+      [
+       2,
+       244
+      ],
+      [
+       8,
+       208
+      ],
+      [
+       9,
+       124
+      ],
+      [
+       13,
+       32
+      ],
+      [
+       14,
+       114
+      ],
+      [
+       21,
+       88
+      ],
+      [
+       22,
+       114
+      ],
+      [
+       28,
+       208
+      ],
+      [
+       29,
+       236
+      ],
+      [
+       30,
+       3
+      ],
+      [
+       33,
+       96
+      ],
+      [
+       34,
+       50
+      ],
+      [
+       40,
+       136
+      ],
+      [
+       41,
+       174
+      ],
+      [
+       55,
+       48
+      ],
+      [
+       56,
+       31
+      ],
+      [
+       62,
+       132
+      ],
+      [
+       63,
+       174
+      ],
+      [
+       72,
+       168
+      ],
+      [
+       73,
+       178
+      ],
+      [
+       74,
+       15
+      ],
+      [
+       80,
+       140
+      ],
+      [
+       81,
+       174
+      ],
+      [
+       88,
+       236
+      ],
+      [
+       89,
+       174
+      ]
+     ]
+    },
+    {
      "reference": 25179071,
      "image": "exe",
      "sites": [
@@ -10875,7 +11212,7 @@
      "sites": [
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 264,
+       "line": 270,
        "symbol": "rva"
       }
      ],
@@ -11370,7 +11707,7 @@
      "sites": [
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 345,
+       "line": 351,
        "symbol": "rva"
       }
      ],
@@ -13107,17 +13444,17 @@
      "sites": [
       {
        "file": "Sm2Probe.cpp",
-       "line": 197,
+       "line": 198,
        "symbol": "hashed"
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 198,
+       "line": 199,
        "symbol": "stamp"
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 200,
+       "line": 201,
        "symbol": "stamp"
       }
      ],
@@ -13591,6 +13928,31 @@
      ]
     },
     {
+     "reference": 32487824,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 47,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 32513680,
+     "verified": 93,
+     "xor": [
+      [
+       1,
+       32
+      ],
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    {
      "reference": 33004624,
      "image": "exe",
      "sites": [
@@ -13867,17 +14229,17 @@
      "sites": [
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 57,
+       "line": 119,
        "symbol": "rva"
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 57,
+       "line": 119,
        "symbol": "code"
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 57,
+       "line": 119,
        "symbol": "hashed"
       }
      ],
@@ -13910,7 +14272,7 @@
      "sites": [
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 62,
+       "line": 133,
        "symbol": "rva"
       }
      ],
@@ -13983,22 +14345,22 @@
      "sites": [
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 54,
+       "line": 116,
        "symbol": "hashed"
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 56,
+       "line": 118,
        "symbol": "rva"
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 56,
+       "line": 118,
        "symbol": "code"
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 58,
+       "line": 120,
        "symbol": "rva"
       }
      ],
@@ -14148,6 +14510,63 @@
      "xor": []
     },
     {
+     "reference": 33058800,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 44,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33084880,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 33059984,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 46,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33086064,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 33064659,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 49,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33090739,
+     "verified": 93,
+     "xor": [
+      [
+       49,
+       160
+      ],
+      [
+       50,
+       64
+      ]
+     ]
+    },
+    {
      "reference": 33067504,
      "image": "exe",
      "sites": [
@@ -14189,6 +14608,51 @@
       [
        27,
        195
+      ]
+     ]
+    },
+    {
+     "reference": 33068480,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 48,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33094560,
+     "verified": 94,
+     "xor": [
+      [
+       27,
+       160
+      ],
+      [
+       28,
+       249
+      ],
+      [
+       37,
+       160
+      ],
+      [
+       38,
+       202
+      ],
+      [
+       39,
+       7
+      ],
+      [
+       90,
+       192
+      ],
+      [
+       91,
+       205
       ]
      ]
     },
@@ -17041,17 +17505,17 @@
      "sites": [
       {
        "file": "Sm2Probe.cpp",
-       "line": 504,
+       "line": 505,
        "symbol": "rva"
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 550,
+       "line": 551,
        "symbol": "rva"
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 1299,
+       "line": 1302,
        "symbol": "rva"
       }
      ],
@@ -17285,12 +17749,12 @@
      "sites": [
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 355,
+       "line": 361,
        "symbol": "rva"
       },
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 358,
+       "line": 364,
        "symbol": "rva"
       },
       {
@@ -17332,7 +17796,7 @@
       },
       {
        "file": "NativeOrdinaryShadowCache.h",
-       "line": 58,
+       "line": 120,
        "symbol": "rva"
       },
       {
@@ -17358,6 +17822,11 @@
       {
        "file": "NativeOrdinaryShadowLights.h",
        "line": 124,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 68,
        "symbol": "rva"
       }
      ],
@@ -17420,7 +17889,7 @@
      "sites": [
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 345,
+       "line": 351,
        "symbol": "rva"
       },
       {
@@ -17526,7 +17995,7 @@
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 1079,
+       "line": 1082,
        "symbol": "rva"
       }
      ],
@@ -17572,7 +18041,7 @@
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 1078,
+       "line": 1081,
        "symbol": "rva"
       }
      ],
@@ -17598,7 +18067,7 @@
       },
       {
        "file": "Sm2Probe.cpp",
-       "line": 2439,
+       "line": 2496,
        "symbol": "rva"
       }
      ],
@@ -17645,7 +18114,7 @@
      "sites": [
       {
        "file": "NativeOrdinaryBloom.cpp",
-       "line": 45,
+       "line": 46,
        "symbol": ""
       },
       {
@@ -17825,6 +18294,9565 @@
      "status": "ref",
      "kind": "data",
      "rva": 66839360,
+     "verified": 0,
+     "votes": 334
+    }
+   ]
+  },
+  {
+   "image": "exe",
+   "name": "2026-12-09",
+   "reference_timestamp": 1791223574,
+   "timestamp": 1796162348,
+   "size_of_image": 89628672,
+   "entries": [
+    {
+     "reference": 1048576,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "DxgiProxyBridge.h",
+       "line": 39,
+       "symbol": ""
+      },
+      {
+       "file": "EngineCinematicState.h",
+       "line": 34,
+       "symbol": ""
+      },
+      {
+       "file": "NativeCameraTransfer.cpp",
+       "line": 20,
+       "symbol": ""
+      },
+      {
+       "file": "NativeCommandBindingIdentity.h",
+       "line": 22,
+       "symbol": ""
+      },
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 32,
+       "symbol": ""
+      },
+      {
+       "file": "NativeFaultEvidence.cpp",
+       "line": 43,
+       "symbol": ""
+      },
+      {
+       "file": "NativeFaultEvidence.cpp",
+       "line": 48,
+       "symbol": ""
+      },
+      {
+       "file": "NativeOrdinaryBloom.cpp",
+       "line": 46,
+       "symbol": ""
+      },
+      {
+       "file": "NativeOrdinaryPacket.h",
+       "line": 36,
+       "symbol": ""
+      },
+      {
+       "file": "NativeOrdinaryProbe.cpp",
+       "line": 17,
+       "symbol": ""
+      },
+      {
+       "file": "NativeOrdinaryTextureCreation.cpp",
+       "line": 25,
+       "symbol": ""
+      },
+      {
+       "file": "NativePipExperiment.h",
+       "line": 84,
+       "symbol": ""
+      },
+      {
+       "file": "NativePipLens.cpp",
+       "line": 30,
+       "symbol": ""
+      },
+      {
+       "file": "NativePipTonemap.cpp",
+       "line": 50,
+       "symbol": ""
+      },
+      {
+       "file": "NativeRenderProbe.cpp",
+       "line": 30,
+       "symbol": ""
+      },
+      {
+       "file": "NativeSceneFaultEvidence.cpp",
+       "line": 56,
+       "symbol": ""
+      },
+      {
+       "file": "NativeTemporalProbe.cpp",
+       "line": 24,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 1048592,
+     "verified": 0,
+     "xor": []
+    },
+    {
+     "reference": 1310720,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePlayerPartVisibility.h",
+       "line": 25,
+       "symbol": "OUTFIT_HIDDEN"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 1310800,
+     "verified": 0,
+     "xor": []
+    },
+    {
+     "reference": 3246240,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 12,
+       "symbol": "0x318a00"
+      },
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 22,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 3242192,
+     "verified": 92,
+     "xor": [],
+     "delta": -4048
+    },
+    {
+     "reference": 3246592,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 12,
+       "symbol": "0x31a0c0"
+      },
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 21,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 3242544,
+     "verified": 94,
+     "xor": [
+      [
+       42,
+       80
+      ],
+      [
+       43,
+       73
+      ]
+     ],
+     "delta": -4048
+    },
+    {
+     "reference": 3249536,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 12,
+       "symbol": "0x322550"
+      },
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 15,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 3245488,
+     "verified": 94,
+     "xor": [
+      [
+       9,
+       208
+      ],
+      [
+       10,
+       142
+      ],
+      [
+       11,
+       1
+      ],
+      [
+       85,
+       64
+      ],
+      [
+       86,
+       149
+      ]
+     ],
+     "delta": -4048
+    },
+    {
+     "reference": 3249552,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 12,
+       "symbol": "0x319580"
+      },
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 16,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 3245504,
+     "verified": 95,
+     "xor": [
+      [
+       69,
+       64
+      ],
+      [
+       70,
+       149
+      ],
+      [
+       88,
+       64
+      ],
+      [
+       89,
+       149
+      ]
+     ],
+     "delta": -4048
+    },
+    {
+     "reference": 3250432,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 12,
+       "symbol": "0x319590"
+      },
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 17,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 3246384,
+     "verified": 96,
+     "xor": [],
+     "delta": -4048
+    },
+    {
+     "reference": 3252352,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 12,
+       "symbol": "0x319900"
+      },
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 18,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 3248304,
+     "verified": 96,
+     "xor": [],
+     "delta": -4048
+    },
+    {
+     "reference": 3252384,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 12,
+       "symbol": "0x31a080"
+      },
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 19,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 3248336,
+     "verified": 95,
+     "xor": [],
+     "delta": -4048
+    },
+    {
+     "reference": 3252416,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 12,
+       "symbol": "0x31a0a0"
+      },
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 20,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 3248368,
+     "verified": 96,
+     "xor": [
+      [
+       92,
+       64
+      ],
+      [
+       93,
+       70
+      ]
+     ],
+     "delta": -4048
+    },
+    {
+     "reference": 3286336,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.h",
+       "line": 9,
+       "symbol": "WORLD_VIEW_RVA"
+      },
+      {
+       "file": "EngineWorldMarkers.h",
+       "line": 10,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 3283520,
+     "verified": 96,
+     "xor": [
+      [
+       9,
+       160
+      ],
+      [
+       10,
+       133
+      ],
+      [
+       25,
+       160
+      ],
+      [
+       26,
+       132
+      ],
+      [
+       56,
+       248
+      ],
+      [
+       57,
+       228
+      ]
+     ],
+     "delta": -2816
+    },
+    {
+     "reference": 3286352,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 12,
+       "symbol": "READER_RVAS"
+      },
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 14,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 3283536,
+     "verified": 96,
+     "xor": [
+      [
+       9,
+       160
+      ],
+      [
+       10,
+       132
+      ],
+      [
+       40,
+       248
+      ],
+      [
+       41,
+       228
+      ],
+      [
+       92,
+       24
+      ],
+      [
+       93,
+       229
+      ]
+     ],
+     "delta": -2816
+    },
+    {
+     "reference": 4194304,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeObjectConstantsSnapshot.h",
+       "line": 36,
+       "symbol": ""
+      },
+      {
+       "file": "NativeObjectConstantsSnapshot.h",
+       "line": 49,
+       "symbol": ""
+      },
+      {
+       "file": "NativeObjectConstantsSnapshot.h",
+       "line": 54,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 4190512,
+     "verified": 96,
+     "xor": [
+      [
+       71,
+       176
+      ],
+      [
+       72,
+       148
+      ],
+      [
+       86,
+       176
+      ],
+      [
+       87,
+       119
+      ],
+      [
+       88,
+       3
+      ]
+     ]
+    },
+    {
+     "reference": 5645264,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineBodyProbe.cpp",
+       "line": 11,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineBodyProbe.h",
+       "line": 19,
+       "symbol": "BODY_UPDATE_RVA"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 5658400,
+     "verified": 95,
+     "xor": [
+      [
+       82,
+       192
+      ],
+      [
+       83,
+       66
+      ]
+     ]
+    },
+    {
+     "reference": 12079712,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineScreenUi.h",
+       "line": 14,
+       "symbol": "LAYOUT_RVA"
+      },
+      {
+       "file": "EngineScreenUi.h",
+       "line": 15,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 12094272,
+     "verified": 92,
+     "xor": []
+    },
+    {
+     "reference": 12531344,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 81,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 12544112,
+     "verified": 90,
+     "xor": [
+      [
+       67,
+       48
+      ],
+      [
+       68,
+       81
+      ]
+     ]
+    },
+    {
+     "reference": 12535190,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 81,
+       "symbol": "rva"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 12547958,
+     "verified": 93,
+     "xor": [],
+     "delta": 12768
+    },
+    {
+     "reference": 12535200,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 81,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 12547968,
+     "verified": 92,
+     "xor": []
+    },
+    {
+     "reference": 12540267,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWorldMarkers.cpp",
+       "line": 81,
+       "symbol": "rva"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 12553035,
+     "verified": 93,
+     "xor": [],
+     "delta": 12768
+    },
+    {
+     "reference": 14074224,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeFaultEvidence.h",
+       "line": 20,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeTrackerHandleGuard.h",
+       "line": 58,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 14086176,
+     "verified": 96,
+     "xor": [
+      [
+       27,
+       192
+      ],
+      [
+       28,
+       3
+      ],
+      [
+       68,
+       64
+      ],
+      [
+       69,
+       76
+      ],
+      [
+       89,
+       167
+      ]
+     ]
+    },
+    {
+     "reference": 14074268,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeFaultEvidence.h",
+       "line": 21,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 14086220,
+     "verified": 96,
+     "xor": [
+      [
+       24,
+       64
+      ],
+      [
+       25,
+       76
+      ],
+      [
+       45,
+       167
+      ]
+     ]
+    },
+    {
+     "reference": 14882816,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineArmProbe.cpp",
+       "line": 13,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineArmProbe.h",
+       "line": 23,
+       "symbol": "PUBLISH_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 14894288,
+     "verified": 94,
+     "xor": []
+    },
+    {
+     "reference": 14934864,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineParryProbe.cpp",
+       "line": 15,
+       "symbol": "FIRE_RVA"
+      },
+      {
+       "file": "EngineParryProbe.cpp",
+       "line": 18,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 14946352,
+     "verified": 93,
+     "xor": [
+      [
+       20,
+       145
+      ],
+      [
+       21,
+       182
+      ],
+      [
+       22,
+       3
+      ],
+      [
+       40,
+       8
+      ],
+      [
+       41,
+       152
+      ],
+      [
+       74,
+       224
+      ],
+      [
+       75,
+       72
+      ],
+      [
+       87,
+       224
+      ],
+      [
+       88,
+       185
+      ]
+     ]
+    },
+    {
+     "reference": 14970304,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineArmProbe.cpp",
+       "line": 12,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineArmProbe.h",
+       "line": 23,
+       "symbol": "UPDATE_RVA"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 14981792,
+     "verified": 93,
+     "xor": [
+      [
+       24,
+       240
+      ],
+      [
+       25,
+       236
+      ],
+      [
+       26,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 15030304,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWeaponProbe.h",
+       "line": 14,
+       "symbol": "AIM_RVA"
+      },
+      {
+       "file": "EngineWeaponProbe.h",
+       "line": 16,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 15041792,
+     "verified": 89,
+     "xor": [
+      [
+       19,
+       176
+      ],
+      [
+       20,
+       147
+      ]
+     ]
+    },
+    {
+     "reference": 15040528,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWeaponProbe.h",
+       "line": 13,
+       "symbol": "RAY_RVA"
+      },
+      {
+       "file": "EngineWeaponProbe.h",
+       "line": 15,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 15052016,
+     "verified": 94,
+     "xor": [
+      [
+       57,
+       192
+      ],
+      [
+       58,
+       168
+      ],
+      [
+       59,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 16055856,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineRigidBodyVelocityProbe.cpp",
+       "line": 18,
+       "symbol": "stamp"
+      },
+      {
+       "file": "EngineRigidBodyVelocityProbe.cpp",
+       "line": 21,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineRigidBodyVelocityProbe.cpp",
+       "line": 22,
+       "symbol": "stamp"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 16067776,
+     "verified": 95,
+     "xor": [
+      [
+       71,
+       98
+      ]
+     ]
+    },
+    {
+     "reference": 16777216,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 32,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 16789488,
+     "verified": 3,
+     "xor": []
+    },
+    {
+     "reference": 16808480,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineMeleeSweep.cpp",
+       "line": 10,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineMeleeSweep.h",
+       "line": 26,
+       "symbol": "UPDATE_RVA"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 16820752,
+     "verified": 94,
+     "xor": [
+      [
+       61,
+       176
+      ],
+      [
+       62,
+       181
+      ],
+      [
+       63,
+       3
+      ],
+      [
+       71,
+       205
+      ],
+      [
+       91,
+       205
+      ]
+     ]
+    },
+    {
+     "reference": 19590462,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeGrenadeLaunch.h",
+       "line": 43,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 19606430,
+     "verified": 94,
+     "xor": [
+      [
+       3,
+       16
+      ],
+      [
+       4,
+       228
+      ],
+      [
+       13,
+       176
+      ],
+      [
+       14,
+       221
+      ],
+      [
+       15,
+       1
+      ],
+      [
+       20,
+       160
+      ],
+      [
+       21,
+       190
+      ],
+      [
+       87,
+       32
+      ],
+      [
+       88,
+       162
+      ]
+     ]
+    },
+    {
+     "reference": 20201232,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EnginePlayerOpacity.cpp",
+       "line": 10,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EnginePlayerOpacity.h",
+       "line": 18,
+       "symbol": "SETTER_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 20216464,
+     "verified": 96,
+     "xor": [
+      [
+       32,
+       112
+      ],
+      [
+       33,
+       11
+      ],
+      [
+       54,
+       16
+      ],
+      [
+       55,
+       121
+      ]
+     ]
+    },
+    {
+     "reference": 20234976,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineBodyProbe.cpp",
+       "line": 120,
+       "symbol": "rva"
+      },
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 126,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeFaultEvidence.h",
+       "line": 17,
+       "symbol": "EXE_FUNCTION_RVA"
+      },
+      {
+       "file": "NativeFaultEvidence.h",
+       "line": 19,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeTrackerHandleGuard.h",
+       "line": 54,
+       "symbol": "0x6ac3e716"
+      },
+      {
+       "file": "NativeTrackerHandleGuard.h",
+       "line": 55,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 20250208,
+     "verified": 96,
+     "xor": [
+      [
+       11,
+       157
+      ],
+      [
+       12,
+       63
+      ]
+     ],
+     "delta": 15232
+    },
+    {
+     "reference": 20235020,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeFaultEvidence.h",
+       "line": 17,
+       "symbol": "EXE_RVA"
+      },
+      {
+       "file": "NativeFaultEvidence.h",
+       "line": 22,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 20250252,
+     "verified": 94,
+     "xor": [
+      [
+       69,
+       48
+      ],
+      [
+       70,
+       235
+      ],
+      [
+       76,
+       144
+      ],
+      [
+       77,
+       105
+      ],
+      [
+       86,
+       144
+      ],
+      [
+       87,
+       105
+      ]
+     ],
+     "delta": 15232
+    },
+    {
+     "reference": 20357344,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeTrackerHandleGuard.h",
+       "line": 59,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 20374128,
+     "verified": 96,
+     "xor": [
+      [
+       12,
+       208
+      ],
+      [
+       13,
+       247
+      ],
+      [
+       14,
+       3
+      ],
+      [
+       25,
+       208
+      ],
+      [
+       26,
+       193
+      ],
+      [
+       69,
+       160
+      ],
+      [
+       70,
+       110
+      ]
+     ]
+    },
+    {
+     "reference": 20586496,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineBodyProbe.cpp",
+       "line": 112,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 20603680,
+     "verified": 94,
+     "xor": [
+      [
+       12,
+       88
+      ],
+      [
+       13,
+       161
+      ],
+      [
+       26,
+       40
+      ],
+      [
+       27,
+       161
+      ],
+      [
+       40,
+       216
+      ],
+      [
+       41,
+       162
+      ]
+     ]
+    },
+    {
+     "reference": 20595830,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineBodyProbe.cpp",
+       "line": 79,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 20613014,
+     "verified": 91,
+     "xor": [
+      [
+       5,
+       48
+      ],
+      [
+       6,
+       32
+      ],
+      [
+       25,
+       240
+      ],
+      [
+       26,
+       33
+      ],
+      [
+       32,
+       160
+      ],
+      [
+       33,
+       109
+      ],
+      [
+       45,
+       160
+      ],
+      [
+       46,
+       109
+      ]
+     ]
+    },
+    {
+     "reference": 20608000,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineBodyProbe.cpp",
+       "line": 112,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 20625184,
+     "verified": 94,
+     "xor": [
+      [
+       13,
+       224
+      ],
+      [
+       14,
+       161
+      ],
+      [
+       15,
+       7
+      ],
+      [
+       58,
+       128
+      ],
+      [
+       59,
+       66
+      ],
+      [
+       73,
+       224
+      ],
+      [
+       74,
+       61
+      ]
+     ]
+    },
+    {
+     "reference": 24050176,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineBodyProbe.cpp",
+       "line": 112,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 24071952,
+     "verified": 92,
+     "xor": [
+      [
+       29,
+       240
+      ],
+      [
+       30,
+       241
+      ],
+      [
+       31,
+       31
+      ],
+      [
+       42,
+       240
+      ],
+      [
+       43,
+       241
+      ],
+      [
+       44,
+       31
+      ],
+      [
+       88,
+       32
+      ],
+      [
+       89,
+       18
+      ]
+     ]
+    },
+    {
+     "reference": 24050944,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineBodyProbe.cpp",
+       "line": 112,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 24072720,
+     "verified": 93,
+     "xor": [
+      [
+       2,
+       16
+      ],
+      [
+       3,
+       112
+      ],
+      [
+       45,
+       208
+      ],
+      [
+       46,
+       243
+      ],
+      [
+       47,
+       31
+      ],
+      [
+       58,
+       208
+      ],
+      [
+       59,
+       243
+      ],
+      [
+       60,
+       31
+      ]
+     ]
+    },
+    {
+     "reference": 24236784,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineBodyProbe.cpp",
+       "line": 12,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineBodyProbe.h",
+       "line": 19,
+       "symbol": "TRACKER_WORLD_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 24257600,
+     "verified": 94,
+     "xor": []
+    },
+    {
+     "reference": 24335280,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineCinematicState.h",
+       "line": 16,
+       "symbol": "GETTER_RVA"
+      },
+      {
+       "file": "EngineCinematicState.h",
+       "line": 17,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 24356096,
+     "verified": 96,
+     "xor": [
+      [
+       2,
+       124
+      ],
+      [
+       3,
+       86
+      ],
+      [
+       18,
+       156
+      ],
+      [
+       19,
+       86
+      ],
+      [
+       50,
+       228
+      ],
+      [
+       51,
+       86
+      ],
+      [
+       82,
+       156
+      ],
+      [
+       83,
+       86
+      ]
+     ]
+    },
+    {
+     "reference": 25163730,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 45,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25184482,
+     "verified": 95,
+     "xor": [
+      [
+       1,
+       16
+      ],
+      [
+       2,
+       244
+      ],
+      [
+       8,
+       48
+      ],
+      [
+       9,
+       124
+      ],
+      [
+       13,
+       224
+      ],
+      [
+       14,
+       115
+      ],
+      [
+       21,
+       184
+      ],
+      [
+       22,
+       115
+      ],
+      [
+       28,
+       240
+      ],
+      [
+       29,
+       236
+      ],
+      [
+       30,
+       3
+      ],
+      [
+       33,
+       160
+      ],
+      [
+       34,
+       49
+      ],
+      [
+       40,
+       168
+      ],
+      [
+       41,
+       174
+      ],
+      [
+       55,
+       48
+      ],
+      [
+       56,
+       31
+      ],
+      [
+       62,
+       228
+      ],
+      [
+       63,
+       174
+      ],
+      [
+       72,
+       136
+      ],
+      [
+       73,
+       178
+      ],
+      [
+       74,
+       15
+      ],
+      [
+       80,
+       172
+      ],
+      [
+       81,
+       174
+      ],
+      [
+       88,
+       140
+      ],
+      [
+       89,
+       174
+      ]
+     ]
+    },
+    {
+     "reference": 25179071,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineCameraProbe.h",
+       "line": 32,
+       "symbol": "MAIN_VIEW_RETURN_RVA"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25199823,
+     "verified": 92,
+     "xor": [
+      [
+       5,
+       16
+      ],
+      [
+       6,
+       69
+      ],
+      [
+       18,
+       112
+      ],
+      [
+       19,
+       73
+      ]
+     ]
+    },
+    {
+     "reference": 25184725,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineCameraProbe.h",
+       "line": 33,
+       "symbol": "ADDITIONAL_VIEW_RETURN_RVA"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25205477,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 25184880,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeRenderProbe.h",
+       "line": 22,
+       "symbol": "DISPATCH_RVA"
+      },
+      {
+       "file": "NativeRenderProbe.h",
+       "line": 26,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25205632,
+     "verified": 93,
+     "xor": [
+      [
+       56,
+       160
+      ],
+      [
+       57,
+       18
+      ],
+      [
+       63,
+       160
+      ],
+      [
+       64,
+       214
+      ],
+      [
+       65,
+       3
+      ],
+      [
+       82,
+       18
+      ]
+     ]
+    },
+    {
+     "reference": 25188672,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOcclusionHarvestOnce.h",
+       "line": 46,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOcclusionHarvestOnce.h",
+       "line": 51,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativePipLens.h",
+       "line": 20,
+       "symbol": "RENDER_RVA"
+      },
+      {
+       "file": "NativePipLens.h",
+       "line": 21,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeRenderProbe.h",
+       "line": 23,
+       "symbol": "SCENE_RVA"
+      },
+      {
+       "file": "NativeRenderProbe.h",
+       "line": 25,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25209424,
+     "verified": 93,
+     "xor": [
+      [
+       27,
+       144
+      ],
+      [
+       28,
+       68
+      ],
+      [
+       36,
+       144
+      ],
+      [
+       37,
+       124
+      ]
+     ]
+    },
+    {
+     "reference": 25189547,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryVolumeFrame.h",
+       "line": 26,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryVolumeFrame.h",
+       "line": 28,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryVolumeFrame.h",
+       "line": 28,
+       "symbol": "code"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25210299,
+     "verified": 92,
+     "xor": [
+      [
+       1,
+       48
+      ],
+      [
+       2,
+       20
+      ],
+      [
+       13,
+       192
+      ],
+      [
+       14,
+       106
+      ],
+      [
+       24,
+       192
+      ],
+      [
+       25,
+       169
+      ],
+      [
+       26,
+       1
+      ],
+      [
+       31,
+       240
+      ],
+      [
+       32,
+       117
+      ],
+      [
+       36,
+       240
+      ],
+      [
+       37,
+       19
+      ],
+      [
+       43,
+       64
+      ],
+      [
+       44,
+       169
+      ],
+      [
+       45,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 25189552,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryVolumeFrame.h",
+       "line": 31,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25210304,
+     "verified": 94,
+     "xor": [
+      [
+       8,
+       192
+      ],
+      [
+       9,
+       106
+      ],
+      [
+       19,
+       192
+      ],
+      [
+       20,
+       169
+      ],
+      [
+       21,
+       1
+      ],
+      [
+       26,
+       240
+      ],
+      [
+       27,
+       117
+      ],
+      [
+       31,
+       240
+      ],
+      [
+       32,
+       19
+      ],
+      [
+       38,
+       64
+      ],
+      [
+       39,
+       169
+      ],
+      [
+       40,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 25191568,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeSceneWaitTiming.h",
+       "line": 21,
+       "symbol": "DEPTH_CALLER"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25212320,
+     "verified": 94,
+     "xor": [
+      [
+       3,
+       192
+      ],
+      [
+       4,
+       89
+      ],
+      [
+       32,
+       144
+      ],
+      [
+       33,
+       115
+      ],
+      [
+       72,
+       112
+      ],
+      [
+       73,
+       19
+      ],
+      [
+       83,
+       112
+      ],
+      [
+       84,
+       123
+      ]
+     ]
+    },
+    {
+     "reference": 25193427,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeSceneWaitTiming.h",
+       "line": 21,
+       "symbol": "SHADOW_CALLER"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25214179,
+     "verified": 93,
+     "xor": [
+      [
+       58,
+       16
+      ],
+      [
+       59,
+       60
+      ],
+      [
+       89,
+       192
+      ],
+      [
+       90,
+       104
+      ]
+     ]
+    },
+    {
+     "reference": 25194438,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeSceneWaitTiming.h",
+       "line": 21,
+       "symbol": "THIRD_CALLER"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25215190,
+     "verified": 96,
+     "xor": [
+      [
+       3,
+       80
+      ],
+      [
+       4,
+       176
+      ],
+      [
+       5,
+       3
+      ],
+      [
+       8,
+       112
+      ],
+      [
+       9,
+       39
+      ],
+      [
+       23,
+       88
+      ],
+      [
+       24,
+       252
+      ],
+      [
+       30,
+       112
+      ],
+      [
+       31,
+       172
+      ],
+      [
+       42,
+       48
+      ],
+      [
+       43,
+       244
+      ],
+      [
+       44,
+       15
+      ],
+      [
+       49,
+       168
+      ],
+      [
+       50,
+       104
+      ],
+      [
+       61,
+       240
+      ],
+      [
+       62,
+       98
+      ],
+      [
+       78,
+       192
+      ],
+      [
+       79,
+       104
+      ],
+      [
+       85,
+       192
+      ],
+      [
+       86,
+       104
+      ]
+     ]
+    },
+    {
+     "reference": 25207934,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinarySharpen.h",
+       "line": 28,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinarySharpen.h",
+       "line": 29,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinarySharpen.h",
+       "line": 29,
+       "symbol": "code"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25228686,
+     "verified": 95,
+     "xor": [
+      [
+       1,
+       16
+      ],
+      [
+       2,
+       28
+      ],
+      [
+       15,
+       88
+      ],
+      [
+       16,
+       217
+      ],
+      [
+       27,
+       80
+      ],
+      [
+       28,
+       227
+      ],
+      [
+       29,
+       1
+      ],
+      [
+       46,
+       104
+      ],
+      [
+       47,
+       217
+      ],
+      [
+       63,
+       240
+      ],
+      [
+       64,
+       227
+      ],
+      [
+       65,
+       1
+      ],
+      [
+       81,
+       64
+      ],
+      [
+       82,
+       217
+      ]
+     ]
+    },
+    {
+     "reference": 25207939,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinarySharpen.h",
+       "line": 32,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25228691,
+     "verified": 96,
+     "xor": [
+      [
+       10,
+       88
+      ],
+      [
+       11,
+       217
+      ],
+      [
+       22,
+       80
+      ],
+      [
+       23,
+       227
+      ],
+      [
+       24,
+       1
+      ],
+      [
+       41,
+       104
+      ],
+      [
+       42,
+       217
+      ],
+      [
+       58,
+       240
+      ],
+      [
+       59,
+       227
+      ],
+      [
+       60,
+       1
+      ],
+      [
+       76,
+       64
+      ],
+      [
+       77,
+       217
+      ]
+     ]
+    },
+    {
+     "reference": 25208387,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeTemporalProbe.h",
+       "line": 18,
+       "symbol": "CALLS"
+      },
+      {
+       "file": "NativeTemporalProbe.h",
+       "line": 19,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25229139,
+     "verified": 95,
+     "xor": [
+      [
+       1,
+       112
+      ],
+      [
+       2,
+       108
+      ],
+      [
+       20,
+       232
+      ],
+      [
+       21,
+       217
+      ],
+      [
+       25,
+       208
+      ],
+      [
+       26,
+       230
+      ],
+      [
+       27,
+       1
+      ],
+      [
+       39,
+       64
+      ],
+      [
+       40,
+       217
+      ],
+      [
+       67,
+       192
+      ],
+      [
+       68,
+       217
+      ]
+     ]
+    },
+    {
+     "reference": 25208528,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryBloom.h",
+       "line": 32,
+       "symbol": "SELECT_CALL"
+      },
+      {
+       "file": "NativeOrdinaryBloom.h",
+       "line": 33,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25229280,
+     "verified": 96,
+     "xor": [
+      [
+       13,
+       48
+      ],
+      [
+       14,
+       108
+      ],
+      [
+       61,
+       16
+      ],
+      [
+       62,
+       108
+      ],
+      [
+       80,
+       120
+      ],
+      [
+       81,
+       223
+      ],
+      [
+       85,
+       48
+      ],
+      [
+       86,
+       231
+      ],
+      [
+       87,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 25208545,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryBloom.cpp",
+       "line": 270,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25229297,
+     "verified": 95,
+     "xor": [
+      [
+       44,
+       16
+      ],
+      [
+       45,
+       108
+      ],
+      [
+       63,
+       120
+      ],
+      [
+       64,
+       223
+      ],
+      [
+       68,
+       48
+      ],
+      [
+       69,
+       231
+      ],
+      [
+       70,
+       1
+      ],
+      [
+       91,
+       168
+      ],
+      [
+       92,
+       223
+      ]
+     ]
+    },
+    {
+     "reference": 25208588,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeTemporalProbe.h",
+       "line": 18,
+       "symbol": "0x180a849"
+      },
+      {
+       "file": "NativeTemporalProbe.h",
+       "line": 21,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25229340,
+     "verified": 96,
+     "xor": [
+      [
+       1,
+       16
+      ],
+      [
+       2,
+       108
+      ],
+      [
+       20,
+       120
+      ],
+      [
+       21,
+       223
+      ],
+      [
+       25,
+       48
+      ],
+      [
+       26,
+       231
+      ],
+      [
+       27,
+       1
+      ],
+      [
+       48,
+       168
+      ],
+      [
+       49,
+       223
+      ],
+      [
+       53,
+       240
+      ],
+      [
+       54,
+       230
+      ],
+      [
+       55,
+       1
+      ],
+      [
+       74,
+       104
+      ],
+      [
+       75,
+       220
+      ],
+      [
+       85,
+       112
+      ],
+      [
+       86,
+       28
+      ],
+      [
+       92,
+       64
+      ],
+      [
+       93,
+       223
+      ]
+     ]
+    },
+    {
+     "reference": 25208905,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeTemporalProbe.h",
+       "line": 18,
+       "symbol": "0x180a643"
+      },
+      {
+       "file": "NativeTemporalProbe.h",
+       "line": 20,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25229657,
+     "verified": 96,
+     "xor": [
+      [
+       1,
+       112
+      ],
+      [
+       2,
+       108
+      ],
+      [
+       20,
+       248
+      ],
+      [
+       21,
+       217
+      ],
+      [
+       25,
+       48
+      ],
+      [
+       26,
+       227
+      ],
+      [
+       27,
+       1
+      ],
+      [
+       41,
+       64
+      ],
+      [
+       42,
+       217
+      ],
+      [
+       77,
+       104
+      ],
+      [
+       78,
+       217
+      ],
+      [
+       85,
+       48
+      ],
+      [
+       86,
+       227
+      ],
+      [
+       87,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 25209199,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 46,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 47,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 47,
+       "symbol": "code"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25229951,
+     "verified": 95,
+     "xor": [
+      [
+       1,
+       48
+      ],
+      [
+       2,
+       52
+      ],
+      [
+       8,
+       64
+      ],
+      [
+       9,
+       219
+      ],
+      [
+       55,
+       104
+      ],
+      [
+       56,
+       219
+      ],
+      [
+       67,
+       80
+      ],
+      [
+       68,
+       239
+      ],
+      [
+       69,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 25209204,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 48,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25229956,
+     "verified": 96,
+     "xor": [
+      [
+       3,
+       64
+      ],
+      [
+       4,
+       219
+      ],
+      [
+       50,
+       104
+      ],
+      [
+       51,
+       219
+      ],
+      [
+       62,
+       80
+      ],
+      [
+       63,
+       239
+      ],
+      [
+       64,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 25209428,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 32,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 33,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 33,
+       "symbol": "code"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25230180,
+     "verified": 92,
+     "xor": [
+      [
+       1,
+       16
+      ],
+      [
+       2,
+       52
+      ],
+      [
+       29,
+       216
+      ],
+      [
+       30,
+       217
+      ],
+      [
+       37,
+       80
+      ],
+      [
+       38,
+       239
+      ],
+      [
+       39,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 25209433,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 36,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25230185,
+     "verified": 93,
+     "xor": [
+      [
+       24,
+       216
+      ],
+      [
+       25,
+       217
+      ],
+      [
+       32,
+       80
+      ],
+      [
+       33,
+       239
+      ],
+      [
+       34,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 25210443,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryBloom.h",
+       "line": 32,
+       "symbol": "COLOUR_CALL"
+      },
+      {
+       "file": "NativeOrdinaryBloom.h",
+       "line": 34,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25231195,
+     "verified": 95,
+     "xor": [
+      [
+       39,
+       240
+      ],
+      [
+       40,
+       52
+      ],
+      [
+       51,
+       184
+      ],
+      [
+       52,
+       233
+      ],
+      [
+       59,
+       112
+      ],
+      [
+       60,
+       231
+      ],
+      [
+       61,
+       1
+      ],
+      [
+       75,
+       104
+      ],
+      [
+       76,
+       233
+      ],
+      [
+       80,
+       80
+      ],
+      [
+       81,
+       231
+      ],
+      [
+       82,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 25210486,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryBloom.cpp",
+       "line": 351,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 25231238,
+     "verified": 95,
+     "xor": [
+      [
+       8,
+       184
+      ],
+      [
+       9,
+       233
+      ],
+      [
+       16,
+       112
+      ],
+      [
+       17,
+       231
+      ],
+      [
+       18,
+       1
+      ],
+      [
+       32,
+       104
+      ],
+      [
+       33,
+       233
+      ],
+      [
+       37,
+       80
+      ],
+      [
+       38,
+       231
+      ],
+      [
+       39,
+       1
+      ],
+      [
+       75,
+       184
+      ],
+      [
+       76,
+       232
+      ],
+      [
+       80,
+       240
+      ],
+      [
+       81,
+       231
+      ],
+      [
+       82,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 25215312,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeDepthReadyTiming.h",
+       "line": 14,
+       "symbol": "HELPER_RVA"
+      },
+      {
+       "file": "NativeDepthReadyTiming.h",
+       "line": 15,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25236064,
+     "verified": 93,
+     "xor": [
+      [
+       12,
+       112
+      ],
+      [
+       13,
+       116
+      ],
+      [
+       17,
+       144
+      ],
+      [
+       18,
+       116
+      ],
+      [
+       24,
+       64
+      ],
+      [
+       25,
+       235
+      ],
+      [
+       34,
+       224
+      ],
+      [
+       35,
+       195
+      ],
+      [
+       70,
+       240
+      ],
+      [
+       71,
+       116
+      ],
+      [
+       89,
+       40
+      ],
+      [
+       90,
+       64
+      ]
+     ]
+    },
+    {
+     "reference": 25550368,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineBodyFollowing.cpp",
+       "line": 8,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineBodyFollowing.h",
+       "line": 10,
+       "symbol": "SET_YAW_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25571120,
+     "verified": 95,
+     "xor": [
+      [
+       13,
+       16
+      ],
+      [
+       14,
+       64
+      ],
+      [
+       28,
+       176
+      ],
+      [
+       29,
+       125
+      ]
+     ]
+    },
+    {
+     "reference": 25693840,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 12,
+       "symbol": "rva"
+      },
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 14,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 15,
+       "symbol": "code"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25714816,
+     "verified": 96,
+     "xor": [
+      [
+       89,
+       8
+      ],
+      [
+       90,
+       189
+      ],
+      [
+       91,
+       31
+      ]
+     ]
+    },
+    {
+     "reference": 25696816,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 68,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 73,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25717792,
+     "verified": 95,
+     "xor": []
+    },
+    {
+     "reference": 25696880,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 69,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 74,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25717856,
+     "verified": 94,
+     "xor": [
+      [
+       76,
+       208
+      ],
+      [
+       77,
+       246
+      ],
+      [
+       78,
+       15
+      ]
+     ]
+    },
+    {
+     "reference": 25697456,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 70,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 75,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25718432,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 25700320,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 71,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 76,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25721296,
+     "verified": 96,
+     "xor": [
+      [
+       15,
+       112
+      ],
+      [
+       16,
+       35
+      ],
+      [
+       89,
+       112
+      ],
+      [
+       90,
+       164
+      ],
+      [
+       91,
+       31
+      ]
+     ]
+    },
+    {
+     "reference": 25700624,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 80,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 82,
+       "symbol": "rva"
+      },
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 83,
+       "symbol": "code"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25721600,
+     "verified": 96,
+     "xor": [
+      [
+       4,
+       48
+      ],
+      [
+       5,
+       70
+      ],
+      [
+       23,
+       16
+      ],
+      [
+       24,
+       65
+      ],
+      [
+       61,
+       16
+      ],
+      [
+       62,
+       68
+      ]
+     ]
+    },
+    {
+     "reference": 25700632,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 80,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 82,
+       "symbol": "rva"
+      },
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 83,
+       "symbol": "code"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 25721608,
+     "verified": 95,
+     "xor": [
+      [
+       15,
+       16
+      ],
+      [
+       16,
+       65
+      ],
+      [
+       53,
+       16
+      ],
+      [
+       54,
+       68
+      ]
+     ],
+     "delta": 20976
+    },
+    {
+     "reference": 25721152,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePipExperiment.h",
+       "line": 27,
+       "symbol": "REGISTER_RVA"
+      },
+      {
+       "file": "NativePipExperiment.h",
+       "line": 29,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25742128,
+     "verified": 92,
+     "xor": [
+      [
+       36,
+       128
+      ],
+      [
+       37,
+       48
+      ],
+      [
+       43,
+       240
+      ],
+      [
+       44,
+       243
+      ],
+      [
+       45,
+       1
+      ],
+      [
+       80,
+       96
+      ],
+      [
+       81,
+       49
+      ],
+      [
+       88,
+       128
+      ],
+      [
+       89,
+       48
+      ]
+     ]
+    },
+    {
+     "reference": 25721440,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePipExperiment.h",
+       "line": 27,
+       "symbol": "RELEASE_RVA"
+      },
+      {
+       "file": "NativePipExperiment.h",
+       "line": 30,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25742416,
+     "verified": 89,
+     "xor": [
+      [
+       27,
+       128
+      ],
+      [
+       28,
+       48
+      ],
+      [
+       34,
+       176
+      ],
+      [
+       35,
+       241
+      ],
+      [
+       36,
+       1
+      ],
+      [
+       69,
+       32
+      ],
+      [
+       70,
+       55
+      ]
+     ]
+    },
+    {
+     "reference": 25722192,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePipExperiment.h",
+       "line": 27,
+       "symbol": "GET_RVA"
+      },
+      {
+       "file": "NativePipExperiment.h",
+       "line": 28,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25743168,
+     "verified": 96,
+     "xor": [
+      [
+       5,
+       128
+      ],
+      [
+       6,
+       16
+      ],
+      [
+       12,
+       144
+      ],
+      [
+       13,
+       243
+      ],
+      [
+       14,
+       1
+      ],
+      [
+       31,
+       32
+      ],
+      [
+       32,
+       49
+      ],
+      [
+       58,
+       96
+      ],
+      [
+       59,
+       49
+      ],
+      [
+       85,
+       128
+      ],
+      [
+       86,
+       19
+      ],
+      [
+       92,
+       112
+      ],
+      [
+       93,
+       243
+      ],
+      [
+       94,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 25811504,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeFlareProbe.h",
+       "line": 33,
+       "symbol": "FLARE_BUILD"
+      },
+      {
+       "file": "NativeFlareProbe.h",
+       "line": 34,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25832480,
+     "verified": 95,
+     "xor": [
+      [
+       26,
+       200
+      ],
+      [
+       27,
+       115
+      ],
+      [
+       69,
+       208
+      ],
+      [
+       70,
+       211
+      ],
+      [
+       84,
+       60
+      ],
+      [
+       85,
+       114
+      ],
+      [
+       91,
+       64
+      ],
+      [
+       92,
+       116
+      ]
+     ]
+    },
+    {
+     "reference": 25828800,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeFlareProbe.h",
+       "line": 33,
+       "symbol": "FLARE_ISSUE"
+      },
+      {
+       "file": "NativeFlareProbe.h",
+       "line": 36,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25849776,
+     "verified": 96,
+     "xor": [
+      [
+       25,
+       160
+      ],
+      [
+       26,
+       170
+      ],
+      [
+       27,
+       1
+      ],
+      [
+       70,
+       196
+      ],
+      [
+       71,
+       243
+      ]
+     ]
+    },
+    {
+     "reference": 25829616,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeFlareProbe.h",
+       "line": 33,
+       "symbol": "FLARE_READ"
+      },
+      {
+       "file": "NativeFlareProbe.h",
+       "line": 35,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 25850592,
+     "verified": 95,
+     "xor": [
+      [
+       13,
+       96
+      ],
+      [
+       14,
+       170
+      ],
+      [
+       15,
+       1
+      ],
+      [
+       52,
+       196
+      ],
+      [
+       53,
+       241
+      ],
+      [
+       88,
+       128
+      ],
+      [
+       89,
+       16
+      ]
+     ]
+    },
+    {
+     "reference": 26103392,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineWeaponProbe.cpp",
+       "line": 99,
+       "symbol": "rva"
+      },
+      {
+       "file": "EngineWeaponProbe.cpp",
+       "line": 123,
+       "symbol": "rva"
+      },
+      {
+       "file": "EngineWeaponProbe.cpp",
+       "line": 137,
+       "symbol": "rva"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 26124544,
+     "verified": 91,
+     "xor": [
+      [
+       35,
+       224
+      ],
+      [
+       36,
+       240
+      ]
+     ],
+     "delta": 21152
+    },
+    {
+     "reference": 26502080,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeTrackerHandleGuard.h",
+       "line": 54,
+       "symbol": "0x134c2e0"
+      },
+      {
+       "file": "NativeTrackerHandleGuard.h",
+       "line": 56,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 26523232,
+     "verified": 95,
+     "xor": [
+      [
+       26,
+       240
+      ],
+      [
+       27,
+       19
+      ],
+      [
+       51,
+       176
+      ],
+      [
+       52,
+       19
+      ],
+      [
+       58,
+       32
+      ],
+      [
+       59,
+       82
+      ],
+      [
+       71,
+       32
+      ],
+      [
+       72,
+       82
+      ]
+     ]
+    },
+    {
+     "reference": 30816368,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineControllerRegistration.cpp",
+       "line": 16,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineControllerRegistration.h",
+       "line": 45,
+       "symbol": "REGISTER_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 30842144,
+     "verified": 94,
+     "xor": [
+      [
+       26,
+       16
+      ],
+      [
+       27,
+       96
+      ],
+      [
+       82,
+       16
+      ],
+      [
+       83,
+       32
+      ]
+     ]
+    },
+    {
+     "reference": 30851840,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineControllerRegistration.cpp",
+       "line": 14,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineControllerRegistration.h",
+       "line": 44,
+       "symbol": "CONSTRUCT_RVA"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 30877616,
+     "verified": 92,
+     "xor": [
+      [
+       9,
+       176
+      ],
+      [
+       10,
+       192
+      ],
+      [
+       24,
+       16
+      ],
+      [
+       25,
+       223
+      ],
+      [
+       26,
+       31
+      ],
+      [
+       88,
+       16
+      ],
+      [
+       89,
+       209
+      ],
+      [
+       90,
+       31
+      ]
+     ]
+    },
+    {
+     "reference": 30851968,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineControllerRegistration.cpp",
+       "line": 17,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineControllerRegistration.h",
+       "line": 45,
+       "symbol": "INITIALIZE_RVA"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 30877744,
+     "verified": 91,
+     "xor": []
+    },
+    {
+     "reference": 30862496,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineControllerRegistration.cpp",
+       "line": 13,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineControllerRegistration.h",
+       "line": 44,
+       "symbol": "UPDATE_RVA"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 30888272,
+     "verified": 93,
+     "xor": [
+      [
+       31,
+       176
+      ],
+      [
+       32,
+       64
+      ],
+      [
+       41,
+       192
+      ],
+      [
+       42,
+       223
+      ],
+      [
+       47,
+       168
+      ],
+      [
+       48,
+       237
+      ],
+      [
+       60,
+       64
+      ],
+      [
+       61,
+       220
+      ],
+      [
+       66,
+       168
+      ],
+      [
+       67,
+       237
+      ],
+      [
+       84,
+       208
+      ],
+      [
+       85,
+       64
+      ]
+     ]
+    },
+    {
+     "reference": 30891312,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePipLens.cpp",
+       "line": 8,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativePipLens.h",
+       "line": 20,
+       "symbol": "CACHE_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 30916512,
+     "verified": 95,
+     "xor": []
+    },
+    {
+     "reference": 30894928,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineCameraProbe.h",
+       "line": 30,
+       "symbol": "ADD_CAMERA_RVA"
+      },
+      {
+       "file": "EngineCameraProbe.h",
+       "line": 34,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 30920128,
+     "verified": 92,
+     "xor": [
+      [
+       48,
+       176
+      ],
+      [
+       49,
+       195
+      ],
+      [
+       50,
+       1
+      ],
+      [
+       59,
+       112
+      ],
+      [
+       60,
+       48
+      ]
+     ]
+    },
+    {
+     "reference": 30896285,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineProjectionHook.h",
+       "line": 15,
+       "symbol": "ADD_RETURN_RVA"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 30921485,
+     "verified": 96,
+     "xor": [
+      [
+       48,
+       16
+      ],
+      [
+       49,
+       49
+      ]
+     ]
+    },
+    {
+     "reference": 30897168,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeCameraTransfer.h",
+       "line": 12,
+       "symbol": "RESET_RVA"
+      },
+      {
+       "file": "NativeCameraTransfer.h",
+       "line": 14,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 30922368,
+     "verified": 91,
+     "xor": [
+      [
+       44,
+       240
+      ],
+      [
+       45,
+       63
+      ],
+      [
+       70,
+       16
+      ],
+      [
+       71,
+       46
+      ],
+      [
+       87,
+       48
+      ],
+      [
+       88,
+       46
+      ]
+     ]
+    },
+    {
+     "reference": 30897312,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeCameraTransfer.h",
+       "line": 12,
+       "symbol": "COPY_RVA"
+      },
+      {
+       "file": "NativeCameraTransfer.h",
+       "line": 15,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 30922512,
+     "verified": 96,
+     "xor": [
+      [
+       7,
+       48
+      ],
+      [
+       8,
+       46
+      ]
+     ]
+    },
+    {
+     "reference": 30931568,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EnginePlayerOpacity.cpp",
+       "line": 14,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EnginePlayerOpacity.h",
+       "line": 26,
+       "symbol": "REFRESH_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 30956768,
+     "verified": 95,
+     "xor": [
+      [
+       9,
+       16
+      ],
+      [
+       10,
+       70
+      ],
+      [
+       85,
+       48
+      ],
+      [
+       86,
+       205
+      ],
+      [
+       87,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 30978288,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EnginePlayerOpacity.cpp",
+       "line": 12,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EnginePlayerOpacity.h",
+       "line": 18,
+       "symbol": "DRAW_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 31003488,
+     "verified": 92,
+     "xor": []
+    },
+    {
+     "reference": 31002464,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePlayerPartVisibility.h",
+       "line": 182,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 31027664,
+     "verified": 96,
+     "xor": [
+      [
+       43,
+       112
+      ],
+      [
+       44,
+       13
+      ],
+      [
+       68,
+       144
+      ],
+      [
+       69,
+       19
+      ]
+     ]
+    },
+    {
+     "reference": 31010368,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeArmPoseInvalidation.h",
+       "line": 37,
+       "symbol": "RVA"
+      },
+      {
+       "file": "NativeArmPoseInvalidation.h",
+       "line": 66,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 31035568,
+     "verified": 91,
+     "xor": [
+      [
+       46,
+       80
+      ],
+      [
+       47,
+       34
+      ]
+     ]
+    },
+    {
+     "reference": 31011152,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeArmPoseInvalidation.h",
+       "line": 38,
+       "symbol": "FLUSH_RVA"
+      },
+      {
+       "file": "NativeArmPoseInvalidation.h",
+       "line": 62,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 31036352,
+     "verified": 95,
+     "xor": [
+      [
+       59,
+       112
+      ],
+      [
+       60,
+       34
+      ]
+     ]
+    },
+    {
+     "reference": 31020672,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EnginePlayerOpacity.cpp",
+       "line": 11,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EnginePlayerOpacity.h",
+       "line": 18,
+       "symbol": "GETTER_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 31045872,
+     "verified": 96,
+     "xor": [
+      [
+       22,
+       224
+      ],
+      [
+       23,
+       39
+      ],
+      [
+       69,
+       112
+      ],
+      [
+       70,
+       242
+      ],
+      [
+       71,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 31167797,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeHzbControl.h",
+       "line": 26,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeHzbControl.h",
+       "line": 37,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeHzbCulling.h",
+       "line": 82,
+       "symbol": "LWI_KEY_RVA"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 31192997,
+     "verified": 88,
+     "xor": [
+      [
+       9,
+       6
+      ],
+      [
+       10,
+       66
+      ],
+      [
+       27,
+       104
+      ],
+      [
+       28,
+       214
+      ],
+      [
+       34,
+       104
+      ],
+      [
+       35,
+       214
+      ],
+      [
+       45,
+       168
+      ],
+      [
+       46,
+       214
+      ]
+     ]
+    },
+    {
+     "reference": 31169712,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeHzbControl.h",
+       "line": 25,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeHzbControl.h",
+       "line": 38,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeHzbCulling.h",
+       "line": 105,
+       "symbol": "LWI_PASS_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 31194912,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 31590590,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 94,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 31615790,
+     "verified": 94,
+     "xor": [
+      [
+       1,
+       240
+      ],
+      [
+       2,
+       16
+      ]
+     ]
+    },
+    {
+     "reference": 31590595,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 40,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 31615795,
+     "verified": 94,
+     "xor": []
+    },
+    {
+     "reference": 31644095,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 93,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 31669295,
+     "verified": 93,
+     "xor": [
+      [
+       1,
+       240
+      ],
+      [
+       2,
+       48
+      ],
+      [
+       75,
+       48
+      ],
+      [
+       76,
+       69
+      ],
+      [
+       89,
+       64
+      ],
+      [
+       90,
+       93
+      ]
+     ]
+    },
+    {
+     "reference": 31644100,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 40,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 31669300,
+     "verified": 96,
+     "xor": [
+      [
+       70,
+       48
+      ],
+      [
+       71,
+       69
+      ],
+      [
+       84,
+       64
+      ],
+      [
+       85,
+       93
+      ]
+     ]
+    },
+    {
+     "reference": 31946992,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeDrawSkinSnapshot.h",
+       "line": 18,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeDrawSkinSnapshot.h",
+       "line": 36,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeDrawSkinSnapshot.h",
+       "line": 36,
+       "symbol": "code"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 31972192,
+     "verified": 95,
+     "xor": [
+      [
+       75,
+       48
+      ],
+      [
+       76,
+       70
+      ]
+     ]
+    },
+    {
+     "reference": 31951153,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EnginePlayerOpacity.cpp",
+       "line": 33,
+       "symbol": "stamp"
+      },
+      {
+       "file": "EnginePlayerOpacity.h",
+       "line": 76,
+       "symbol": "m_draw_caller"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 31976353,
+     "verified": 93,
+     "xor": []
+    },
+    {
+     "reference": 31953551,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 49,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 50,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 50,
+       "symbol": "code"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 31978751,
+     "verified": 93,
+     "xor": [
+      [
+       1,
+       144
+      ],
+      [
+       2,
+       14
+      ],
+      [
+       49,
+       48
+      ],
+      [
+       50,
+       34
+      ]
+     ]
+    },
+    {
+     "reference": 31953556,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 52,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 31978756,
+     "verified": 96,
+     "xor": [
+      [
+       44,
+       48
+      ],
+      [
+       45,
+       34
+      ]
+     ]
+    },
+    {
+     "reference": 31955152,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EnginePlayerVisibilityProbe.cpp",
+       "line": 8,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EnginePlayerVisibilityProbe.h",
+       "line": 16,
+       "symbol": "FILTER_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 31980352,
+     "verified": 90,
+     "xor": []
+    },
+    {
+     "reference": 32024832,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "Sm2Probe.cpp",
+       "line": 198,
+       "symbol": "hashed"
+      },
+      {
+       "file": "Sm2Probe.cpp",
+       "line": 199,
+       "symbol": "stamp"
+      },
+      {
+       "file": "Sm2Probe.cpp",
+       "line": 201,
+       "symbol": "stamp"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 32050032,
+     "verified": 90,
+     "xor": []
+    },
+    {
+     "reference": 32035264,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeGradingIndexGuard.h",
+       "line": 21,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeGradingIndexGuard.h",
+       "line": 22,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeGradingIndexGuard.h",
+       "line": 23,
+       "symbol": "code"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 32060464,
+     "verified": 96,
+     "xor": [
+      [
+       80,
+       144
+      ],
+      [
+       81,
+       98
+      ]
+     ]
+    },
+    {
+     "reference": 32048144,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryBloom.h",
+       "line": 28,
+       "symbol": "TONE"
+      },
+      {
+       "file": "NativeOrdinaryBloom.h",
+       "line": 31,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativePipTonemap.h",
+       "line": 14,
+       "symbol": "RVA"
+      },
+      {
+       "file": "NativePipTonemap.h",
+       "line": 15,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 32073344,
+     "verified": 91,
+     "xor": []
+    },
+    {
+     "reference": 32057152,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryGrading.h",
+       "line": 27,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryGrading.h",
+       "line": 28,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryGrading.h",
+       "line": 28,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryGrading.h",
+       "line": 28,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativePipTonemap.h",
+       "line": 16,
+       "symbol": "SCENE_RVA"
+      },
+      {
+       "file": "NativePipTonemap.h",
+       "line": 19,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 32082352,
+     "verified": 96,
+     "xor": [
+      [
+       35,
+       176
+      ],
+      [
+       36,
+       82
+      ],
+      [
+       45,
+       62
+      ],
+      [
+       46,
+       204
+      ],
+      [
+       47,
+       3
+      ],
+      [
+       81,
+       208
+      ],
+      [
+       82,
+       83
+      ]
+     ]
+    },
+    {
+     "reference": 32340896,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeDrawSkinSnapshot.h",
+       "line": 19,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeDrawSkinSnapshot.h",
+       "line": 37,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeDrawSkinSnapshot.h",
+       "line": 37,
+       "symbol": "code"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 32366528,
+     "verified": 93,
+     "xor": []
+    },
+    {
+     "reference": 32369312,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryReflectionSelection.h",
+       "line": 93,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryReflectionSelection.h",
+       "line": 95,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryReflectionSelection.h",
+       "line": 95,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryReflectionSelection.h",
+       "line": 97,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 32394944,
+     "verified": 96,
+     "xor": [
+      [
+       23,
+       176
+      ],
+      [
+       24,
+       1
+      ],
+      [
+       35,
+       240
+      ],
+      [
+       36,
+       1
+      ],
+      [
+       42,
+       160
+      ],
+      [
+       43,
+       68
+      ]
+     ]
+    },
+    {
+     "reference": 32379184,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeHzbControl.h",
+       "line": 24,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeHzbControl.h",
+       "line": 30,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeHzbCulling.h",
+       "line": 59,
+       "symbol": "VISIBILITY_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 32404816,
+     "verified": 94,
+     "xor": [
+      [
+       26,
+       96
+      ],
+      [
+       27,
+       193
+      ],
+      [
+       28,
+       1
+      ],
+      [
+       49,
+       18
+      ],
+      [
+       50,
+       195
+      ],
+      [
+       51,
+       1
+      ],
+      [
+       59,
+       112
+      ],
+      [
+       60,
+       196
+      ],
+      [
+       61,
+       1
+      ],
+      [
+       66,
+       80
+      ],
+      [
+       67,
+       208
+      ]
+     ]
+    },
+    {
+     "reference": 32476624,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 105,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 108,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 108,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 110,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 32502256,
+     "verified": 92,
+     "xor": [
+      [
+       70,
+       80
+      ],
+      [
+       71,
+       2
+      ],
+      [
+       77,
+       224
+      ],
+      [
+       78,
+       221
+      ],
+      [
+       79,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 32479193,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 109,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 109,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 109,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 32504825,
+     "verified": 91,
+     "xor": [
+      [
+       1,
+       32
+      ],
+      [
+       2,
+       14
+      ],
+      [
+       23,
+       160
+      ],
+      [
+       24,
+       197
+      ],
+      [
+       25,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 32479198,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 85,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 32504830,
+     "verified": 94,
+     "xor": [
+      [
+       18,
+       160
+      ],
+      [
+       19,
+       197
+      ],
+      [
+       20,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 32480089,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "LightCapSortControl.h",
+       "line": 24,
+       "symbol": "REFERENCE_SITE"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 32505721,
+     "verified": 94,
+     "xor": []
+    },
+    {
+     "reference": 32484960,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeSecondCameraPlainLightTest.h",
+       "line": 28,
+       "symbol": "REFERENCE_PREPARE"
+      },
+      {
+       "file": "NativeSecondCameraPlainLightTest.h",
+       "line": 29,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 32510592,
+     "verified": 94,
+     "xor": [
+      [
+       72,
+       240
+      ],
+      [
+       73,
+       12
+      ]
+     ]
+    },
+    {
+     "reference": 32487824,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 47,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 32513456,
+     "verified": 93,
+     "xor": [
+      [
+       1,
+       32
+      ],
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 33004624,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeObjectVisibilityProbe.h",
+       "line": 48,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeObjectVisibilityProbe.h",
+       "line": 51,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeObjectVisibilityProbe.h",
+       "line": 51,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeObjectVisibilityProbe.h",
+       "line": 53,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33030480,
+     "verified": 94,
+     "xor": [
+      [
+       13,
+       128
+      ],
+      [
+       14,
+       199
+      ]
+     ]
+    },
+    {
+     "reference": 33004919,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeConsoleQueryAdmissionProbe.h",
+       "line": 34,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeConsoleQueryAdmissionProbe.h",
+       "line": 35,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeConsoleQueryAdmissionProbe.h",
+       "line": 35,
+       "symbol": "code"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33030775,
+     "verified": 94,
+     "xor": [
+      [
+       1,
+       192
+      ],
+      [
+       2,
+       50
+      ]
+     ]
+    },
+    {
+     "reference": 33004924,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeConsoleQueryAdmissionProbe.h",
+       "line": 36,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeObjectVisibilityProbe.h",
+       "line": 54,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33030780,
+     "verified": 92,
+     "xor": []
+    },
+    {
+     "reference": 33005184,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeObjectVisibilityProbe.h",
+       "line": 49,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeObjectVisibilityProbe.h",
+       "line": 51,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeObjectVisibilityProbe.h",
+       "line": 51,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeObjectVisibilityProbe.h",
+       "line": 53,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33031040,
+     "verified": 92,
+     "xor": [
+      [
+       88,
+       32
+      ],
+      [
+       89,
+       113
+      ]
+     ]
+    },
+    {
+     "reference": 33007840,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 45,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 46,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 46,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 51,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33033696,
+     "verified": 94,
+     "xor": [
+      [
+       72,
+       128
+      ],
+      [
+       73,
+       196
+      ],
+      [
+       74,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 33012928,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeObjectConstantsSnapshot.h",
+       "line": 16,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeObjectConstantsSnapshot.h",
+       "line": 33,
+       "symbol": "signature"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33038784,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 33013520,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 47,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 48,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 48,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeWorkerVisibilityProbe.h",
+       "line": 51,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33039376,
+     "verified": 96,
+     "xor": [
+      [
+       52,
+       128
+      ],
+      [
+       53,
+       68
+      ]
+     ]
+    },
+    {
+     "reference": 33016192,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeObjectConstantsSnapshot.h",
+       "line": 17,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeObjectConstantsSnapshot.h",
+       "line": 33,
+       "symbol": "signature"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33042048,
+     "verified": 96,
+     "xor": [
+      [
+       92,
+       192
+      ],
+      [
+       93,
+       29
+      ]
+     ]
+    },
+    {
+     "reference": 33020212,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadowCache.h",
+       "line": 119,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowCache.h",
+       "line": 119,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryShadowCache.h",
+       "line": 119,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33046068,
+     "verified": 95,
+     "xor": [
+      [
+       23,
+       64
+      ],
+      [
+       24,
+       37
+      ],
+      [
+       63,
+       64
+      ],
+      [
+       64,
+       64
+      ]
+     ]
+    },
+    {
+     "reference": 33020217,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadowCache.h",
+       "line": 133,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33046073,
+     "verified": 95,
+     "xor": [
+      [
+       18,
+       64
+      ],
+      [
+       19,
+       37
+      ],
+      [
+       58,
+       64
+      ],
+      [
+       59,
+       64
+      ]
+     ]
+    },
+    {
+     "reference": 33026288,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadowFit.h",
+       "line": 44,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryShadowFit.h",
+       "line": 46,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowFit.h",
+       "line": 46,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryShadowFit.h",
+       "line": 48,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33052144,
+     "verified": 94,
+     "xor": [
+      [
+       57,
+       96
+      ],
+      [
+       58,
+       211
+      ]
+     ]
+    },
+    {
+     "reference": 33029008,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadowCache.h",
+       "line": 116,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryShadowCache.h",
+       "line": 118,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowCache.h",
+       "line": 118,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryShadowCache.h",
+       "line": 120,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33054864,
+     "verified": 93,
+     "xor": []
+    },
+    {
+     "reference": 33050176,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 118,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 120,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 121,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 121,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 122,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33076032,
+     "verified": 92,
+     "xor": [
+      [
+       76,
+       192
+      ],
+      [
+       77,
+       29
+      ]
+     ]
+    },
+    {
+     "reference": 33057376,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 45,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 47,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 49,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 49,
+       "symbol": "code"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33083232,
+     "verified": 94,
+     "xor": []
+    },
+    {
+     "reference": 33057381,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 47,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 59,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33083237,
+     "verified": 94,
+     "xor": []
+    },
+    {
+     "reference": 33058599,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadowFit.h",
+       "line": 47,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowFit.h",
+       "line": 47,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryShadowFit.h",
+       "line": 47,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33084455,
+     "verified": 89,
+     "xor": []
+    },
+    {
+     "reference": 33058604,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadowFit.h",
+       "line": 51,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33084460,
+     "verified": 93,
+     "xor": []
+    },
+    {
+     "reference": 33058800,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 44,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33084656,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 33059984,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 46,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33085840,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 33064659,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 49,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33090515,
+     "verified": 93,
+     "xor": [
+      [
+       49,
+       176
+      ],
+      [
+       50,
+       79
+      ]
+     ]
+    },
+    {
+     "reference": 33067504,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 44,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 47,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 48,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 48,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 50,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33093360,
+     "verified": 94,
+     "xor": [
+      [
+       26,
+       8
+      ],
+      [
+       27,
+       193
+      ]
+     ]
+    },
+    {
+     "reference": 33068480,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 48,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33094336,
+     "verified": 94,
+     "xor": [
+      [
+       27,
+       128
+      ],
+      [
+       28,
+       249
+      ],
+      [
+       37,
+       128
+      ],
+      [
+       38,
+       205
+      ],
+      [
+       39,
+       7
+      ],
+      [
+       90,
+       208
+      ],
+      [
+       91,
+       204
+      ]
+     ]
+    },
+    {
+     "reference": 33075904,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightSection.h",
+       "line": 50,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryLightSection.h",
+       "line": 52,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLightSection.h",
+       "line": 53,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLightSection.h",
+       "line": 53,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryLightSection.h",
+       "line": 55,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLightSection.h",
+       "line": 56,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33101760,
+     "verified": 92,
+     "xor": [
+      [
+       16,
+       80
+      ],
+      [
+       17,
+       64
+      ]
+     ]
+    },
+    {
+     "reference": 33090416,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryReflectionSelection.h",
+       "line": 92,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryReflectionSelection.h",
+       "line": 95,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryReflectionSelection.h",
+       "line": 95,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryReflectionSelection.h",
+       "line": 96,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33116272,
+     "verified": 96,
+     "xor": [
+      [
+       73,
+       146
+      ],
+      [
+       74,
+       196
+      ],
+      [
+       83,
+       208
+      ],
+      [
+       84,
+       67
+      ],
+      [
+       88,
+       64
+      ],
+      [
+       89,
+       117
+      ]
+     ]
+    },
+    {
+     "reference": 33094384,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryProbe.h",
+       "line": 13,
+       "symbol": "COMPOSITOR_RVA"
+      },
+      {
+       "file": "NativeOrdinaryProbe.h",
+       "line": 15,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33120240,
+     "verified": 94,
+     "xor": [
+      [
+       77,
+       208
+      ],
+      [
+       78,
+       68
+      ]
+     ]
+    },
+    {
+     "reference": 33098528,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinarySharpen.h",
+       "line": 27,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinarySharpen.h",
+       "line": 29,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinarySharpen.h",
+       "line": 29,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinarySharpen.h",
+       "line": 32,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33124384,
+     "verified": 93,
+     "xor": [
+      [
+       57,
+       240
+      ],
+      [
+       58,
+       179
+      ],
+      [
+       59,
+       3
+      ],
+      [
+       75,
+       32
+      ],
+      [
+       76,
+       31
+      ],
+      [
+       89,
+       224
+      ],
+      [
+       90,
+       29
+      ]
+     ]
+    },
+    {
+     "reference": 33117584,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryBloom.h",
+       "line": 28,
+       "symbol": "SELECTOR"
+      },
+      {
+       "file": "NativeOrdinaryBloom.h",
+       "line": 29,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33143440,
+     "verified": 95,
+     "xor": [
+      [
+       3,
+       40
+      ],
+      [
+       4,
+       192
+      ],
+      [
+       10,
+       152
+      ],
+      [
+       11,
+       79
+      ],
+      [
+       32,
+       64
+      ],
+      [
+       33,
+       115
+      ],
+      [
+       53,
+       64
+      ],
+      [
+       54,
+       19
+      ],
+      [
+       60,
+       184
+      ],
+      [
+       61,
+       76
+      ],
+      [
+       74,
+       56
+      ],
+      [
+       75,
+       192
+      ]
+     ]
+    },
+    {
+     "reference": 33117712,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeTemporalProbe.h",
+       "line": 16,
+       "symbol": "RVA"
+      },
+      {
+       "file": "NativeTemporalProbe.h",
+       "line": 17,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33143568,
+     "verified": 95,
+     "xor": []
+    },
+    {
+     "reference": 33133152,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightSection.h",
+       "line": 52,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLightSection.h",
+       "line": 56,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33159008,
+     "verified": 93,
+     "xor": [
+      [
+       81,
+       192
+      ]
+     ]
+    },
+    {
+     "reference": 33207856,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeSceneFaultEvidence.h",
+       "line": 23,
+       "symbol": "CALLER"
+      },
+      {
+       "file": "NativeSceneFaultEvidence.h",
+       "line": 31,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33233712,
+     "verified": 94,
+     "xor": [
+      [
+       47,
+       144
+      ],
+      [
+       48,
+       245
+      ],
+      [
+       90,
+       96
+      ],
+      [
+       91,
+       37
+      ]
+     ]
+    },
+    {
+     "reference": 33207950,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeSceneFaultEvidence.h",
+       "line": 23,
+       "symbol": "CALLER_RETURN"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33233806,
+     "verified": 95,
+     "xor": [
+      [
+       17,
+       32
+      ],
+      [
+       18,
+       43
+      ],
+      [
+       30,
+       96
+      ],
+      [
+       31,
+       39
+      ]
+     ]
+    },
+    {
+     "reference": 33209056,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 45,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 47,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 47,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 48,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33234912,
+     "verified": 90,
+     "xor": [
+      [
+       38,
+       40
+      ],
+      [
+       39,
+       65
+      ],
+      [
+       45,
+       160
+      ],
+      [
+       46,
+       239
+      ],
+      [
+       52,
+       168
+      ],
+      [
+       53,
+       196
+      ],
+      [
+       64,
+       192
+      ],
+      [
+       65,
+       54
+      ],
+      [
+       71,
+       120
+      ],
+      [
+       72,
+       195
+      ],
+      [
+       86,
+       64
+      ],
+      [
+       87,
+       55
+      ]
+     ]
+    },
+    {
+     "reference": 33209808,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 31,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 33,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 33,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 34,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33235664,
+     "verified": 92,
+     "xor": [
+      [
+       36,
+       120
+      ],
+      [
+       37,
+       67
+      ],
+      [
+       44,
+       224
+      ],
+      [
+       45,
+       225
+      ],
+      [
+       85,
+       120
+      ],
+      [
+       86,
+       221
+      ]
+     ]
+    },
+    {
+     "reference": 33210368,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryBloom.h",
+       "line": 28,
+       "symbol": "COLOUR"
+      },
+      {
+       "file": "NativeOrdinaryBloom.h",
+       "line": 30,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativePipTonemap.h",
+       "line": 17,
+       "symbol": "OUTER_RVA"
+      },
+      {
+       "file": "NativePipTonemap.h",
+       "line": 18,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33236224,
+     "verified": 92,
+     "xor": [
+      [
+       69,
+       176
+      ],
+      [
+       70,
+       196
+      ],
+      [
+       82,
+       176
+      ],
+      [
+       83,
+       196
+      ]
+     ]
+    },
+    {
+     "reference": 33211440,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryProbe.h",
+       "line": 13,
+       "symbol": "POST_RVA"
+      },
+      {
+       "file": "NativeOrdinaryProbe.h",
+       "line": 14,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33237296,
+     "verified": 94,
+     "xor": [
+      [
+       58,
+       248
+      ],
+      [
+       59,
+       205
+      ]
+     ]
+    },
+    {
+     "reference": 33236756,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 91,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33262612,
+     "verified": 95,
+     "xor": [
+      [
+       1,
+       192
+      ],
+      [
+       2,
+       15
+      ]
+     ]
+    },
+    {
+     "reference": 33236761,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 39,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33262617,
+     "verified": 94,
+     "xor": []
+    },
+    {
+     "reference": 33236919,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 92,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33262775,
+     "verified": 96,
+     "xor": [
+      [
+       1,
+       64
+      ],
+      [
+       2,
+       13
+      ]
+     ]
+    },
+    {
+     "reference": 33236924,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 39,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33262780,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 33439184,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryVolumeFrame.h",
+       "line": 25,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryVolumeFrame.h",
+       "line": 28,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryVolumeFrame.h",
+       "line": 28,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryVolumeFrame.h",
+       "line": 29,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 33465040,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 33554608,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryTextureCreation.h",
+       "line": 46,
+       "symbol": "definition"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33580320,
+     "verified": 96,
+     "xor": [
+      [
+       3,
+       144
+      ],
+      [
+       4,
+       41
+      ],
+      [
+       70,
+       208
+      ],
+      [
+       71,
+       138
+      ]
+     ]
+    },
+    {
+     "reference": 33554611,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryTextureCreation.cpp",
+       "line": 20,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 33580323,
+     "verified": 0,
+     "xor": []
+    },
+    {
+     "reference": 34050608,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePoolMembership.h",
+       "line": 10,
+       "symbol": "RELEASE_RVA"
+      },
+      {
+       "file": "NativePoolReleaseBytes.h",
+       "line": 6,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34079856,
+     "verified": 544,
+     "xor": [
+      [
+       386,
+       96
+      ],
+      [
+       387,
+       65
+      ],
+      [
+       475,
+       96
+      ],
+      [
+       476,
+       18
+      ]
+     ]
+    },
+    {
+     "reference": 34088800,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeObjectConstantsSnapshot.h",
+       "line": 15,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeObjectConstantsSnapshot.h",
+       "line": 33,
+       "symbol": "signature"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34118048,
+     "verified": 94,
+     "xor": [
+      [
+       69,
+       48
+      ],
+      [
+       70,
+       254
+      ],
+      [
+       71,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 34115152,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineOutputSize.h",
+       "line": 120,
+       "symbol": "LOAD_RVA"
+      },
+      {
+       "file": "EngineOutputSize.h",
+       "line": 121,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34144400,
+     "verified": 96,
+     "xor": [
+      [
+       8,
+       16
+      ],
+      [
+       9,
+       250
+      ],
+      [
+       10,
+       1
+      ],
+      [
+       20,
+       16
+      ],
+      [
+       21,
+       90
+      ],
+      [
+       29,
+       16
+      ],
+      [
+       30,
+       86
+      ],
+      [
+       38,
+       16
+      ],
+      [
+       39,
+       218
+      ],
+      [
+       40,
+       1
+      ],
+      [
+       47,
+       112
+      ],
+      [
+       48,
+       62
+      ],
+      [
+       56,
+       48
+      ],
+      [
+       57,
+       202
+      ],
+      [
+       58,
+       1
+      ],
+      [
+       65,
+       104
+      ],
+      [
+       66,
+       203
+      ],
+      [
+       74,
+       16
+      ],
+      [
+       75,
+       58
+      ],
+      [
+       83,
+       48
+      ],
+      [
+       84,
+       250
+      ],
+      [
+       85,
+       1
+      ],
+      [
+       92,
+       16
+      ],
+      [
+       93,
+       250
+      ],
+      [
+       94,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 34129696,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadingControl.h",
+       "line": 53,
+       "symbol": "rvas"
+      },
+      {
+       "file": "NativeOrdinaryShadingControl.h",
+       "line": 55,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34158944,
+     "verified": 91,
+     "xor": [
+      [
+       24,
+       112
+      ],
+      [
+       25,
+       78
+      ],
+      [
+       31,
+       48
+      ],
+      [
+       32,
+       78
+      ],
+      [
+       55,
+       48
+      ],
+      [
+       56,
+       78
+      ],
+      [
+       72,
+       240
+      ],
+      [
+       73,
+       73
+      ],
+      [
+       79,
+       16
+      ],
+      [
+       80,
+       74
+      ]
+     ]
+    },
+    {
+     "reference": 34129920,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadingControl.h",
+       "line": 53,
+       "symbol": "0x208c720"
+      },
+      {
+       "file": "NativeOrdinaryShadingControl.h",
+       "line": 56,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34159168,
+     "verified": 91,
+     "xor": [
+      [
+       24,
+       112
+      ],
+      [
+       25,
+       54
+      ],
+      [
+       31,
+       16
+      ],
+      [
+       32,
+       54
+      ],
+      [
+       55,
+       48
+      ],
+      [
+       56,
+       54
+      ],
+      [
+       72,
+       16
+      ],
+      [
+       73,
+       54
+      ],
+      [
+       79,
+       240
+      ],
+      [
+       80,
+       57
+      ]
+     ]
+    },
+    {
+     "reference": 34130144,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadingControl.h",
+       "line": 53,
+       "symbol": "0x208c800"
+      },
+      {
+       "file": "NativeOrdinaryShadingControl.h",
+       "line": 57,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34159392,
+     "verified": 91,
+     "xor": [
+      [
+       24,
+       48
+      ],
+      [
+       25,
+       58
+      ],
+      [
+       31,
+       16
+      ],
+      [
+       32,
+       58
+      ],
+      [
+       55,
+       112
+      ],
+      [
+       56,
+       58
+      ],
+      [
+       72,
+       16
+      ],
+      [
+       73,
+       58
+      ],
+      [
+       79,
+       48
+      ],
+      [
+       80,
+       58
+      ]
+     ]
+    },
+    {
+     "reference": 34158688,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 106,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 108,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 108,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 110,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34187936,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 34208448,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOcclusionHarvestOnce.h",
+       "line": 44,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeOcclusionHarvestOnce.h",
+       "line": 46,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOcclusionHarvestOnce.h",
+       "line": 47,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOcclusionHarvestOnce.h",
+       "line": 47,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeOcclusionHarvestOnce.h",
+       "line": 49,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOcclusionHarvestOnce.h",
+       "line": 51,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeQueryDependencyProbe.h",
+       "line": 22,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeQueryDependencyProbe.h",
+       "line": 23,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeQueryDependencyProbe.h",
+       "line": 23,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeQueryDependencyProbe.h",
+       "line": 25,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34237696,
+     "verified": 94,
+     "xor": [
+      [
+       33,
+       86
+      ],
+      [
+       50,
+       192
+      ],
+      [
+       51,
+       42
+      ],
+      [
+       57,
+       48
+      ],
+      [
+       58,
+       86
+      ],
+      [
+       68,
+       86
+      ],
+      [
+       77,
+       240
+      ],
+      [
+       78,
+       217
+      ],
+      [
+       79,
+       3
+      ]
+     ]
+    },
+    {
+     "reference": 34330368,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EnginePlayerOpacity.cpp",
+       "line": 13,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EnginePlayerOpacity.h",
+       "line": 24,
+       "symbol": "PARAMS_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34359616,
+     "verified": 92,
+     "xor": [
+      [
+       39,
+       16
+      ],
+      [
+       40,
+       237
+      ],
+      [
+       41,
+       3
+      ],
+      [
+       85,
+       64
+      ],
+      [
+       86,
+       114
+      ]
+     ]
+    },
+    {
+     "reference": 34604576,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 111,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 175,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 177,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 177,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 178,
+       "symbol": "rva"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 34633824,
+     "verified": 95,
+     "xor": [
+      [
+       68,
+       8
+      ],
+      [
+       69,
+       34
+      ]
+     ],
+     "delta": 29248
+    },
+    {
+     "reference": 34604608,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 111,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 176,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 177,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 177,
+       "symbol": "code"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 34633856,
+     "verified": 96,
+     "xor": [
+      [
+       36,
+       8
+      ],
+      [
+       37,
+       34
+      ]
+     ],
+     "delta": 29248
+    },
+    {
+     "reference": 34670592,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineOutputSize.h",
+       "line": 116,
+       "symbol": "CREATE_RVA"
+      },
+      {
+       "file": "EngineOutputSize.h",
+       "line": 117,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34699840,
+     "verified": 94,
+     "xor": [
+      [
+       89,
+       208
+      ],
+      [
+       90,
+       201
+      ],
+      [
+       91,
+       3
+      ]
+     ]
+    },
+    {
+     "reference": 34672480,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineOutputSize.h",
+       "line": 118,
+       "symbol": "RESIZE_RVA"
+      },
+      {
+       "file": "EngineOutputSize.h",
+       "line": 119,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34701728,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 34684096,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryTextureCreation.h",
+       "line": 91,
+       "symbol": "0x2653c20"
+      },
+      {
+       "file": "NativeOrdinaryTextureCreation.h",
+       "line": 94,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 34713344,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 34705472,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryTextureCreation.h",
+       "line": 91,
+       "symbol": "0x264b7b0"
+      },
+      {
+       "file": "NativeOrdinaryTextureCreation.h",
+       "line": 96,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 34734720,
+     "verified": 96,
+     "xor": [
+      [
+       24,
+       160
+      ],
+      [
+       25,
+       253
+      ],
+      [
+       53,
+       192
+      ]
+     ]
+    },
+    {
+     "reference": 34854544,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeConsoleDrawCensus.h",
+       "line": 31,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeConsoleDrawCensus.h",
+       "line": 32,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeConsoleDrawCensus.h",
+       "line": 32,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeConsoleDrawCensus.h",
+       "line": 117,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeConsoleTargets.h",
+       "line": 30,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeConsoleTargets.h",
+       "line": 32,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeConsoleTargets.h",
+       "line": 32,
+       "symbol": "code"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 34883792,
+     "verified": 93,
+     "xor": []
+    },
+    {
+     "reference": 34854560,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeConsoleDrawCensus.h",
+       "line": 32,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 34883808,
+     "verified": 90,
+     "xor": []
+    },
+    {
+     "reference": 34856928,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeSceneClearProbe.h",
+       "line": 19,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeSceneClearProbe.h",
+       "line": 42,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeSceneClearProbe.h",
+       "line": 42,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeSceneClearProbe.h",
+       "line": 42,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeSceneClearProbe.h",
+       "line": 42,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeSceneClearProbe.h",
+       "line": 48,
+       "symbol": "rva"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 34886176,
+     "verified": 93,
+     "xor": []
+    },
+    {
+     "reference": 34873104,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 14,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 17,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 25,
+       "symbol": "code"
+      },
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 55,
+       "symbol": "code"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 34902352,
+     "verified": 94,
+     "xor": []
+    },
+    {
+     "reference": 34875088,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeConsoleTargets.h",
+       "line": 29,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeConsoleTargets.h",
+       "line": 32,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeConsoleTargets.h",
+       "line": 32,
+       "symbol": "code"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34904336,
+     "verified": 94,
+     "xor": []
+    },
+    {
+     "reference": 34876320,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeConsoleTargets.h",
+       "line": 28,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeConsoleTargets.h",
+       "line": 32,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeConsoleTargets.h",
+       "line": 32,
+       "symbol": "code"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 34905568,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 34876336,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeConsoleTargets.h",
+       "line": 32,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 34905584,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 35705024,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePlayerPartVisibility.h",
+       "line": 183,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 35734688,
+     "verified": 95,
+     "xor": []
+    },
+    {
+     "reference": 35793248,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineProjectionHook.h",
+       "line": 14,
+       "symbol": "BUILD_RVA"
+      },
+      {
+       "file": "EngineProjectionHook.h",
+       "line": 16,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 35822272,
+     "verified": 94,
+     "xor": [
+      [
+       28,
+       96
+      ],
+      [
+       29,
+       32
+      ]
+     ]
+    },
+    {
+     "reference": 35800208,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePipLens.cpp",
+       "line": 9,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativePipLens.h",
+       "line": 20,
+       "symbol": "FRUSTUM_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 35829232,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 36029200,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePlayerPartVisibility.h",
+       "line": 184,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 36058800,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 36029248,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePlayerPartVisibility.h",
+       "line": 185,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 36058848,
+     "verified": 93,
+     "xor": []
+    },
+    {
+     "reference": 40155056,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryTextureCreation.h",
+       "line": 91,
+       "symbol": "0x2113cc0"
+      },
+      {
+       "file": "NativeOrdinaryTextureCreation.h",
+       "line": 95,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 40187792,
+     "verified": 91,
+     "xor": []
+    },
+    {
+     "reference": 40177120,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeSceneFaultEvidence.h",
+       "line": 23,
+       "symbol": "HOLDER"
+      },
+      {
+       "file": "NativeSceneFaultEvidence.h",
+       "line": 29,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 40209856,
+     "verified": 93,
+     "xor": [
+      [
+       22,
+       64
+      ],
+      [
+       23,
+       59
+      ],
+      [
+       77,
+       192
+      ],
+      [
+       78,
+       59
+      ]
+     ]
+    },
+    {
+     "reference": 40177146,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeSceneFaultEvidence.h",
+       "line": 23,
+       "symbol": "HOLDER_RETURN"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 40209882,
+     "verified": 96,
+     "xor": [
+      [
+       51,
+       192
+      ],
+      [
+       52,
+       59
+      ],
+      [
+       68,
+       192
+      ],
+      [
+       69,
+       59
+      ]
+     ]
+    },
+    {
+     "reference": 40188960,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryTextureCreation.h",
+       "line": 91,
+       "symbol": "RVAS"
+      },
+      {
+       "file": "NativeOrdinaryTextureCreation.h",
+       "line": 93,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 40221696,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 40765504,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineControllerRegistration.cpp",
+       "line": 15,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineControllerRegistration.h",
+       "line": 45,
+       "symbol": "ALLOCATE_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 40799456,
+     "verified": 96,
+     "xor": [
+      [
+       23,
+       136
+      ],
+      [
+       24,
+       52
+      ],
+      [
+       42,
+       16
+      ],
+      [
+       87,
+       136
+      ],
+      [
+       88,
+       52
+      ]
+     ]
+    },
+    {
+     "reference": 40774096,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryTextureCreation.cpp",
+       "line": 21,
+       "symbol": "timestamp"
+      },
+      {
+       "file": "NativeOrdinaryTextureCreation.cpp",
+       "line": 27,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryTextureCreation.cpp",
+       "line": 34,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryTextureCreation.h",
+       "line": 97,
+       "symbol": "hashed"
+      },
+      {
+       "file": "NativeSceneFaultEvidence.h",
+       "line": 23,
+       "symbol": "HELPER"
+      },
+      {
+       "file": "NativeSceneFaultEvidence.h",
+       "line": 27,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 40808048,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 40844352,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeSceneWaitTiming.h",
+       "line": 21,
+       "symbol": "WAIT_RVA"
+      },
+      {
+       "file": "NativeSceneWaitTiming.h",
+       "line": 22,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 40878304,
+     "verified": 95,
+     "xor": [
+      [
+       10,
+       80
+      ],
+      [
+       11,
+       11
+      ],
+      [
+       76,
+       80
+      ],
+      [
+       77,
+       17
+      ]
+     ]
+    },
+    {
+     "reference": 45224848,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineBodyFollowing.cpp",
+       "line": 9,
+       "symbol": "hashed"
+      },
+      {
+       "file": "EngineBodyFollowing.h",
+       "line": 10,
+       "symbol": "CONTEXT_UPDATE_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 45260832,
+     "verified": 92,
+     "xor": []
+    },
+    {
+     "reference": 51804352,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 89,
+       "symbol": ""
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 51840368,
+     "verified": 94,
+     "xor": [
+      [
+       3,
+       176
+      ],
+      [
+       4,
+       127
+      ],
+      [
+       19,
+       144
+      ],
+      [
+       20,
+       111
+      ],
+      [
+       28,
+       144
+      ],
+      [
+       29,
+       111
+      ],
+      [
+       84,
+       112
+      ],
+      [
+       85,
+       110
+      ],
+      [
+       90,
+       112
+      ],
+      [
+       91,
+       110
+      ]
+     ]
+    },
+    {
+     "reference": 51810704,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineParryProbe.cpp",
+       "line": 15,
+       "symbol": "POST_ID_RVA"
+      },
+      {
+       "file": "EngineParryProbe.cpp",
+       "line": 17,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 51846720,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 51811472,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 91,
+       "symbol": ""
+      },
+      {
+       "file": "EngineParryProbe.cpp",
+       "line": 15,
+       "symbol": "POST_NAME_RVA"
+      },
+      {
+       "file": "EngineParryProbe.cpp",
+       "line": 16,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 51847488,
+     "verified": 96,
+     "xor": []
+    },
+    {
+     "reference": 51822208,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 90,
+       "symbol": ""
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 51858224,
+     "verified": 94,
+     "xor": [
+      [
+       8,
+       176
+      ],
+      [
+       9,
+       226
+      ],
+      [
+       10,
+       1
+      ],
+      [
+       48,
+       23
+      ],
+      [
+       49,
+       3
+      ],
+      [
+       54,
+       144
+      ],
+      [
+       55,
+       227
+      ],
+      [
+       56,
+       1
+      ],
+      [
+       68,
+       48
+      ],
+      [
+       83,
+       240
+      ],
+      [
+       84,
+       227
+      ],
+      [
+       85,
+       1
+      ]
+     ]
+    },
+    {
+     "reference": 51834640,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 101,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 51870656,
+     "verified": 92,
+     "xor": [
+      [
+       12,
+       144
+      ],
+      [
+       13,
+       99
+      ],
+      [
+       76,
+       144
+      ],
+      [
+       77,
+       11
+      ],
+      [
+       81,
+       48
+      ],
+      [
+       82,
+       11
+      ],
+      [
+       83,
+       3
+      ],
+      [
+       88,
+       176
+      ],
+      [
+       89,
+       98
+      ]
+     ]
+    },
+    {
+     "reference": 51842112,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 92,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 51878128,
+     "verified": 94,
+     "xor": [
+      [
+       17,
+       144
+      ],
+      [
+       18,
+       38
+      ],
+      [
+       37,
+       9
+      ],
+      [
+       38,
+       3
+      ],
+      [
+       43,
+       176
+      ],
+      [
+       44,
+       38
+      ],
+      [
+       57,
+       80
+      ],
+      [
+       73,
+       112
+      ],
+      [
+       74,
+       38
+      ]
+     ]
+    },
+    {
+     "reference": 51846624,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 93,
+       "symbol": ""
+      }
+     ],
+     "status": "ref",
+     "kind": "code",
+     "rva": 51882640,
+     "verified": 95,
+     "xor": [
+      [
+       8,
+       240
+      ],
+      [
+       9,
+       33
+      ],
+      [
+       47,
+       160
+      ],
+      [
+       48,
+       233
+      ],
+      [
+       49,
+       7
+      ],
+      [
+       54,
+       144
+      ],
+      [
+       55,
+       34
+      ],
+      [
+       68,
+       240
+      ],
+      [
+       69,
+       7
+      ],
+      [
+       79,
+       176
+      ],
+      [
+       80,
+       34
+      ]
+     ]
+    },
+    {
+     "reference": 51850368,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 95,
+       "symbol": ""
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 51886384,
+     "verified": 95,
+     "xor": [
+      [
+       41,
+       176
+      ],
+      [
+       42,
+       230
+      ],
+      [
+       49,
+       240
+      ],
+      [
+       50,
+       15
+      ],
+      [
+       78,
+       112
+      ]
+     ]
+    },
+    {
+     "reference": 51851008,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 94,
+       "symbol": ""
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 51887024,
+     "verified": 92,
+     "xor": [
+      [
+       6,
+       176
+      ],
+      [
+       7,
+       226
+      ],
+      [
+       25,
+       80
+      ],
+      [
+       77,
+       144
+      ],
+      [
+       78,
+       227
+      ],
+      [
+       85,
+       48
+      ]
+     ],
+     "delta": 36016
+    },
+    {
+     "reference": 51851056,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineParryProbe.cpp",
+       "line": 15,
+       "symbol": "GET_POSITION_RVA"
+      },
+      {
+       "file": "EngineParryProbe.cpp",
+       "line": 19,
+       "symbol": "hashed"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 51887072,
+     "verified": 91,
+     "xor": [
+      [
+       29,
+       144
+      ],
+      [
+       30,
+       227
+      ],
+      [
+       37,
+       48
+      ],
+      [
+       74,
+       160
+      ],
+      [
+       75,
+       27
+      ],
+      [
+       81,
+       224
+      ],
+      [
+       82,
+       27
+      ],
+      [
+       87,
+       144
+      ],
+      [
+       88,
+       226
+      ]
+     ]
+    },
+    {
+     "reference": 56533008,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineRigidBodyVelocityProbe.cpp",
+       "line": 18,
+       "symbol": "stamp"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 56570304,
+     "verified": 0,
+     "votes": 2
+    },
+    {
+     "reference": 56884496,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 114,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 56922304,
+     "verified": 0,
+     "votes": 1
+    },
+    {
+     "reference": 57064224,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineControllerRegistration.cpp",
+       "line": 104,
+       "symbol": "r"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 57102048,
+     "verified": 0,
+     "votes": 3
+    },
+    {
+     "reference": 57065440,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineControllerRegistration.cpp",
+       "line": 104,
+       "symbol": "r"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 57103264,
+     "verified": 0,
+     "votes": 2
+    },
+    {
+     "reference": 57478296,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 24,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 38,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 54,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 57516144,
+     "verified": 0,
+     "votes": 4
+    },
+    {
+     "reference": 57478320,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 17,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 24,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 38,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeCommandResourceEvidence.h",
+       "line": 54,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 57516168,
+     "verified": 0,
+     "votes": 1
+    },
+    {
+     "reference": 58345536,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 109,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 58383360,
+     "verified": 0,
+     "votes": 3
+    },
+    {
+     "reference": 58346264,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryTextureCreation.cpp",
+       "line": 36,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 58384088,
+     "verified": 0,
+     "votes": 3
+    },
+    {
+     "reference": 58555776,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeSceneClearProbe.h",
+       "line": 42,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeSceneClearProbe.h",
+       "line": 42,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeSceneClearProbe.h",
+       "line": 48,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 58593600,
+     "verified": 0,
+     "votes": 3
+    },
+    {
+     "reference": 63456092,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePipTonemap.cpp",
+       "line": 73,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 63494012,
+     "verified": 0,
+     "votes": 1613
+    },
+    {
+     "reference": 63456436,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePipTonemap.cpp",
+       "line": 74,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 63494356,
+     "verified": 0,
+     "votes": 3751
+    },
+    {
+     "reference": 67108864,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "DxgiProxyBridge.h",
+       "line": 35,
+       "symbol": ""
+      },
+      {
+       "file": "DxgiProxyBridge.h",
+       "line": 42,
+       "symbol": ""
+      }
+     ],
+     "status": "unmapped",
+     "kind": "data"
+    },
+    {
+     "reference": 80363531,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryReflectionSelection.h",
+       "line": 98,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 80404585,
+     "verified": 0,
+     "votes": 4
+    },
+    {
+     "reference": 80429059,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeAsyncLightingControl.h",
+       "line": 51,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeAsyncLightingControl.h",
+       "line": 51,
+       "symbol": ""
+      },
+      {
+       "file": "NativeHzbCulling.h",
+       "line": 19,
+       "symbol": "SWITCH_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 80470137,
+     "verified": 0,
+     "votes": 2
+    },
+    {
+     "reference": 80429173,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeAsyncLightingControl.h",
+       "line": 26,
+       "symbol": "TILED_SWITCH"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 80470243,
+     "verified": 0,
+     "votes": 3
+    },
+    {
+     "reference": 80429184,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryReflectionSelection.h",
+       "line": 98,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 80470256,
+     "verified": 0,
+     "votes": 11
+    },
+    {
+     "reference": 80442350,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeAsyncLightingControl.h",
+       "line": 26,
+       "symbol": "ASYNC_SWITCH"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 80485324,
+     "verified": 0,
+     "votes": 7
+    },
+    {
+     "reference": 81035008,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeAsyncLightingControl.h",
+       "line": 51,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeAsyncLightingControl.h",
+       "line": 51,
+       "symbol": ""
+      },
+      {
+       "file": "NativeTrackerHandleGuard.h",
+       "line": 54,
+       "symbol": "0x19463c0"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 81076096,
+     "verified": 0,
+     "votes": 361
+    },
+    {
+     "reference": 81035068,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeDrawSkinSnapshot.h",
+       "line": 24,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeDrawSkinSnapshot.h",
+       "line": 50,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 81076156,
+     "verified": 0,
+     "votes": 101
+    },
+    {
+     "reference": 81145408,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadingControl.h",
+       "line": 62,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 81186560,
+     "verified": 0,
+     "votes": 348
+    },
+    {
+     "reference": 81825368,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineRigidBodyVelocityProbe.cpp",
+       "line": 18,
+       "symbol": "stamp"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 81867184,
+     "verified": 0,
+     "votes": 471
+    },
+    {
+     "reference": 81837728,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "Sm2Probe.cpp",
+       "line": 505,
+       "symbol": "rva"
+      },
+      {
+       "file": "Sm2Probe.cpp",
+       "line": 551,
+       "symbol": "rva"
+      },
+      {
+       "file": "Sm2Probe.cpp",
+       "line": 1302,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 81879584,
+     "verified": 0,
+     "votes": 153
+    },
+    {
+     "reference": 81847408,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 108,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 81889312,
+     "verified": 0,
+     "votes": 90
+    },
+    {
+     "reference": 81847416,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 108,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 81889320,
+     "verified": 0,
+     "votes": 86
+    },
+    {
+     "reference": 82933572,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineCinematicState.h",
+       "line": 16,
+       "symbol": "FLAGS_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 82975480,
+     "verified": 0,
+     "votes": 82
+    },
+    {
+     "reference": 82933592,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 131,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 82975504,
+     "verified": 0,
+     "votes": 4
+    },
+    {
+     "reference": 82933600,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineChainswordRev.cpp",
+       "line": 66,
+       "symbol": ""
+      }
+     ],
+     "status": "ref-near",
+     "kind": "data",
+     "rva": 82975512,
+     "verified": 0,
+     "votes": 4,
+     "anchor": 82933592
+    },
+    {
+     "reference": 82933608,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePipExperiment.h",
+       "line": 27,
+       "symbol": "MANAGER_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 82975520,
+     "verified": 0,
+     "votes": 54
+    },
+    {
+     "reference": 83040392,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePlayerPartVisibility.h",
+       "line": 187,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativePlayerPartVisibility.h",
+       "line": 188,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83082632,
+     "verified": 0,
+     "votes": 349
+    },
+    {
+     "reference": 83040400,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePlayerPartVisibility.h",
+       "line": 180,
+       "symbol": ""
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83082640,
+     "verified": 0,
+     "votes": 8
+    },
+    {
+     "reference": 83045376,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineControllerRegistration.h",
+       "line": 48,
+       "symbol": "SET_STATE_SLOT_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83087616,
+     "verified": 0,
+     "votes": 2
+    },
+    {
+     "reference": 83045384,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "EngineControllerRegistration.h",
+       "line": 47,
+       "symbol": "STATE_SLOT_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83087624,
+     "verified": 0,
+     "votes": 3
+    },
+    {
+     "reference": 83347144,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 71,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryPacket.h",
+       "line": 39,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativePipLens.h",
+       "line": 20,
+       "symbol": "LIST_RVA"
+      },
+      {
+       "file": "NativePipTonemap.cpp",
+       "line": 69,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeRenderProbe.h",
+       "line": 22,
+       "symbol": "LIST_RVA"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83389360,
+     "verified": 0,
+     "votes": 284
+    },
+    {
+     "reference": 83365248,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "FarLightCacheControl.h",
+       "line": 22,
+       "symbol": "REFERENCE_CACHE"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83407488,
+     "verified": 0,
+     "votes": 27
+    },
+    {
+     "reference": 83480592,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryBloom.cpp",
+       "line": 361,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryBloom.cpp",
+       "line": 364,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativePipTonemap.cpp",
+       "line": 58,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83522832,
+     "verified": 0,
+     "votes": 17
+    },
+    {
+     "reference": 83553992,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryVolumeFrame.h",
+       "line": 31,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83596600,
+     "verified": 0,
+     "votes": 93
+    },
+    {
+     "reference": 83554184,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryShadingControl.h",
+       "line": 23,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowCache.h",
+       "line": 120,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowFit.h",
+       "line": 51,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 47,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 52,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 120,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 124,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeShadowAtlasProbe.h",
+       "line": 68,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83596488,
+     "verified": 0,
+     "votes": 45
+    },
+    {
+     "reference": 83554224,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryReflectionSelection.h",
+       "line": 98,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83596522,
+     "verified": 0,
+     "votes": 18
+    },
+    {
+     "reference": 83556368,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 70,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadingControl.h",
+       "line": 23,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 47,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryShadowLights.h",
+       "line": 53,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83598872,
+     "verified": 0,
+     "votes": 18
+    },
+    {
+     "reference": 83556416,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryBloom.cpp",
+       "line": 351,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryLateEffect.h",
+       "line": 34,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativePipTonemap.cpp",
+       "line": 71,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83598880,
+     "verified": 0,
+     "votes": 143
+    },
+    {
+     "reference": 83558280,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePipTonemap.cpp",
+       "line": 73,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83600744,
+     "verified": 0,
+     "votes": 1
+    },
+    {
+     "reference": 83558284,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativePipTonemap.cpp",
+       "line": 74,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref-near",
+     "kind": "data",
+     "rva": 83600748,
+     "verified": 0,
+     "votes": 1,
+     "anchor": 83558280
+    },
+    {
+     "reference": 83823544,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeTextureContract.h",
+       "line": 121,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83866656,
+     "verified": 0,
+     "votes": 451
+    },
+    {
+     "reference": 83823560,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 47,
+       "symbol": ""
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83866632,
+     "verified": 0,
+     "votes": 1
+    },
+    {
+     "reference": 83823568,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 47,
+       "symbol": ""
+      },
+      {
+       "file": "NativeOrdinaryLightVisibility.h",
+       "line": 112,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeQueryDependencyProbe.h",
+       "line": 38,
+       "symbol": "rva"
+      },
+      {
+       "file": "Sm2Probe.cpp",
+       "line": 1082,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83866640,
+     "verified": 0,
+     "votes": 4
+    },
+    {
+     "reference": 83823624,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 100,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeObjectConstantGetterProbe.h",
+       "line": 136,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeObjectConstantsSnapshot.h",
+       "line": 21,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeObjectConstantsSnapshot.h",
+       "line": 39,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryPacket.h",
+       "line": 39,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeQueryDependencyProbe.h",
+       "line": 38,
+       "symbol": "rva"
+      },
+      {
+       "file": "Sm2Probe.cpp",
+       "line": 1081,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83866712,
+     "verified": 0,
+     "votes": 1555
+    },
+    {
+     "reference": 83823632,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryPacket.h",
+       "line": 37,
+       "symbol": ""
+      },
+      {
+       "file": "NativeQueryDependencyProbe.h",
+       "line": 39,
+       "symbol": "rva"
+      },
+      {
+       "file": "Sm2Probe.cpp",
+       "line": 2496,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 83866720,
+     "verified": 0,
+     "votes": 2501
+    },
+    {
+     "reference": 84462248,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryTextureCreation.cpp",
+       "line": 84,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeOrdinaryTextureCreation.cpp",
+       "line": 87,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeQueryDependencyProbe.h",
+       "line": 31,
+       "symbol": "rva"
+      },
+      {
+       "file": "NativeTextureContract.h",
+       "line": 120,
+       "symbol": "rva"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 84506144,
+     "verified": 0,
+     "votes": 1793
+    },
+    {
+     "reference": 84462256,
+     "image": "exe",
+     "sites": [
+      {
+       "file": "NativeOrdinaryBloom.cpp",
+       "line": 46,
+       "symbol": ""
+      },
+      {
+       "file": "NativeOrdinaryTextureCreation.cpp",
+       "line": 25,
+       "symbol": ""
+      },
+      {
+       "file": "NativeTextureContract.h",
+       "line": 116,
+       "symbol": ""
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 84506160,
+     "verified": 0,
+     "votes": 2
+    }
+   ]
+  },
+  {
+   "image": "dll",
+   "name": "2026-12-09",
+   "reference_timestamp": 1791224681,
+   "timestamp": 1796161674,
+   "size_of_image": 73609216,
+   "entries": [
+    {
+     "reference": 14074224,
+     "image": "dll",
+     "sites": [
+      {
+       "file": "NativeFaultEvidence.h",
+       "line": 14,
+       "symbol": "FUNCTION_RVA"
+      },
+      {
+       "file": "NativeTrackerHandleGuard.h",
+       "line": 57,
+       "symbol": "0x6ac3eb69"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 14077040,
+     "verified": 96,
+     "xor": [
+      [
+       10,
+       64
+      ],
+      [
+       11,
+       183
+      ],
+      [
+       12,
+       3
+      ]
+     ],
+     "delta": 2816
+    },
+    {
+     "reference": 14074268,
+     "image": "dll",
+     "sites": [
+      {
+       "file": "NativeFaultEvidence.h",
+       "line": 14,
+       "symbol": "RVA"
+      }
+     ],
+     "status": "leaf-moved",
+     "kind": "code",
+     "rva": 14077084,
+     "verified": 94,
+     "xor": [
+      [
+       69,
+       128
+      ],
+      [
+       70,
+       97
+      ],
+      [
+       76,
+       96
+      ],
+      [
+       77,
+       73
+      ],
+      [
+       86,
+       96
+      ],
+      [
+       87,
+       73
+      ]
+     ],
+     "delta": 2816
+    },
+    {
+     "reference": 20357344,
+     "image": "dll",
+     "sites": [
+      {
+       "file": "NativeTrackerHandleGuard.h",
+       "line": 57,
+       "symbol": "0xd6c170"
+      }
+     ],
+     "status": "moved",
+     "kind": "code",
+     "rva": 20364144,
+     "verified": 95,
+     "xor": [
+      [
+       26,
+       80
+      ],
+      [
+       27,
+       19
+      ],
+      [
+       51,
+       208
+      ],
+      [
+       52,
+       236
+      ],
+      [
+       53,
+       3
+      ],
+      [
+       58,
+       64
+      ],
+      [
+       59,
+       198
+      ],
+      [
+       71,
+       64
+      ],
+      [
+       72,
+       198
+      ]
+     ]
+    },
+    {
+     "reference": 66876160,
+     "image": "dll",
+     "sites": [
+      {
+       "file": "NativeTrackerHandleGuard.h",
+       "line": 57,
+       "symbol": "0x136a0e0"
+      }
+     ],
+     "status": "ref",
+     "kind": "data",
+     "rva": 66900800,
      "verified": 0,
      "votes": 334
     }

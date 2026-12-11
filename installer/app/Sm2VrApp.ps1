@@ -92,6 +92,19 @@ $handLabel = New-Object Windows.Forms.Label; $handLabel.Text = 'Main hand:'; $ha
 $handBox = New-Object Windows.Forms.ComboBox; $handBox.DropDownStyle = 'DropDownList'; [void]$handBox.Items.AddRange(@($Sm2MainHands.Values)); $handBox.Width = 170; $handGroup.Controls.Add($handBox)
 $handBox.SelectedIndex = [Math]::Max(0, [array]::IndexOf(@($Sm2MainHands.Keys), [string]$settings.main_hand))
 $handBox.Add_SelectedIndexChanged({ $settings | Add-Member -Force NoteProperty main_hand @($Sm2MainHands.Keys)[$handBox.SelectedIndex]; Save-Settings })
+# Right stick turning (Set-Sm2Turn), saved and read the same way as the main hand.
+$turnGroup = New-Object Windows.Forms.FlowLayoutPanel; $turnGroup.AutoSize = $true; $turnGroup.WrapContents = $false; $turnGroup.Margin = New-Object Windows.Forms.Padding(0); $bar.Controls.Add($turnGroup)
+$turnLabel = New-Object Windows.Forms.Label; $turnLabel.Text = 'Turning:'; $turnLabel.AutoSize = $true; $turnLabel.Margin = New-Object Windows.Forms.Padding(4, 8, 0, 0); $turnGroup.Controls.Add($turnLabel)
+$turnBox = New-Object Windows.Forms.ComboBox; $turnBox.DropDownStyle = 'DropDownList'; [void]$turnBox.Items.AddRange(@($Sm2Turns.Values)); $turnBox.Width = 90; $turnGroup.Controls.Add($turnBox)
+$turnBox.SelectedIndex = [Math]::Max(0, [array]::IndexOf(@($Sm2Turns.Keys), [string]$settings.turn))
+$speedLabel = New-Object Windows.Forms.Label; $speedLabel.Text = 'Speed (deg/s):'; $speedLabel.AutoSize = $true; $speedLabel.Margin = New-Object Windows.Forms.Padding(4, 8, 0, 0); $turnGroup.Controls.Add($speedLabel)
+$speedBox = New-Object Windows.Forms.NumericUpDown; $speedBox.Minimum = $Sm2TurnSpeeds.Minimum; $speedBox.Maximum = $Sm2TurnSpeeds.Maximum; $speedBox.Increment = 10; $speedBox.Width = 60; $turnGroup.Controls.Add($speedBox)
+$savedSpeed = 0.0
+$speedBox.Value = $(if ([double]::TryParse([string]$settings.turn_speed, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$savedSpeed) -and $savedSpeed -ge $Sm2TurnSpeeds.Minimum -and $savedSpeed -le $Sm2TurnSpeeds.Maximum) { [decimal]$savedSpeed } else { [decimal]$Sm2TurnSpeeds.Default })
+# Speed only applies to smooth turning; snap keeps its fixed angle.
+$speedBox.Enabled = $turnBox.SelectedIndex -eq 1
+$turnBox.Add_SelectedIndexChanged({ $settings | Add-Member -Force NoteProperty turn @($Sm2Turns.Keys)[$turnBox.SelectedIndex]; $speedBox.Enabled = $turnBox.SelectedIndex -eq 1; Save-Settings })
+$speedBox.Add_ValueChanged({ $settings | Add-Member -Force NoteProperty turn_speed ([int]$speedBox.Value); Save-Settings })
 
 $colors = @{ ok = 'SeaGreen'; ready = 'SeaGreen'; running = 'SteelBlue'; warn = 'DarkOrange'; fail = 'Firebrick'; todo = 'Gray' }
 $words = @{ ok = 'OK'; ready = 'READY'; running = 'RUNNING'; warn = 'ONE STEP'; fail = 'PROBLEM'; todo = 'WAITING' }
@@ -302,7 +315,7 @@ if ($SelfTest) {
         $image.Save($Screenshot, [Drawing.Imaging.ImageFormat]::Png); $image.Dispose()
         $form.Hide()
     }
-    @{ steps = @($steps | ForEach-Object { @{ status = $_.Status; action = $_.Action; title = $_.Title } }); log = $log.Text; main_hand = [string]$handBox.SelectedItem } | ConvertTo-Json -Depth 4
+    @{ steps = @($steps | ForEach-Object { @{ status = $_.Status; action = $_.Action; title = $_.Title } }); log = $log.Text; main_hand = [string]$handBox.SelectedItem; turn = [string]$turnBox.SelectedItem; turn_speed = [int]$speedBox.Value } | ConvertTo-Json -Depth 4
     $form.Dispose()
     return
 }

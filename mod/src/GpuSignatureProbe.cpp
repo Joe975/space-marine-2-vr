@@ -4,6 +4,7 @@
 #include "RenderTargetProbe.h"
 #include "GpuClosedListProbe.h"
 #include "HistoryDescriptorProbe.h"
+#include "ShadowDepthCommandProbe.h"
 #include <wrl/client.h>
 #include <MinHook.h>
 #include <intrin.h>
@@ -45,9 +46,9 @@ HRESULT WINAPI GpuSignatureProbe::on_device(IUnknown* adapter,D3D_FEATURE_LEVEL 
         if(SUCCEEDED(reinterpret_cast<IUnknown*>(*output)->QueryInterface(IID_PPV_ARGS(&device)))) {
             try {if(!GpuQueueProbe::get().observe_device(device.Get(),true)) ++probe.m_failed;} catch(...) {++probe.m_failed;}
             try {if(!RenderTargetProbe::get().observe_creation(device.Get())) ++probe.m_failed;} catch(...) {++probe.m_failed;}
-            char history[8]{};
-            if(GetEnvironmentVariableA("SM2VR_ORDINARY_GLOBAL_HISTORY",history,sizeof(history))==1 && history[0]=='1')
-                try {if(!HistoryDescriptorProbe::get().install(device.Get())) ++probe.m_failed;} catch(...) {++probe.m_failed;}
+            const bool global_history=HistoryDescriptorProbe::global_history_requested();
+            if(global_history || ShadowDepthCommandProbe::requested())
+                try {if(!HistoryDescriptorProbe::get().install(device.Get(),global_history)) ++probe.m_failed;} catch(...) {++probe.m_failed;}
             try {if(!GpuClosedListProbe::get().install(device.Get())) ++probe.m_failed;} catch(...) {++probe.m_failed;}
             probe.observe_device(device.Get());
         }

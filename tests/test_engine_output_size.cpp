@@ -90,10 +90,12 @@ void builds() {
     changed[0] ^= 1;
     require(!matches(REFERENCE_EXE, Target::resize, changed), "different code refused");
     require(!matches(0x12345678, Target::create, SYNTH(CREATE_CODE)), "unknown build refused");
-    // Newest patched build (2026-11-27): addresses moved, the table's verified bytes match.
+    // Patched builds 16.0 (2026-11-27) and 16.1 (2026-12-09, the newest): addresses moved, the table's verified bytes match.
     const auto ported = game_build_ported::EXE;
-    require(rva(ported, Target::create) == 0x2117b20 && rva(ported, Target::resize) == 0x2118280 &&
-            rva(ported, Target::load) == 0x2090170 && rva(REFERENCE_EXE, Target::create) == CREATE_RVA && rva(0x12345678, Target::load) == 0, "ported addresses");
+    require(rva(0x6afcca92, Target::create) == 0x2117b20 && rva(0x6afcca92, Target::resize) == 0x2118280 &&
+            rva(0x6afcca92, Target::load) == 0x2090170, "16.0 addresses");
+    require(rva(0x6b0f432c, Target::create) == 0x2117a40 && rva(0x6b0f432c, Target::resize) == 0x21181a0 &&
+            rva(0x6b0f432c, Target::load) == 0x2090090 && rva(REFERENCE_EXE, Target::create) == CREATE_RVA && rva(0x12345678, Target::load) == 0, "16.1 addresses");
     require(matches(ported, Target::create, game_build_ported::code(CREATE_RVA)) && matches(ported, Target::resize, game_build_ported::code(RESIZE_RVA)) &&
             matches(ported, Target::load, game_build_ported::code(LOAD_RVA)), "ported code matches within the verified prefix");
     require(!matches(ported, Target::load, SYNTH(LOAD_CODE)), "the reference rip displacements must not pass on the patched build");

@@ -84,6 +84,25 @@ void snap_turn_about_head(){
     }
 }
 
+// Joe, 11 Dec: photo mode must turn the way first person does when smooth turn is on.
+void smooth_turn_about_head(){
+    for(bool native:{false,true}){
+        VrViewerRig rig;const auto anchor=yawed(-30,{3,1,2},native);rig.begin(anchor,1.5f);
+        auto in=still();in.head=yawed(10,{.4f,1.6f,-.2f});in.smooth_turn=true;in.smooth_degrees_per_second=90;
+        const auto head_world=vr_viewer::world(rig.snapshot().anchor,1.5f,at(in.head));
+        in.turn_x=1;for(int i=0;i<25;++i) rig.update(in,.04f); // one second at full stick: 90 degrees
+        const auto turned=rig.snapshot().anchor;
+        require(!rig.snapshot().snaps && near(vr_viewer::world(turned,1.5f,at(in.head)),head_world),"smooth turn keeps the head's world position and never snaps");
+        require(near(vr_viewer::direction(turned,{0,0,-1}),vr_viewer::direction(anchor,{1,0,0})),"a second right at 90 degrees/s brings the right to the front");
+        require(std::signbit(determinant(turned))==native,"smooth turn keeps handedness");
+        in.turn_x=.15f;rig.update(in,.04f);require(near(vr_viewer::direction(rig.snapshot().anchor,{0,0,-1}),vr_viewer::direction(turned,{0,0,-1})),"the dead zone does not turn");
+        in.turn_x=-.6f;for(int i=0;i<50;++i) rig.update(in,.04f); // two seconds at half rate: 90 back
+        require(near(vr_viewer::direction(rig.snapshot().anchor,{1,0,0}),vr_viewer::direction(anchor,{1,0,0})),"half stick left for two seconds turns back 90 degrees");
+        in.turn_x=1;const auto before=rig.snapshot().anchor;rig.update(in,5);
+        require(near(vr_viewer::direction(rig.snapshot().anchor,{0,0,-1}),vr_viewer::direction(vr_viewer::turned(before,90*.01745329252f*.05f),{0,0,-1})),"a long frame gap turns at most 50 ms worth");
+    }
+}
+
 void one_hand_drag(){
     VrViewerRig rig;rig.begin(yawed(15,{1,2,3}),2);
     auto in=still();const Vec h0{.2f,1.1f,-.4f};in.hands={Vec{-.2f,1.1f,-.4f},h0};in.right_grip=.7f;rig.update(in,.01f);
@@ -223,6 +242,17 @@ void sequencer(){
     step=seq.update(0x908,true,t2+seconds(1));require(step.buttons==S::X,"then X on the pause menu");
     step=seq.update(0x908,true,t2+seconds(1)+S::HOLD_LIMIT+S::WAIT);require(seq.state()==S::State::off && step.outcome==S::Outcome::failed && seq.failures()==1,"photo mode never showing fails after the hold limit and wait");
     require(seq.request(0,t2+seconds(10)) && seq.update(0x908,true,t2+seconds(10),false).outcome==S::Outcome::failed,"the player pausing during the release fails cleanly");
+    {   // The Battle Barge after a load publishes 0x800 until a pause menu clears it (Joe, 11 Dec 17:22:
+        // two holds refused, the third after a pause worked). Enter from it; not from 0xc00 or the title.
+        S hub;const auto t3=t2+seconds(20);
+        require(!hub.request(0xc00,t3) && !hub.request(0x1800,t3) && !hub.request(0x1c00,t3),"still paused from a load, or the title: refused");
+        require(hub.request(0x800,t3) && hub.state()==S::State::releasing,"the walkable Battle Barge enters like gameplay");
+        auto s3=hub.update(0x800,true,t3,true);require(s3.buttons==S::START,"released on 0x800: Start pulse");
+        s3=hub.update(0x908,true,t3+milliseconds(300));require(hub.state()==S::State::opening_photo && s3.buttons==S::X,"pause menu, then X");
+        s3=hub.update(0x108,true,t3+milliseconds(600));require(hub.state()==S::State::active && s3.outcome==S::Outcome::entered,"photo mode from the Battle Barge");
+        require(hub.request(0x108,t3+seconds(5)),"leave");hub.update(0x108,true,t3+seconds(5));
+        s3=hub.update(0x800,true,t3+seconds(6));require(hub.state()==S::State::off && s3.outcome==S::Outcome::exited,"back on the barge with 0x800 counts as back in play");
+    }
     require(seq.request(0,t1+seconds(20)),"restart");
     require(seq.update(std::nullopt,true,t1+seconds(20)).outcome==S::Outcome::failed,"losing the flags fails a transition");
     require(seq.request(0,t1+seconds(30)) && seq.update(0,false,t1+seconds(30)).outcome==S::Outcome::failed,"focus loss fails a transition");
@@ -413,7 +443,7 @@ void play_settings_file(const char* path){
 
 int main(int argc,char** argv){
     try{
-        entry_matches_first_person();slide_and_vertical();snap_turn_about_head();one_hand_drag();two_hand_scale_and_turn();grounded_entry_and_presets();grounded_moves();sequencer();pose_kept_until_the_freeze();tap_hold();
+        entry_matches_first_person();slide_and_vertical();snap_turn_about_head();smooth_turn_about_head();one_hand_drag();two_hand_scale_and_turn();grounded_entry_and_presets();grounded_moves();sequencer();pose_kept_until_the_freeze();tap_hold();
         play_sequence();motion_and_play_end();execution_settles();
         if(argc>1) play_settings_file(argv[1]);
     }catch(const std::exception& e){std::cerr<<"FAILED: "<<e.what()<<'\n';return 1;}

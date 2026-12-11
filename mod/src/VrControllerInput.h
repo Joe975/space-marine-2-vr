@@ -140,12 +140,25 @@ public:
         uint64_t stall_resumes{};     // Stalls that picked the held controls up again without a wait.
         double last_stall_ms{};       // Length of the latest of those stalls.
         const char* disarm{""};       // What last disarmed input (a gate reason, or "stall").
+        bool smooth_turn{};           // Right stick turns continuously instead of snapping.
+        float smooth_degrees_per_second{SMOOTH_DEFAULT_DPS};
+        double smooth_degrees{};      // Total smooth turning so far, both ways added (trace).
     };
+    // Smooth turning: the right stick past the dead zone turns at up to this rate, scaled
+    // linearly with deflection. One step never exceeds SMOOTH_MAX_STEP of time, so a long
+    // frame or a resumed stall cannot jump the view.
+    static constexpr float SMOOTH_DEADZONE=.2f,SMOOTH_MIN_DPS=30,SMOOTH_MAX_DPS=360,SMOOTH_DEFAULT_DPS=120;
+    static constexpr std::chrono::milliseconds SMOOTH_MAX_STEP{50};
     bool set_rearm(Rearm value) { if(!value.valid()) return false; std::lock_guard lock{m_mutex};m_rearm=value;if(!value.stall_resume.count()) m_resume_until={};return true; }
     Rearm rearm() const { std::lock_guard lock{m_mutex};return m_rearm; }
     bool set_snap_degrees(float degrees) {
         if (!std::isfinite(degrees) || degrees < 15 || degrees > 90) { return false; }
         std::lock_guard lock{m_mutex}; m_snap_degrees = degrees; return true;
+    }
+    void set_smooth_turn(bool value) { std::lock_guard lock{m_mutex};m_smooth_turn=value;m_turn_from={};m_snap_ready=false; }
+    bool set_smooth_speed(float degrees_per_second) {
+        if (!std::isfinite(degrees_per_second) || degrees_per_second < SMOOTH_MIN_DPS || degrees_per_second > SMOOTH_MAX_DPS) { return false; }
+        std::lock_guard lock{m_mutex}; m_smooth_dps = degrees_per_second; return true;
     }
     void enable(bool enabled) {
         std::lock_guard lock{m_mutex};
@@ -270,9 +283,19 @@ public:
         if (std::abs(value.turn_x) <= 0.3f) { m_snap_ready = true; }
         // On a menu the right stick is the native right stick, not snap turn.
         if (value.menu_navigation) {
-            m_snap_ready = false;
+            m_snap_ready = false;m_turn_from={};
             const auto axis=[](float v){return std::isfinite(v)?SHORT(std::lround(std::clamp(v,-1.0f,1.0f)*32767)):SHORT(0);};
             pad.sThumbRX = axis(value.turn_x); pad.sThumbRY = axis(value.turn_y);
+        }
+        else if (m_smooth_turn) {
+            // Rate from deflection, time from the previous armed gameplay update.
+            const float x=std::clamp(value.turn_x,-1.0f,1.0f),past=std::abs(x)-SMOOTH_DEADZONE;
+            if (past>0 && m_turn_from!=std::chrono::steady_clock::time_point{} && now>m_turn_from) {
+                const float seconds=std::chrono::duration<float>(std::min<std::chrono::steady_clock::duration>(now-m_turn_from,SMOOTH_MAX_STEP)).count();
+                delta=std::copysign(past/(1-SMOOTH_DEADZONE)*m_smooth_dps*0.01745329252f*seconds,x);
+                m_smooth_degrees+=std::abs(delta)*57.2957795131;
+            }
+            m_turn_from=now;m_snap_ready=false;
         }
         else if (m_snap_ready && std::abs(value.turn_x) >= 0.7f) {
             delta = std::copysign(m_snap_degrees*0.01745329252f,value.turn_x);
@@ -419,19 +442,19 @@ private:
         return {m_enabled && !m_native_passthrough,m_armed && fresh && !m_native_passthrough,pad,m_snaps,m_snap_degrees,
             !m_enabled ? "disabled" : !fresh ? "stale cached input" : m_reason,
             m_enabled && m_armed && fresh && !m_native_passthrough?m_chainsword_rev:0.f,
-            m_armed?m_blocked:0u,m_stall_resumes,m_last_stall_ms,m_disarm};
+            m_armed?m_blocked:0u,m_stall_resumes,m_last_stall_ms,m_disarm,m_smooth_turn,m_smooth_dps,m_smooth_degrees};
     }
     const char* awaiting() const { return m_rearm.whole_pad?"awaiting neutral controls":"awaiting controls"; }
     // Every disarm except a stall: no resume, and the next sample re-arms by the Rearm rule.
     void disarm(const char* reason) {
         if(m_armed || stalling()) m_disarm=reason; // The first cause, not the gates that follow it.
-        m_armed=false;m_snap_ready=false;m_resume_until={};m_stall_from={};m_reason=reason;
+        m_armed=false;m_snap_ready=false;m_turn_from={};m_resume_until={};m_stall_from={};m_reason=reason;
     }
     // since: when the stall began. Only a pad armed for gameplay may resume; a second stall
     // before the first resumes keeps the first one's deadline.
     void begin_stall(std::chrono::steady_clock::time_point since) {
         const bool was_armed=m_armed;
-        m_armed=false;m_snap_ready=false;
+        m_armed=false;m_snap_ready=false;m_turn_from={};
         if(was_armed || stalling()) m_reason="stalled: no fresh tracking";
         if(!was_armed) return;
         m_disarm="stall";
@@ -474,6 +497,10 @@ private:
     XINPUT_STATE m_state{};
     uint64_t m_snaps{};
     float m_snap_degrees{30};
+    bool m_smooth_turn{};
+    float m_smooth_dps{SMOOTH_DEFAULT_DPS};
+    double m_smooth_degrees{};
+    std::chrono::steady_clock::time_point m_turn_from{}; // Last armed gameplay update, for smooth turn steps.
     const char* m_reason{"disabled"};
     std::chrono::steady_clock::time_point m_received{};
     bool stalling() const { return m_resume_until!=std::chrono::steady_clock::time_point{}; }

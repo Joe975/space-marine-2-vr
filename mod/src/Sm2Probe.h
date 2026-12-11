@@ -98,6 +98,8 @@ private:
     std::chrono::steady_clock::time_point m_next_ui_coverage{},m_next_ui_coverage_log{};uint64_t m_ui_coverage_failures{},m_ui_coverage_samples{};int m_ui_coverage_band{-1};
     void capture_ordinary_pair(bool after_dispatch=false);
     void submit_ordinary_ready(unsigned point=0);
+    void queue_ordinary_when_ready();
+    void note_ordinary_submission(uint64_t dispatch,unsigned point,double begin,bool submitted);
     PresentHandoff m_handoff;
     StereoHoldControl m_stereo_hold;double m_stereo_hold_next{};bool m_queue_timeline_tried{};
     native_async_lighting::Control m_async_lighting;native_async_lighting::Switches m_async_switches;double m_async_lighting_next{};  // diagnostic

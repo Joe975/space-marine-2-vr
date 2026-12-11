@@ -1,5 +1,7 @@
 #include "GpuExtendedWriterProbe.h"
 #include "GpuObjectIdentity.h"
+#include "GpuApiForwardScope.h"
+#include "ShadowDepthCommandProbe.h"
 #include <MinHook.h>
 #include <intrin.h>
 #include <vector>
@@ -55,6 +57,9 @@ void STDMETHODCALLTYPE GpuExtendedWriterProbe::on_discard(ID3D12GraphicsCommandL
     emit(reinterpret_cast<uintptr_t>(c),Kind::discard,r,reinterpret_cast<uintptr_t>(_ReturnAddress()));s_discard(c,r,region);
 }
 void STDMETHODCALLTYPE GpuExtendedWriterProbe::on_depth(ID3D12GraphicsCommandList* c,D3D12_CPU_DESCRIPTOR_HANDLE d,D3D12_CLEAR_FLAGS flags,FLOAT depth,UINT8 stencil,UINT count,const D3D12_RECT* rects) {
+    if((flags&D3D12_CLEAR_FLAG_DEPTH) && !GpuApiForwardScope::active() && ShadowDepthCommandProbe::requested())try{
+        ShadowDepthCommandProbe::get().depth(reinterpret_cast<uintptr_t>(c),d,ShadowDepthCommandProbe::Kind::clear,count,rects);
+    }catch(...){}
     emit(reinterpret_cast<uintptr_t>(c),Kind::depth,nullptr,reinterpret_cast<uintptr_t>(_ReturnAddress()));s_depth(c,d,flags,depth,stencil,count,rects);
 }
 void STDMETHODCALLTYPE GpuExtendedWriterProbe::on_resolve(ID3D12GraphicsCommandList1* c,ID3D12Resource* dst,UINT sub,UINT x,UINT y,ID3D12Resource* src,UINT src_sub,D3D12_RECT* rect,DXGI_FORMAT format,D3D12_RESOLVE_MODE mode) {
