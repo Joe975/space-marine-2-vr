@@ -1,15 +1,15 @@
 {
-  "schema": 1,
-  "channels": {
-    "stable": {
-      "version": "1.0.1",
-      "url": "https://github.com/Joe975/space-marine-2-vr/releases/download/v1.0.1/SM2VR-1.0.1.zip",
-      "sha256": "a35d088cfddc14f8b4ef3f6f34a90e4dad5eb5a1ca0015f3dda614f131b4a57f",
-      "size": 17935635,
-      "game_exe_timestamp": "0x6afcca92",
-      "game_build_date": "2026-11-27",
-      "changelog": "Adds support for Space Marine 2 patch 16.0 (Decimation).",
-      "published_utc": "2026-11-26T20:48:07.0618015Z"
-    }
-  }
+    "schema":  1,
+    "channels":  {
+                     "stable":  {
+                                    "version":  "1.0.2",
+                                    "url":  "https://github.com/Joe975/space-marine-2-vr/releases/download/v1.0.2/SM2VR-1.0.2.zip",
+                                    "sha256":  "4b4c728f85f6da7c5bb4efa5a57eaaabc5115feebcd76754e24ecf673b7ed56c",
+                                    "size":  17979078,
+                                    "game_exe_timestamp":  "0x6b0f432c",
+                                    "game_build_date":  "2026-12-09",
+                                    "changelog":  "Works with Space Marine 2 patch 16.1 (the 9 December update). Adds smooth turning: pick Snap or Smooth and a speed in the app. Photo mode turns smoothly too, and now opens on the first left B hold on the Battle Barge.",
+                                    "published_utc":  "2026-12-11T05:14:35.2475693Z"
+                                }
+                 }
 }
