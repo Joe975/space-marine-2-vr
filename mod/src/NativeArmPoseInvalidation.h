@@ -7,6 +7,11 @@
 #include <optional>
 #include <span>
 #include "GameBuild.h"
+#include "NativeBoundsRequeue.h"
+#include <chrono>
+#include <map>
+#include <memory>
+#include <mutex>
 
 namespace vr_arm_cache {
 struct Receipt {
@@ -15,6 +20,7 @@ struct Receipt {
     bool flush_called{},resolved{};
     std::optional<float> world_error;
     uint32_t verified_hands{};
+    bool requeued{};
 };
 using Read=std::function<bool(uintptr_t,uint32_t&)>;
 using Invoke=std::function<void(uintptr_t,uint32_t)>;
@@ -37,23 +43,31 @@ inline Receipt invalidate(uintptr_t instance,const Read& read,const Invoke& invo
 inline constexpr uintptr_t RVA=0x1d92e40;
 inline constexpr uintptr_t FLUSH_RVA=0x1d93150;
 using ReadWord=std::function<bool(uintptr_t,uint32_t&)>;
-// Mask1 also services pending mask2 in the engine. Refuse that state rather than
-// recursively invoking its animation callback. Caller already holds instance CS.
-inline Receipt resolve(uintptr_t instance,const ReadWord& read,const Invoke& invalidate_native,const Invoke& flush_native) {
+// Mask1 also services pending mask2 in the engine. The Marine refuses that state
+// to avoid recursively invoking its animation callback. A separately owned photo
+// attachment may service its own callback; its caller verifies the root and actor
+// identity afterwards. Caller already holds that instance's CS. A bounds request first
+// requeues an instance the scene drain lost (NativeBoundsRequeue.h), so this flush lists it.
+using RequeueOrphan=std::function<bool(uintptr_t)>;
+inline Receipt resolve(uintptr_t instance,const ReadWord& read,const Invoke& invalidate_native,const Invoke& flush_native,bool bounds=false,bool separate_attachment=false,const RequeueOrphan& requeue_orphan={}) {
     const DWORD error=GetLastError();struct Preserve{DWORD error;~Preserve(){SetLastError(error);}} preserve{error};
     Receipt result;
     if(!read||!invalidate_native||!flush_native){result.status="resolve_api_unavailable";return result;}
     try {
+        if(bounds&&requeue_orphan)result.requeued=requeue_orphan(instance);
         uint32_t dirty{},flags{};
         if(!read(instance+0x2f0,dirty)||!read(instance+0x30,flags)){result.status="resolve_before_unavailable";return result;}
         result.before=dirty;
-        if(dirty&2){result.status="animation_callback_pending";return result;}
+        if((dirty&2)&&!separate_attachment){result.status="animation_callback_pending";return result;}
         if(flags&4){result.status="world_evaluation_disabled";return result;}
-        result.called=true;invalidate_native(instance,1);
-        if(!read(instance+0x2f0,dirty)||!(dirty&1)||(dirty&2)){result.status="resolve_invalidation_refused";return result;}
-        result.flush_called=true;flush_native(instance,1);
+        // Native mask 0x100 refreshes the renderer bounds after world evaluation.
+        // It does not request animation (mask 2); frozen photo poses need both.
+        const uint32_t mask=bounds?0x101:1;
+        result.called=true;invalidate_native(instance,mask);
+        if(!read(instance+0x2f0,dirty)||(dirty&mask)!=mask||((dirty&2)&&!separate_attachment)){result.status="resolve_invalidation_refused";return result;}
+        result.flush_called=true;flush_native(instance,mask);
         if(!read(instance+0x2f0,dirty)){result.status="resolve_after_unavailable";return result;}
-        result.after=dirty;result.resolved=(dirty&3)==0;result.valid=result.resolved;
+        result.after=dirty;result.resolved=(dirty&(mask|2))==0;result.valid=result.resolved;
         result.status=result.valid?"world_resolved":"world_remained_dirty";
     }catch(...){result.status="resolve_adapter_exception";}
     return result;
@@ -67,7 +81,7 @@ inline bool matches(uint32_t stamp,size_t image_size,std::span<const uint8_t> by
     const auto at=game_build::rva(stamp,RVA);
     return at&&image_size>=at+signature.size()&&game_build::code(stamp,RVA,bytes,signature);
 }
-inline std::function<Receipt(uintptr_t)> bind(HMODULE game,bool resolve_world=false) {
+inline std::function<Receipt(uintptr_t)> bind(HMODULE game,bool resolve_world=false,bool bounds=false,bool separate_attachment=false) {
     auto* base=reinterpret_cast<const uint8_t*>(game);if(!base)return {};
     const auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     if(dos->e_magic!=IMAGE_DOS_SIGNATURE||dos->e_lfanew<=0||dos->e_lfanew>4096)return {};
@@ -80,8 +94,16 @@ inline std::function<Receipt(uintptr_t)> bind(HMODULE game,bool resolve_world=fa
     const auto native=reinterpret_cast<void(*)(uintptr_t,uint32_t)>(const_cast<uint8_t*>(base)+rva);
     if(resolve_world) {
         const auto flush=reinterpret_cast<void(*)(uintptr_t,uint32_t)>(const_cast<uint8_t*>(base)+flush_rva);
-        return [native,flush](uintptr_t instance){return resolve(instance,
-            [](uintptr_t address,uint32_t& value){SIZE_T got{};return ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(address),&value,sizeof(value),&got)&&got==sizeof(value);},native,flush);};
+        const ReadWord read=[](uintptr_t address,uint32_t& value){SIZE_T got{};return ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(address),&value,sizeof(value),&got)&&got==sizeof(value);};
+        // Bounds callers only; without a verified enqueue the flush runs as before.
+        RequeueOrphan orphan;
+        if(bounds)if(auto requeue=vr_bounds_requeue::bind(game)) {
+            struct Watches{std::mutex mutex;std::map<uintptr_t,vr_bounds_requeue::Watch> by_instance;};
+            orphan=[watches=std::make_shared<Watches>(),requeue,read](uintptr_t instance){
+                const double now=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                std::lock_guard lock{watches->mutex};return vr_bounds_requeue::step(watches->by_instance[instance],instance,read,requeue,now);};
+        }
+        return [native,flush,bounds,separate_attachment,read,orphan](uintptr_t instance){return resolve(instance,read,native,flush,bounds,separate_attachment,orphan);};
     }
     return [native](uintptr_t instance){return invalidate(instance,
         [](uintptr_t p,uint32_t& value){SIZE_T got{};return ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(p+0x2f0),&value,sizeof(value),&got)&&got==sizeof(value);},native);};

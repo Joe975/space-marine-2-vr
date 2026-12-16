@@ -414,6 +414,7 @@ void controller_input(Host& gpu,const EyeTextureCapture::Pair& pair) {
         for(size_t hand=0;hand<2;++hand) {
             const auto expected=offset.raw(hand,*openxr_conversion::matrix(fixture.grip[hand]));
             require(tracking->controllers[hand].has_value(),"tracked grips must produce controllers");
+            require(tracking->grips[hand]==openxr_conversion::matrix(fixture.grip[hand]),"direct interaction retains the independent native OpenXR grip before raw-device conversion");
             for(int n=0;n<16;++n) require(std::abs((*tracking->controllers[hand])[n]-(*expected)[n])<1e-5f,"controllers must be raw-equivalent grip origins");
             require(tracking->fingers[hand] && std::ranges::all_of(*tracking->fingers[hand],[](float c){return c>.99f;}),"fist joints must read as full curls");
         }

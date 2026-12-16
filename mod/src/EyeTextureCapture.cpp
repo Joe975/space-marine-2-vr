@@ -127,6 +127,13 @@ HRESULT EyeTextureCapture::capture(ID3D12Device* device,ID3D12CommandQueue* queu
     // Aim dot: optional too; it shares the guide's pipeline.
     auto aim_dot=metadata.aim_dot && metadata.tracked_stereo && !metadata.screen_menu && !m_guide_failed?VrAimDot::clip(*metadata.aim_dot,metadata.world,metadata.projection):std::nullopt;
     if(aim_dot && FAILED(m_guide_renderer.prepare(device,desc.Format,slot.guide_bindings))) {m_guide_failed=true;aim_dot.reset();}
+    std::vector<size_t> pose_indices;std::vector<PoseMarkerRenderer::Draw> pose_draws;
+    if(metadata.tracked_stereo&&!metadata.screen_menu&&!m_pose_failed&&metadata.pose_markers.size()<=128){
+        for(size_t i=0;i<metadata.pose_markers.size();++i)if(auto sphere=vr_pose::sphere(metadata.pose_markers[i],metadata.world,metadata.projection)){
+            pose_indices.push_back(i);pose_draws.push_back({*sphere,metadata.pose_markers[i].colour});
+        }
+        if(!pose_draws.empty()&&FAILED(m_pose_renderer.prepare(device,desc,slot.pose_bindings))){m_pose_failed=true;pose_indices.clear();pose_draws.clear();}
+    }
     result = slot.allocator->Reset(); if (FAILED(result)) { return result; }
     result = slot.commands->Reset(slot.allocator.Get(),nullptr); if (FAILED(result)) { return result; }
     const bool detail=PerformanceTrace::get().probes() && slot.probe.ready();
@@ -180,6 +187,11 @@ HRESULT EyeTextureCapture::capture(ID3D12Device* device,ID3D12CommandQueue* queu
         m_guide_renderer.draw(device,slot.commands.Get(),slot.guide_bindings,slot.texture.Get(),*aim_dot,metadata.aim_dot->colour,VrAimDot::RING);
         if(target_state!=D3D12_RESOURCE_STATE_RENDER_TARGET){const auto back=transition(slot.texture.Get(),D3D12_RESOURCE_STATE_RENDER_TARGET,target_state);slot.commands->ResourceBarrier(1,&back);}
     }
+    if(!pose_draws.empty()){
+        if(target_state!=D3D12_RESOURCE_STATE_RENDER_TARGET){const auto to_target=transition(slot.texture.Get(),target_state,D3D12_RESOURCE_STATE_RENDER_TARGET);slot.commands->ResourceBarrier(1,&to_target);}
+        m_pose_renderer.draw(device,slot.commands.Get(),slot.pose_bindings,slot.texture.Get(),pose_draws);
+        if(target_state!=D3D12_RESOURCE_STATE_RENDER_TARGET){const auto back=transition(slot.texture.Get(),D3D12_RESOURCE_STATE_RENDER_TARGET,target_state);slot.commands->ResourceBarrier(1,&back);}
+    }
     const D3D12_RESOURCE_BARRIER after[]{transition(source,source_state,input_state),
         transition(slot.texture.Get(),target_state,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE)};
     slot.commands->ResourceBarrier(input_state==source_state?1:2,after+(input_state==source_state?1:0));
@@ -200,6 +212,7 @@ HRESULT EyeTextureCapture::capture(ID3D12Device* device,ID3D12CommandQueue* queu
     if(!guide) m_latest[metadata.eye]->metadata.guard_guide.reset(); // Metadata says what the image shows.
     if(!vignette) m_latest[metadata.eye]->metadata.comfort_vignette=0;
     if(!aim_dot) m_latest[metadata.eye]->metadata.aim_dot.reset();
+    auto& drawn_markers=m_latest[metadata.eye]->metadata.pose_markers;drawn_markers.clear();for(const auto i:pose_indices)drawn_markers.push_back(metadata.pose_markers[i]);
     if(!reticle_homography || reticle_homography->empty()) m_latest[metadata.eye]->metadata.reticle_target.reset();
     if (metadata.eye == 1) {
         m_candidate_pair.reset();
@@ -296,7 +309,7 @@ HRESULT EyeTextureCapture::dump_pair(const std::filesystem::path& directory,bool
                 <<",\"game_token\":"<<meta.game_token<<",\"tracked_stereo\":"<<(meta.tracked_stereo?"true":"false")<<",\"epoch\":"<<meta.tracking_epoch
                 <<",\"screen_menu\":"<<(meta.screen_menu?"true":"false")<<",\"menu_width_degrees\":"<<meta.menu_panel.width_degrees<<",\"menu_distance_metres\":"<<meta.menu_panel.distance_metres<<",\"native_hud\":"<<(meta.native_hud?"true":"false")
                 <<VrGuardGuide::json(meta.guard_guide,meta.runtime_head,meta.runtime_eye_to_head,meta.projection,float(desc.Width),float(desc.Height))
-                <<",\"comfort_vignette\":"<<meta.comfort_vignette;
+                <<",\"comfort_vignette\":"<<meta.comfort_vignette<<",\"pose_markers\":"<<meta.pose_markers.size();
             if(meta.aim_dot){
                 json<<",\"aim_point\":["<<meta.aim_dot->point[0]<<','<<meta.aim_dot->point[1]<<','<<meta.aim_dot->point[2]<<']';
                 if(const auto p=VrAimDot::pixel(*meta.aim_dot,meta.world,meta.projection,float(desc.Width),float(desc.Height)))json<<",\"aim_pixel\":["<<(*p)[0]<<','<<(*p)[1]<<']';
@@ -330,7 +343,7 @@ bool EyeTextureCapture::reset(bool wait) {
         if (!done) { return false; }
     }
     for (auto& eye : m_slots) for (auto& slot : eye) { if (slot) { slot->source.Reset();slot->hud_source.Reset();slot->menu_source.Reset();slot->tap_target.Reset(); } }
-    m_candidate_pair.reset(); m_latest = {}; m_slots = {}; m_menu_renderer.reset();m_hud_renderer.reset();m_guide_renderer.reset();m_guide_failed=false;m_vignette_renderer.reset();m_vignette_failed=false;m_fence.Reset(); m_device.Reset(); m_queue.Reset();
+    m_candidate_pair.reset(); m_latest = {}; m_slots = {}; m_menu_renderer.reset();m_hud_renderer.reset();m_guide_renderer.reset();m_guide_failed=false;m_pose_renderer.reset();m_pose_failed=false;m_vignette_renderer.reset();m_vignette_failed=false;m_fence.Reset(); m_device.Reset(); m_queue.Reset();
     m_fence_value = m_last_render_id = 0; m_poisoned = false; ++m_generation;
     return true;
 }

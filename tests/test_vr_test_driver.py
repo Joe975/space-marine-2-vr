@@ -12,6 +12,28 @@ spec.loader.exec_module(driver)
 
 
 class DriverTests(unittest.TestCase):
+    def test_perf_routes_balance_inputs_and_finish_neutral(self):
+        for name in ('perf_walk_turn', 'perf_advance'):
+            script = json.loads((ROOT / 'config/test_driver' / f'{name}.json').read_text())
+            self.assertEqual(script['mode'], 'scripted_head')
+            frames = script['frames']
+            self.assertEqual(frames[-1]['ms'], script['duration_ms'])
+            self.assertEqual(frames[-1]['head'], frames[0]['head'])
+            self.assertFalse(set(frames[-1]) - {'ms', 'head', 'buttons'})
+            self.assertFalse(frames[-1].get('buttons'))
+            spans = [(a, b['ms'] - a['ms']) for a, b in zip(frames, frames[1:])]
+            if name == 'perf_walk_turn':
+                # Keep the same starting view for repeats. Collision can still cause drift.
+                for axis in (0, 1):
+                    inputs = [a.get('move', [0, 0])[axis] * ms for a, ms in spans]
+                    self.assertGreater(max(inputs), 0)
+                    self.assertEqual(sum(inputs), 0)
+                self.assertTrue({-60, 60} <= {a['head'][3] for a in frames})
+            else:
+                self.assertEqual(sum(a.get('turn', 0) * ms for a, ms in spans), 0)
+                self.assertEqual([key for a in frames for key in a['buttons']],
+                                 ['sprint', 'dodge', 'dodge', 'sprint', 'dodge'])
+
     def test_grenade_head_looks_keep_physical_belt_fixed_and_cancel_slowly(self):
         script = json.loads((ROOT / 'config/test_driver/grenade_belt_head_looks.json').read_text())
         self.assertEqual(script['mode'], 'scripted_head')

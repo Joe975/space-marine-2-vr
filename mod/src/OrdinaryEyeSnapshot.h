@@ -36,7 +36,9 @@ public:
             for(size_t j=0;j<16;++j){if(j)out<<',';out<<m.world[j];}out<<"],\"projection\":[";
             for(size_t j=0;j<16;++j){if(j)out<<',';out<<m.projection[j];}out<<"]";
             const auto size=eyes[i]->texture()->GetDesc(); // The guard guide drawn into this image, if any.
-            out<<VrGuardGuide::json(m.guard_guide,m.runtime_head,m.runtime_eye_to_head,m.projection,float(size.Width),float(size.Height))<<",\"comfort_vignette\":"<<m.comfort_vignette;
+            out<<VrGuardGuide::json(m.guard_guide,m.runtime_head,m.runtime_eye_to_head,m.projection,float(size.Width),float(size.Height))<<",\"comfort_vignette\":"<<m.comfort_vignette<<",\"pose_markers\":"<<m.pose_markers.size();
+            out<<",\"reticle_enabled\":"<<(m.hud_reticle.enabled()?"true":"false")
+               <<",\"reticle_cut_requested\":"<<(m.reticle_target && m.reticle_cut?"true":"false");
             if(m.reticle_target){ // The game's crosshair patch drawn at this point (game world).
                 out<<",\"reticle_point\":["<<(*m.reticle_target)[0]<<','<<(*m.reticle_target)[1]<<','<<(*m.reticle_target)[2]<<']';
                 if(const auto p=VrAimDot::pixel(VrAimDot::Draw{*m.reticle_target,1,{}},m.world,m.projection,float(size.Width),float(size.Height)))out<<",\"reticle_pixel\":["<<(*p)[0]<<','<<(*p)[1]<<']';

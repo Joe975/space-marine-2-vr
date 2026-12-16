@@ -20,6 +20,19 @@ struct VrViewSettings {
     float diorama_scale{10}, diorama_distance{0.5f}, diorama_height{0.6f}, diorama_pitch{0}, diorama_follow{0}, diorama_recenter{1.5f};
     float shoulder_distance{2}, shoulder_height{0.25f}, shoulder_side{0.4f}, shoulder_scale{1};
     float chase_scale{1};
+    // Launch option, not a file knob (SM2VR_STICK_PITCH, the app's "Right stick tilts view" box; issue #18):
+    // in shoulder and chase the view follows the game camera's stick pitch instead of staying level,
+    // so the crosshair stays in front as in the flat game. Off by default: an artificial pitch is a
+    // strong motion-sickness trigger. Diorama and first person ignore it.
+    bool stick_pitch{};
+    bool pitches_with_stick() const { return stick_pitch && (mode==VrViewMode::shoulder || mode==VrViewMode::chase); }
+    // Whether vr_camera::compose levels the anchor: the diorama anchor is already level (and may
+    // carry diorama_pitch), and a stick-pitch anchor must keep its pitch.
+    bool level_eyes() const { return mode!=VrViewMode::diorama && !pitches_with_stick(); }
+    // The eyes sit on the game camera (first person, and chase: no offset), so a HUD canvas on a plane in
+    // front of the game camera puts the crosshair on the aim line and each marker over its object
+    // (VrNativePrompt::camera_lock). Diorama and shoulder sit metres away, where that plane is off.
+    static bool eye_at_game_camera(VrViewMode mode) { return mode==VrViewMode::first_person || mode==VrViewMode::chase; }
     struct Parameter { const char* name; float VrViewSettings::*field; float initial,minimum,maximum; const char* unit; };
     inline static constexpr float DEFAULT_DIORAMA_SCALE=10;
     inline static constexpr std::array<Parameter,11> PARAMETERS{{
@@ -68,7 +81,9 @@ struct VrViewSettings {
     }
     // A chase launch shows the file's knobs in chase mode (VrViewFile writes back the file's own
     // mode): a file never selects chase.
-    VrViewSettings for_launch(bool chase_launch) const { auto result=*this;if(chase_launch) result.mode=VrViewMode::chase;return result; }
+    VrViewSettings for_launch(bool chase_launch,bool stick_pitch=false) const {
+        auto result=*this;if(chase_launch) result.mode=VrViewMode::chase;result.stick_pitch=stick_pitch;return result;
+    }
     static std::optional<VrViewSettings> read(std::istream& input) {
         VrViewSettings result;std::array<bool,PARAMETERS.size()> seen{};bool mode_seen{};std::string line;
         while(std::getline(input,line)) {
@@ -114,16 +129,16 @@ struct VrViewSettings {
 // poll applies only what changed on disk since the mod last read or wrote it (a hand edit, a preset).
 class VrViewFile {
 public:
-    VrViewSettings start(const std::optional<VrViewSettings>& on_disk,bool chase_launch) {
-        m_last=on_disk;return (on_disk?*on_disk:VrViewSettings{}).for_launch(chase_launch);
+    VrViewSettings start(const std::optional<VrViewSettings>& on_disk,bool chase_launch,bool stick_pitch=false) {
+        m_last=on_disk;return (on_disk?*on_disk:VrViewSettings{}).for_launch(chase_launch,stick_pitch);
     }
-    std::optional<VrViewSettings> changed(const std::optional<VrViewSettings>& on_disk,bool chase_launch) {
+    std::optional<VrViewSettings> changed(const std::optional<VrViewSettings>& on_disk,bool chase_launch,bool stick_pitch=false) {
         if(!on_disk || on_disk==m_last) return std::nullopt;
-        m_last=on_disk;return on_disk->for_launch(chase_launch);
+        m_last=on_disk;return on_disk->for_launch(chase_launch,stick_pitch);
     }
     // The active knobs with the file's own mode, remembered so the poll does not apply it back.
     VrViewSettings to_save(const VrViewSettings& active) {
-        auto file=active;file.mode=m_last?m_last->mode:VrViewMode::first_person;m_last=file;return file;
+        auto file=active;file.mode=m_last?m_last->mode:VrViewMode::first_person;file.stick_pitch=false;m_last=file;return file;
     }
 private:
     std::optional<VrViewSettings> m_last;
@@ -139,16 +154,20 @@ public:
         uint64_t reference,float eye_scale,std::optional<Focus> focus,bool scripted) {
         std::scoped_lock lock{m_mutex};
         vr_camera::Matrix basis{};
+        // Level, or with the game camera's stick pitch (no roll) when that launch option is on.
+        const auto orient=[&](vr_camera::Matrix& out) {
+            return settings.pitches_with_stick()?vr_camera::unrolled_anchor(game,out,false):vr_camera::level_anchor(game,out,false);
+        };
         if(settings.mode==VrViewMode::chase) {
             // The native camera is already the stock chase camera: level it and follow it every frame.
             if(!settings.valid() || !reference || scripted || !std::isfinite(eye_scale) || eye_scale<0.01f || eye_scale>100 ||
-                !vr_camera::level_anchor(game,basis,false)) {m_state.anchored=false;return game;}
+                !orient(basis)) {m_state.anchored=false;return game;}
             if(!m_state.anchored || reference!=m_reference || settings!=m_settings) ++m_state.captures;
             m_state.anchor=basis;m_state.anchored=true;m_reference=reference;m_actor=0;m_settings=settings;
             return basis;
         }
         if(settings.mode==VrViewMode::first_person || !settings.valid() || !reference || scripted || !focus || !focus->actor ||
-            !std::isfinite(eye_scale) || eye_scale<0.01f || eye_scale>100 || !vr_camera::level_anchor(game,basis,false)) {
+            !std::isfinite(eye_scale) || eye_scale<0.01f || eye_scale>100 || !orient(basis)) {
             m_state.anchored=false;return game;
         }
         for(float p:focus->position) if(!std::isfinite(p) || std::abs(p)>1000000) {m_state.anchored=false;return game;}
@@ -205,23 +224,27 @@ private:
 
 // Queue message edges so a short key down/up between Presents is never lost.
 struct VrViewHotkeys {
-    struct Actions { bool cycle{},recenter{}; };
-    void press(bool foreground,bool cycle,bool repeat) {
-        std::scoped_lock lock{m_mutex};
-        if(foreground && !repeat) {if(cycle) m_pending.cycle=true;else m_pending.recenter=true;}
-    }
+    struct Actions { bool cycle{},recenter{},toggle_reticle{},capture_gunstrike{}; };
     Actions take(bool foreground) {
         std::scoped_lock lock{m_mutex};const auto result=foreground?m_pending:Actions{};m_pending={};return result;
     }
-    bool message(bool foreground,unsigned message,uintptr_t key,intptr_t detail) {
-        // Win32 WM_KEYDOWN/UP, WM_KILLFOCUS and VK_F8/F9. Keep the event adapter
+    bool message(bool foreground,unsigned message,uintptr_t key,intptr_t detail,bool gunstrike_ab=false) {
+        // Win32 WM_KEYDOWN/UP, WM_KILLFOCUS and VK_F7 to VK_F10. Keep the event adapter
         // testable without the framework or a live window.
         if(message==0x8) {take(false);return false;}
-        if((message==0x100 || message==0x101) && (key==0x77 || key==0x78)) {
-            if(message==0x100) press(foreground,key==0x77,(detail&(1LL<<30))!=0);
-            return true;
+        if(message!=0x100 && message!=0x101)return false;
+        bool Actions::* action{};
+        switch(key){
+            case 0x76: if(gunstrike_ab)action=&Actions::capture_gunstrike;break;
+            case 0x77: action=&Actions::cycle;break;
+            case 0x78: action=&Actions::recenter;break;
+            case 0x79: if(gunstrike_ab)action=&Actions::toggle_reticle;break;
         }
-        return false;
+        if(action && message==0x100 && foreground && !(detail&(1LL<<30))) {
+            std::scoped_lock lock{m_mutex};
+            m_pending.*action=true;
+        }
+        return action!=nullptr;
     }
 private: std::mutex m_mutex;Actions m_pending;
 };

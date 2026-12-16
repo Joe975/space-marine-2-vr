@@ -1,3 +1,4 @@
+#include "VrViewMode.h"
 #include "VrNativeHud.h"
 #include "VrProjection.h"
 #include <cmath>
@@ -64,6 +65,11 @@ int main(){
          require(!VrNativePrompt::camera_lock(true,scene(0x0,true)),"a cutscene: head-locked");
          require(!VrNativePrompt::camera_lock(true,scene(0x20)),"an unknown bit: head-locked");
          require(!VrNativePrompt::camera_lock(false,scene(0x0)),"third person: head-locked");
+         // 17 Dec (stick-pitch chase playtest): chase eyes sit on the game camera like first person, so its
+         // crosshair and centre dot lock too. Diorama and shoulder sit metres off it and stay head-locked.
+         require(VrViewSettings::eye_at_game_camera(VrViewMode::first_person) && VrViewSettings::eye_at_game_camera(VrViewMode::chase),"first person and chase: eyes on the game camera");
+         require(!VrViewSettings::eye_at_game_camera(VrViewMode::diorama) && !VrViewSettings::eye_at_game_camera(VrViewMode::shoulder),"diorama and shoulder: eyes away from it");
+         require(VrNativePrompt::camera_lock(VrViewSettings::eye_at_game_camera(VrViewMode::chase),scene(0x0)) && !VrNativePrompt::camera_lock(VrViewSettings::eye_at_game_camera(VrViewMode::chase),scene(0x800)),"chase locks in play, not in the hub");
          require(!VrNativePrompt::camera_lock(true,scene_mode::classify({})),"unreadable state: head-locked");}
         std::cout<<"hud camera lock tests passed\n";return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

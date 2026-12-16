@@ -86,6 +86,9 @@ public:
         if(m_program.scripted_head && m_virtual_head)out.tracking.head=*m_virtual_head;
         vr_camera::Matrix basis{};vr_camera::level_anchor(out.tracking.head,basis);
         out.tracking.controllers={vr_camera::multiply(matrix(f.left),basis),vr_camera::multiply(matrix(f.right),basis)};
+        // Virtual hand positions are the interaction points. Never retain live
+        // grip poses from a different physical controller/head frame.
+        out.tracking.grips=out.tracking.controllers;
         out.tracking.fingers={vr_finger::Curl{},vr_finger::Curl{}};
         if(allowed && m_state=="running")out.input=actions(f);
         return out;

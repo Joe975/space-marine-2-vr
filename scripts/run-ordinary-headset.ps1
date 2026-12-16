@@ -16,10 +16,10 @@
 # -PerfCampaign is the campaign profiling recipe (docs/validation/campaign-perf-plan-2026-10-21.md):
 # -Profile -PerformanceProbes, a flat/stereo A/B control (scripts\stereo-hold.ps1) and a hidden
 # companion that records PresentMon, nvidia-smi and 20 Hz thread stacks next to cpu_trace.csv.
-param([int]$Seconds=900,[string]$Tag='ordinary_headset',[switch]$DirectLaunch,[switch]$CapturePixels,[switch]$ShareVolumeFrame,[switch]$Profile,[switch]$ShadingControl,[switch]$ShadowRefreshControl,
-    [switch]$Controls,[switch]$Gestures,[double]$HapticsGain=1,[switch]$NoHaptics,[switch]$Trace,[switch]$NoUprightTwist,[switch]$KeepHeadVisible,[switch]$LeftHanded,[switch]$LeftHandedKeepSticks,[switch]$PhotoNativePose,[switch]$BodyPlacementCandidate,[switch]$PlayerPartVisibilityCandidate,[switch]$EyeSourceControl,[switch]$AsyncLightingControl,[switch]$LightHoldControl,[switch]$HarvestOnceControl,[switch]$FarLightCacheControl,[switch]$SecondCameraPlainTestControl,[switch]$LightListLog,[switch]$LightClampControl,[switch]$LightCapSortControl,[switch]$LightListCopyControl,[switch]$ToneSourceControl,[switch]$FlareProbe,[switch]$FlareHideControl,[switch]$NoAdaptationMirror,[switch]$AdaptationControl,[int]$SecondCameraId=-1,[switch]$NativeHzb,[switch]$NoTrackerGuard,[int]$StereoWarmupJobs=0,[switch]$InvalidateArmPoseCandidate,[switch]$ResolveArmPoseCandidate,[switch]$TestDriver,[switch]$ScriptedHead,[switch]$EyeSnapshots,[switch]$PlayerDistanceFade,[switch]$TakeoverControl,[switch]$NoChainswordRev,[switch]$NativeShadows,[switch]$NoGrenadeAim,[switch]$GrenadeVelocityProbe,[switch]$NoGazeCamera,[switch]$GuardGuide,
+param([int]$Seconds=900,[string]$Tag='ordinary_headset',[switch]$DirectLaunch,[switch]$CapturePixels,[switch]$ShareVolumeFrame,[switch]$Profile,[switch]$ShadingControl,[switch]$ShadowRefreshControl,[switch]$SharedShadows,
+    [switch]$PoseEditor,[switch]$Controls,[switch]$Gestures,[double]$HapticsGain=1,[switch]$NoHaptics,[switch]$Trace,[switch]$NoUprightTwist,[switch]$KeepHeadVisible,[switch]$LeftHanded,[switch]$LeftHandedKeepSticks,[switch]$PhotoNativePose,[switch]$BodyPlacementCandidate,[switch]$PlayerPartVisibilityCandidate,[switch]$EyeSourceControl,[switch]$AsyncLightingControl,[switch]$LightHoldControl,[switch]$HarvestOnceControl,[switch]$FarLightCacheControl,[switch]$SecondCameraPlainTestControl,[switch]$LightListLog,[switch]$LightClampControl,[switch]$LightCapSortControl,[switch]$LightListCopyControl,[switch]$ToneSourceControl,[switch]$FlareProbe,[switch]$FlareHideControl,[switch]$NoAdaptationMirror,[switch]$AdaptationControl,[int]$SecondCameraId=-1,[switch]$NativeHzb,[switch]$NoTrackerGuard,[int]$StereoWarmupJobs=0,[switch]$InvalidateArmPoseCandidate,[switch]$ResolveArmPoseCandidate,[switch]$TestDriver,[switch]$ScriptedHead,[switch]$EyeSnapshots,[switch]$PlayerDistanceFade,[switch]$TakeoverControl,[switch]$NoChainswordRev,[switch]$NativeShadows,[switch]$NoGrenadeAim,[switch]$GrenadeVelocityProbe,[switch]$NoGazeCamera,[switch]$GuardGuide,
     [ValidateSet('OpenVR','OpenXR')][string]$Runtime='OpenXR',[ValidateSet('shared','copy','capsort','native')][string]$StereoLights='capsort',[ValidateSet('play','photo','off')][string]$ThumbsUp='play',[ValidateSet('snap','smooth')][string]$Turn='snap',[ValidateSet('replay','animation','hand')][string]$MeleeSweep='replay',[switch]$GripFitLog,[switch]$CopyAllocationControl,[switch]$PerformanceProbes,[switch]$HandoffControl,[switch]$EarlyOpenXrHandoff,[switch]$QueryDependencies,[switch]$DrawVisibilityProbe,[switch]$WorkerVisibilityProbe,[switch]$RenderDocCapture,[int]$InjectStereoSuspendSeconds=0,[int]$InjectRecordsMoveSeconds=0,
-    [string]$Resolution='',[string]$WindowMode='',[string]$RenderResolution='',[string]$Antialiasing='',[string]$GameArgs='',[string]$DesktopWindow='',[string]$OutputSize='',[string]$OutputSizeMode='',[switch]$ExperimentalOutputSize,[switch]$PerfCampaign,[ValidateRange(0,50)][int]$PerfSampleHz=20,[switch]$QueueTimeline,[switch]$OpenXrGameQueue,[switch]$NoOpenXrSubmitThread,[switch]$ChaseCam,[switch]$PrintEnv,[switch]$AutoContinue,[string]$InGameKeys='',[string]$EnvOff='',[string]$EnvSet='',[string]$EffectsPack='',[ValidateSet('','off','native','left_only','shared_objects','shared')][string]$HzbControl='',[switch]$NoCompactHud,[switch]$NoUprightTorso,[switch]$NoTwoHandAim)
+    [string]$Resolution='',[string]$WindowMode='',[string]$RenderResolution='',[string]$Antialiasing='',[string]$GameArgs='',[string]$DesktopWindow='',[string]$OutputSize='',[string]$OutputSizeMode='',[switch]$ExperimentalOutputSize,[switch]$PerfCampaign,[ValidateRange(0,50)][int]$PerfSampleHz=20,[switch]$QueueTimeline,[switch]$OpenXrGameQueue,[switch]$NoOpenXrSubmitThread,[switch]$ChaseCam,[switch]$PrintEnv,[switch]$AutoContinue,[string]$InGameKeys='',[string]$EnvOff='',[string]$EnvSet='',[string]$EffectsPack='',[ValidateSet('','off','native','left_only','shared_objects','shared','shared_stable')][string]$HzbControl='',[switch]$NoCompactHud,[switch]$NoUprightTorso,[switch]$NoTwoHandAim,[switch]$StickPitch,[switch]$NoSharedShadows,[switch]$NoPoseEditor)
 # Without [CmdletBinding()] PowerShell drops unknown switches into $args; a misspelt or removed
 # switch must stop the launch instead of silently running something else (docs/FLAGS.md).
 if ($args.Count) { throw "Unknown launcher arguments: $($args -join ' ') (switches: docs/FLAGS.md)" }
@@ -28,8 +28,8 @@ if ($args.Count) { throw "Unknown launcher arguments: $($args -join ' ') (switch
 # run's launch-flags.json and its "launch flags:" line, so a log shows whether it ran what players get.
 $switchClass = [ordered]@{
     'shipped' = @('Controls','Gestures','ChaseCam')
-    'opt-out' = @('NoTwoHandAim','NoChainswordRev','NoCompactHud','NoGazeCamera','NoGrenadeAim','NoUprightTorso','NoHaptics','HapticsGain','KeepHeadVisible','LeftHanded','LeftHandedKeepSticks','PhotoNativePose','ThumbsUp','Turn','MeleeSweep','GuardGuide','NativeShadows','Trace','Runtime')
-    'diagnostic' = @('HzbControl','StereoLights','CapturePixels','ShareVolumeFrame','ShadingControl','ShadowRefreshControl','NoUprightTwist','BodyPlacementCandidate','PlayerPartVisibilityCandidate','EyeSourceControl','AsyncLightingControl','LightHoldControl','HarvestOnceControl','FarLightCacheControl','SecondCameraPlainTestControl','LightListLog','LightClampControl','LightCapSortControl','LightListCopyControl','ToneSourceControl','FlareProbe','NoAdaptationMirror','AdaptationControl','SecondCameraId','NativeHzb','NoTrackerGuard','StereoWarmupJobs','InvalidateArmPoseCandidate','ResolveArmPoseCandidate','PlayerDistanceFade','TakeoverControl','GrenadeVelocityProbe','CopyAllocationControl','HandoffControl','EarlyOpenXrHandoff','DrawVisibilityProbe','WorkerVisibilityProbe','InjectStereoSuspendSeconds','InjectRecordsMoveSeconds','OutputSize','OutputSizeMode','ExperimentalOutputSize','OpenXrGameQueue','NoOpenXrSubmitThread','EnvOff','EnvSet')
+    'opt-out' = @('NoTwoHandAim','NoChainswordRev','NoCompactHud','NoGazeCamera','NoGrenadeAim','NoUprightTorso','NoHaptics','HapticsGain','KeepHeadVisible','LeftHanded','LeftHandedKeepSticks','PhotoNativePose','ThumbsUp','Turn','StickPitch','NoSharedShadows','NoPoseEditor','MeleeSweep','GuardGuide','NativeShadows','Trace','Runtime')
+    'diagnostic' = @('PoseEditor','HzbControl','StereoLights','CapturePixels','ShareVolumeFrame','ShadingControl','ShadowRefreshControl','SharedShadows','NoUprightTwist','BodyPlacementCandidate','PlayerPartVisibilityCandidate','EyeSourceControl','AsyncLightingControl','LightHoldControl','HarvestOnceControl','FarLightCacheControl','SecondCameraPlainTestControl','LightListLog','LightClampControl','LightCapSortControl','LightListCopyControl','ToneSourceControl','FlareProbe','NoAdaptationMirror','AdaptationControl','SecondCameraId','NativeHzb','NoTrackerGuard','StereoWarmupJobs','InvalidateArmPoseCandidate','ResolveArmPoseCandidate','PlayerDistanceFade','TakeoverControl','GrenadeVelocityProbe','CopyAllocationControl','HandoffControl','EarlyOpenXrHandoff','DrawVisibilityProbe','WorkerVisibilityProbe','InjectStereoSuspendSeconds','InjectRecordsMoveSeconds','OutputSize','OutputSizeMode','ExperimentalOutputSize','OpenXrGameQueue','NoOpenXrSubmitThread','EnvOff','EnvSet')
     'dev tool' = @('Seconds','Tag','PrintEnv','DirectLaunch','Profile','PerformanceProbes','QueryDependencies','QueueTimeline','PerfCampaign','PerfSampleHz','FlareHideControl','EffectsPack','TestDriver','ScriptedHead','EyeSnapshots','RenderDocCapture','GripFitLog','Resolution','WindowMode','RenderResolution','Antialiasing','DesktopWindow','GameArgs','AutoContinue','InGameKeys')
 }
 # Run bookkeeping, not configuration; -EnvSet/-EnvOff are listed by variable instead.
@@ -45,6 +45,9 @@ if ($OpenXrGameQueue -and $Runtime -ne 'OpenXR') { throw '-OpenXrGameQueue needs
 if ($NoOpenXrSubmitThread -and $Runtime -ne 'OpenXR') { throw '-NoOpenXrSubmitThread needs -Runtime OpenXR.' }
 if ($PerformanceProbes -and -not $Profile) { throw '-PerformanceProbes needs -Profile.' }
 if ($ChaseCam -and $Controls) { throw '-ChaseCam is gamepad-only and cannot be combined with -Controls (the stock chase camera has no head camera for hands or gestures).' }
+if ($PoseEditor -and -not $Controls) { throw '-PoseEditor needs -Controls.' }
+if ($NoPoseEditor -and -not $Controls) { throw '-NoPoseEditor needs -Controls (posing is only on with motion controls).' }
+if ($NoPoseEditor -and $PoseEditor) { throw '-NoPoseEditor and -PoseEditor contradict each other.' }
 if ($TestDriver -and -not $Controls) { throw '-TestDriver needs -Controls.' }
 if ($TakeoverControl -and -not $Controls) { throw '-TakeoverControl needs -Controls (diagnostic animation takeover on body following).' }
 if ($GripFitLog -and -not ($Controls -and $Runtime -eq 'OpenXR')) { throw '-GripFitLog needs -Runtime OpenXR -Controls (phase 0 grip-offset fit input).' }
@@ -59,6 +62,7 @@ if ($GuardGuide -and -not $Controls) { throw '-GuardGuide needs -Controls (the g
 if ($NoHaptics -and -not $Controls) { throw '-NoHaptics needs -Controls (haptics only exist with controls).' }
 if ($HapticsGain -lt 0 -or $HapticsGain -gt 2) { throw '-HapticsGain must be 0..2.' }
 if ($NoCompactHud -and -not ($Controls -or $ChaseCam)) { throw '-NoCompactHud needs -Controls or -ChaseCam (the game HUD only exists there).' }
+if ($StickPitch -and -not ($Controls -or $ChaseCam)) { throw '-StickPitch needs -Controls (F8 shoulder view) or -ChaseCam.' }
 if ($NoUprightTorso -and -not $Controls) { throw '-NoUprightTorso needs -Controls (the upright torso only exists with controls).' }
 $nativeHudOn = ($Controls -or $ChaseCam) -and -not $NoCompactHud
 if ($EarlyOpenXrHandoff -and ($Runtime -ne 'OpenXR' -or $NoOpenXrSubmitThread -or -not $nativeHudOn)) {
@@ -94,6 +98,8 @@ if ($DesktopWindow) {
     if ($DesktopWindow -cnotmatch '^[1-9][0-9]{2,3}x[1-9][0-9]{2,3}$') { throw "-DesktopWindow must look like 960x540 (got '$DesktopWindow')." }
     if ($WindowMode -ne 'Windowed') { throw '-DesktopWindow needs -WindowMode Windowed (fullscreen and borderless windows are never resized).' }
 }
+if ($SharedShadows -and ($NativeShadows -or $ShadingControl)) { throw '-SharedShadows needs the normal stereo shading fixes. Omit -NativeShadows and -ShadingControl.' }
+if ($NoSharedShadows -and ($SharedShadows -or $NativeShadows -or $ShadingControl)) { throw '-NoSharedShadows cannot be combined with -SharedShadows, -NativeShadows or -ShadingControl.' }
 if ($NativeShadows -and $ShadingControl) { throw '-NativeShadows is implied by -ShadingControl (native-effect isolation starts with every fix off).' }
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
@@ -173,9 +179,14 @@ try {
     # keeps the game's cascade reuse for A/B.
     $shadingMode = if ($ShadingControl) { 'none' } elseif ($NativeShadows) { 'light_union' } else { 'light_union_shadow_refresh' }
     Set-Content -LiteralPath $env:SM2VR_ORDINARY_SHADING_CONTROL -Value $shadingMode -Encoding ascii
-    if ($ShadowRefreshControl) {
+    # One sun fit for both eyes (docs/validation/shared-shadow-fit-2026-12-12.md). Default since 1.0.3
+    # (17 Dec); -NoSharedShadows keeps both-eye refits. -ShadowRefreshControl starts on auto (both-eye) for A/B.
+    # Writing auto to shadow_refresh.txt switches back to both-eye refits live.
+    $sharedShadowFit = $SharedShadows -or -not ($NoSharedShadows -or $NativeShadows -or $ShadingControl -or $ShadowRefreshControl)
+    if ($ShadowRefreshControl -or $sharedShadowFit) {
         $env:SM2VR_DIAG_SHADOW_REFRESH_CONTROL=Join-Path $env:SM2VR_ORDINARY_DUMP_DIR 'shadow_refresh.txt'
-        Set-Content -LiteralPath $env:SM2VR_DIAG_SHADOW_REFRESH_CONTROL -Value 'auto' -Encoding ascii
+        $refreshMode = if ($sharedShadowFit) { 'shared' } else { 'auto' }
+        Set-Content -LiteralPath $env:SM2VR_DIAG_SHADOW_REFRESH_CONTROL -Value $refreshMode -Encoding ascii
     }
     # Occlusion culling A/B (docs/HZB_STEREO_2026-11-01.md): hzb.txt beside shading.txt switches it live.
     if ($HzbControl) {
@@ -212,10 +223,14 @@ try {
     if ($ChaseCam) {
         # The game's own cameras (no first-person camera files) rendered in stereo, gamepad controls (docs/THIRD_PERSON.md).
         $env:SM2VR_CHASE_CAM='1'
+        # The game's aim ray, read only: the crosshair goes to where the shots land (THIRD_PERSON.md, 17 Dec).
+        $env:SM2VR_WEAPON_AIM='1'
         $pak=Join-Path $repo 'build\chase_cam\SM2VR_FirstPerson_Test.pak'
         if (-not $PrintEnv -and -not (Test-Path -LiteralPath $pak)) { throw "Chase-cam pack missing: $pak (build it with scripts\build_chase_cam.py)" }
         if ($nativeHudOn) { $env:SM2VR_NATIVE_HUD='1' }
     }
+    # Right stick up/down tilts the shoulder and chase views (launch.json stick_pitch, docs/THIRD_PERSON.md).
+    if ($StickPitch) { $env:SM2VR_STICK_PITCH='1' }
     if ($Controls) {
         $env:SM2VR_CONTROLLERS='1'
         $env:SM2VR_ACTION_MANIFEST=Join-Path $config 'vr_actions.json'
@@ -236,6 +251,13 @@ try {
         if ($LeftHandedKeepSticks) { $env:SM2VR_LEFT_HANDED_KEEP_STICKS='1' }
         # Photo mode freezes the player's arm and finger pose (docs/VIEWER_MODE.md); this opts out.
         if ($PhotoNativePose) { $env:SM2VR_PHOTO_NATIVE_POSE='1' }
+        # Joint posing in photo mode (docs/PHOTO_POSE_EDITOR.md): default with motion controls since 1.0.3;
+        # -NoPoseEditor opts out. -PoseEditor adds the validation state receipt.
+        if (-not $NoPoseEditor) { $env:SM2VR_POSE_EDITOR='1'; $env:SM2VR_POSE_EDITOR_CONFIG=Join-Path $config 'index_pose_editor.calibration' }
+        if ($PoseEditor) {
+            $poseState=Join-Path $repo 'build\pose_editor'; New-Item -ItemType Directory -Path $poseState -Force | Out-Null
+            $env:SM2VR_POSE_EDITOR_STATE=Join-Path $poseState 'state.json'
+        }
         # Thumbs-up (docs/THUMBS_UP_2026-10-26.md): play by default; photo = only up to the photo freeze; off = live curls only.
         if ($ThumbsUp -ne 'play') { $env:SM2VR_THUMBS_UP=$ThumbsUp }
         # Melee hit check (docs/MELEE_SWEEP.md): replay the sword's swing path (default); animation =

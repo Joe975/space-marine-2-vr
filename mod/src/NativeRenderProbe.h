@@ -100,6 +100,9 @@ public:
     std::optional<Snapshot> latest() const;
     // Runs after the native camera/SDK transaction has completed, outside its lock.
     bool attach_completion(std::function<void(const Snapshot&)> callback){std::lock_guard lock{m_install};if(m_complete || !callback)return false;m_complete=std::move(callback);return true;}
+    // Diagnostic transaction before the whole native dispatch, never between its eye scenes.
+    bool attach_pre_dispatch(std::function<void()> callback){if(!callback)return false;return attach_pair_preparation([callback=std::move(callback)](uint64_t){callback();});}
+    bool attach_pair_preparation(std::function<void(uint64_t)> callback){std::lock_guard lock{m_install};if(m_pre_dispatch || !callback)return false;m_pre_dispatch=std::move(callback);return true;}
     static std::optional<std::vector<View>> read_views(uintptr_t list);
     // A PIP behind the owned pair gets the HDR index it has in mono, before the dispatch reads it
     // (ForeignViewHold::hdr_remap, docs/LOAD_CRASH_2026-10-26.md). True when it wrote one.
@@ -112,6 +115,7 @@ private:
     std::atomic<Dispatch> m_original{};std::function<uintptr_t()> m_list;std::function<bool()> m_enabled;
     std::atomic<uintptr_t> m_scene_target{};
     OutputObserver m_outputs;
+    std::function<void(uint64_t)> m_pre_dispatch;
     std::function<void(const Snapshot&)> m_complete;
     std::mutex m_install;mutable std::mutex m_mutex;
     std::optional<Snapshot> m_latest;std::atomic<uint64_t> m_sequence{};

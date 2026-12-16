@@ -32,8 +32,12 @@ inline Decision decide(uintptr_t pool,uintptr_t key) {
     if(!pool || pool>UINTPTR_MAX-0x22e0 || !native_memory::read(pool+MODE,mode) || mode!=2) return Decision::call;
     const auto entry=native_pool_membership::once(pool,key,RECORDS);
     if(!entry.known || !entry.found || entry.record<0) return Decision::call; // The game's own no-op or unreadable.
-    uintptr_t used{};int32_t count{};
-    if(!native_memory::read(pool+USED,used) || !native_memory::read(pool+USED_COUNT,count)) return Decision::call;
+    // Snapshot the adjacent pointer and count without reading capacity or
+    // retaining state between releases. The list can change on every call.
+    native_memory::Block<USED_COUNT-USED+sizeof(int32_t)> list_header;
+    if(!list_header.read_from(pool+USED)) return Decision::call;
+    const auto used=list_header.get<uintptr_t>(0);
+    const auto count=list_header.get<int32_t>(USED_COUNT-USED);
     if(count<=0) return Decision::skip; // Nothing in use: the erase would take the count below zero.
     if(count>MAX_USED || !used) return Decision::call;
     std::vector<int32_t> list(static_cast<size_t>(count));

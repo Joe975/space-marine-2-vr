@@ -72,6 +72,58 @@ void shoulder_zoom() {
     camera.camera(game,settings,1,settings.scale(.9f),VrViewCamera::Focus{1,{22,0,20}},false);
     require(camera.snapshot().captures==captures+1,"a zoomed shoulder view still re-anchors on a jump");
 }
+void stick_pitch() {
+    // Issue #18: with the launch option, shoulder and chase tilt with the game camera's stick pitch
+    // (the flat game's camera), keep the crosshair ahead, and still drop roll. Off by default.
+    auto game=vr_camera::IDENTITY;game[10]=-1;game[12]=10;game[13]=3;game[14]=20;
+    const float c=std::cos(.5f),s=std::sin(.5f);
+    auto pitched=game;pitched[5]=c;pitched[6]=s;pitched[9]=s;pitched[10]=-c;
+    const VrViewCamera::Focus player{1,{10,0,20}};
+    VrViewSettings settings;settings.mode=VrViewMode::chase;
+    require(!settings.stick_pitch && settings.level_eyes(),"stick pitch is off by default and chase eyes are leveled");
+    settings.stick_pitch=true;
+    require(settings.pitches_with_stick() && !settings.level_eyes(),"stick pitch keeps the chase anchor's pitch through compose");
+    VrViewCamera camera;
+    const auto chase=camera.camera(pitched,settings,1,.9f,std::nullopt,false);
+    require(close(chase[9],s) && close(chase[10],-c) && close(chase[13],3) && vr_camera::rigid(chase,false),"chase follows the native pitch");
+    require(close(chase[1],0) && close(chase[0],1),"the right axis stays level");
+    const float det=chase[0]*(chase[5]*chase[10]-chase[6]*chase[9])-chase[1]*(chase[4]*chase[10]-chase[6]*chase[8])+chase[2]*(chase[4]*chase[9]-chase[5]*chase[8]);
+    require(close(det,-1),"the native camera's handedness is kept");
+    // A rolled camera (an animation): the roll goes, the pitch stays.
+    const float rc=std::cos(.3f),rs=std::sin(.3f);auto rolled=pitched;
+    for(int j=0;j<3;++j) {rolled[j]=rc*pitched[j]+rs*pitched[4+j];rolled[4+j]=-rs*pitched[j]+rc*pitched[4+j];}
+    const auto unrolled=camera.camera(rolled,settings,1,.9f,std::nullopt,false);
+    require(close(unrolled[1],0) && close(unrolled[9],s) && close(unrolled[5],chase[5]),"roll is removed and the pitch kept");
+    // Straight down has no heading of its own: the level fallback keeps a valid anchor.
+    auto down=game;down[5]=0;down[6]=-1;down[8]=0;down[9]=-1;down[10]=0;
+    require(vr_camera::rigid(camera.camera(down,settings,1,.9f,std::nullopt,false),false) && camera.snapshot().anchored,"looking straight down still anchors");
+    // compose without levelling: the eye looks along the pitched view.
+    auto eye=vr_camera::IDENTITY;vr_camera::Matrix world{},view{};
+    require(vr_camera::compose(chase,eye,.9f,world,view,settings.level_eyes()) && close(world[9],s),"the eye keeps the stick's pitch");
+    require(vr_camera::compose(chase,eye,.9f,world,view,true) && close(world[9],0),"levelling would have undone it");
+    // Shoulder orbits the native head camera: looking up drops the camera behind and below.
+    settings.mode=VrViewMode::shoulder;
+    require(!settings.level_eyes(),"shoulder keeps the pitch too");
+    const auto shoulder=VrViewCamera{}.camera(pitched,settings,1,.9f,player,false);
+    require(close(shoulder[9],s) && close(shoulder[12],10.36f) && close(shoulder[13],3-.9f*2*s+.9f*.25f) && close(shoulder[14],20+.9f*2*c),"shoulder offsets follow the pitched camera");
+    auto level_settings=settings;level_settings.stick_pitch=false;
+    require(close(VrViewCamera{}.camera(pitched,level_settings,1,.9f,player,false)[9],0),"without the option the shoulder view stays level");
+    // Diorama and first person ignore it.
+    settings.mode=VrViewMode::diorama;level_settings.mode=VrViewMode::diorama;
+    require(!settings.pitches_with_stick() && VrViewCamera{}.camera(pitched,settings,1,9,player,false)==VrViewCamera{}.camera(pitched,level_settings,1,9,player,false),"the diorama table never tilts with the stick");
+    settings.mode=VrViewMode::first_person;
+    require(!settings.pitches_with_stick() && settings.level_eyes(),"first person is unchanged");
+    // The camera-mode file never stores it; every launch path carries it.
+    VrViewFile file;VrViewSettings on_disk;on_disk.mode=VrViewMode::shoulder;
+    const auto started=file.start(on_disk,false,true);
+    require(started.stick_pitch && file.start(on_disk,true,true).stick_pitch && !file.start(on_disk,false).stick_pitch,"start carries the launch option");
+    require(!file.to_save(started).stick_pitch,"saves leave it out of the file");
+    require(!file.changed(file.to_save(started),false,true),"the next poll sees no change from its own save");
+    auto edited=on_disk;edited.shoulder_side=-.4f;
+    require(file.changed(edited,false,true)->stick_pitch,"a hand edit keeps the launch option");
+    std::ostringstream text;started.write(text);
+    require(text.str().find("stick")==std::string::npos,"not written to the file");
+}
 void chase() {
     // Stock chase camera (-ChaseCam pack): the native camera is the observer, leveled, every frame.
     auto game=vr_camera::IDENTITY;game[10]=-1;game[12]=10;game[13]=3;game[14]=20;
@@ -273,18 +325,29 @@ void settings_and_keys() {
     require(!VrViewSettings::read(duplicate) && !VrViewSettings::read(incomplete) && !VrViewSettings::read(unknown),"partial/duplicate/unknown config must not partially apply");
     settings.shoulder_height=NAN;require(!settings.valid(),"nonfinite config rejected");
     VrViewHotkeys keys;
-    keys.press(true,true,false);keys.press(true,false,false);
+    keys.message(true,WM_KEYDOWN,VK_F8,0);keys.message(true,WM_KEYDOWN,VK_F9,0);
     const auto taps=keys.take(true);require(taps.cycle && taps.recenter,"short taps between frame polls must remain queued");
     require(!keys.take(true).cycle,"consuming hotkeys must clear requests");
-    keys.press(true,true,true);keys.press(false,false,false);
+    keys.message(true,WM_KEYDOWN,VK_F8,1LL<<30);keys.message(false,WM_KEYDOWN,VK_F9,0);
     const auto repeats=keys.take(true);require(!repeats.cycle && !repeats.recenter,"auto-repeat and background messages cannot act");
-    keys.press(true,true,false);require(!keys.take(false).cycle && !keys.take(true).cycle,"focus loss drops queued actions without replay");
+    keys.message(true,WM_KEYDOWN,VK_F8,0);require(!keys.take(false).cycle && !keys.take(true).cycle,"focus loss drops queued actions without replay");
     require(keys.message(true,WM_KEYDOWN,VK_F8,0) && keys.message(true,WM_KEYUP,VK_F8,0),"real Windows F8 down/up must be consumed");
     require(keys.take(true).cycle && !keys.take(true).cycle,"short Windows key messages survive until next frame exactly once");
     keys.message(true,WM_KEYDOWN,VK_F9,0);require(keys.take(true).recenter,"real F9 maps to recenter");
     keys.message(true,WM_KEYDOWN,VK_F8,1LL<<30);require(!keys.take(true).cycle,"Windows repeat flag suppresses repeated mode changes");
     keys.message(true,WM_KEYDOWN,VK_F8,0);keys.message(false,WM_KILLFOCUS,0,0);require(!keys.take(true).cycle,"WM_KILLFOCUS discards pending input");
     require(!keys.message(true,WM_KEYDOWN,VK_F11,0),"unrelated framework/menu keys retain normal behavior");
+    require(!keys.message(true,WM_KEYDOWN,VK_F10,0) && !keys.message(true,WM_KEYDOWN,VK_F7,0),"Gunstrike keys are opt-in");
+    require(keys.message(true,WM_KEYDOWN,VK_F10,0,true) && keys.message(true,WM_KEYUP,VK_F10,0,true) &&
+            keys.message(true,WM_KEYDOWN,VK_F7,0,true),"Gunstrike test keys are consumed");
+    const auto gunstrike=keys.take(true);
+    require(gunstrike.toggle_reticle && gunstrike.capture_gunstrike && !gunstrike.cycle && !gunstrike.recenter,"diagnostic keys queue independent actions");
+    keys.message(true,WM_KEYDOWN,VK_F7,1LL<<30,true);
+    keys.message(false,WM_KEYDOWN,VK_F10,0,true);
+    const auto ignored=keys.take(true);
+    require(!ignored.capture_gunstrike && !ignored.toggle_reticle,"diagnostic keys ignore repeats and background input");
+    keys.message(true,WM_KEYDOWN,VK_F7,0,true);keys.message(false,WM_KILLFOCUS,0,0,true);
+    require(!keys.take(true).capture_gunstrike,"focus loss also clears pending diagnostic capture");
 }
 void native_controls() {
     VrControllerInput input;input.enable(true);input.native_passthrough(true);
@@ -316,4 +379,4 @@ void native_controls() {
     input.enable(false);input.native_passthrough(true);input.native_passthrough(false);require(!input.snapshot().enabled,"mode switch must not enable a deliberately disabled bridge");
 }
 }
-int main() {try {cameras();shoulder_zoom();chase();world_scale();diorama_follow();diorama_recenter();settings_and_keys();native_controls();std::cout<<"third-person anchors, scale, presets, hotkeys and native controls passed\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main() {try {cameras();shoulder_zoom();chase();stick_pitch();world_scale();diorama_follow();diorama_recenter();settings_and_keys();native_controls();std::cout<<"third-person anchors, scale, presets, hotkeys and native controls passed\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

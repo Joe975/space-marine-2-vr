@@ -59,7 +59,7 @@ inline std::optional<Pair> prepare_eyes(std::span<const uint8_t> source,
         auto& eye=result.eyes[slot];eye.tracking=tracking[slot];
         if(!vr_projection::build(*eye.tracking.fov,near_z,far_z,eye.projection) ||
            !vr_camera::compose(anchor,eye.tracking.relative_eye,eye.tracking.units_per_metre,
-               eye.world,eye.view,eye.tracking.view_settings.mode!=VrViewMode::diorama))return {};
+               eye.world,eye.view,eye.tracking.view_settings.level_eyes()))return {};
         const auto& fov=*eye.tracking.fov;
         eye.rectangle={near_z*fov.left,near_z*fov.bottom,near_z*(fov.right-fov.left),near_z*(fov.top-fov.bottom)};
         eye.lens={(std::atan(fov.right)-std::atan(fov.left))*57.2957795f,

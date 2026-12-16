@@ -1,5 +1,6 @@
 #pragma once
 #include "NativeHzbCulling.h"
+#include "NativeHzbReadback.h"
 #include "EnginePlayerVisibilityProbe.h"
 #include "NativeOrdinarySceneScope.h"
 #include "GameBuild.h"
@@ -40,7 +41,12 @@ public:
            MH_EnableHook(reinterpret_cast<void*>(base+pass))==MH_OK){
             m_lwi_site=base+site;m_lwi_native=native;m_lwi_patch=native_hzb_culling::lwi_key_patch(native_hzb_culling::lwi_switch_disp(base+site,base+flag));
         }
-        if(MH_EnableHook(reinterpret_cast<void*>(base+target))==MH_OK){EnginePlayerVisibilityProbe::set_mask_filter(&on_object);return true;}
+        if(MH_EnableHook(reinterpret_cast<void*>(base+target))==MH_OK){
+            EnginePlayerVisibilityProbe::set_mask_filter(&on_object);
+            // Always: the default mode orders surfaces too, not only a launch with the live hzb.txt control.
+            NativeHzbReadback::get().install(base,m_mode);
+            return true;
+        }
         MH_RemoveHook(reinterpret_cast<void*>(base+target));m_native=nullptr;return false;
     }
     Stats stats()const{return {m_calls.load(),m_second_eye.load(),m_checked.load(),m_inherited.load(),m_lwi_changes.load(),m_wide_gap.load(),m_mode.load(),m_lwi_on,m_edge.load()};}

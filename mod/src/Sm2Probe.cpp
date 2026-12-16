@@ -25,6 +25,8 @@
 #include "NativeGrenadeLaunch.h"
 #include "EngineArmProbe.h"
 #include "EngineArmDriver.h"
+#include "EngineFrozenKnee.h"
+#include "EnginePoseEditor.h"
 #include "NativePlayerPartVisibility.h"
 #include "EnginePlayerOpacity.h"
 #include "EnginePlayerVisibilityProbe.h"
@@ -80,7 +82,7 @@
 bool Sm2Probe::on_message(HWND window,UINT message,WPARAM key,LPARAM detail)
 {
     if(!m_view_shortcuts_enabled) return true;
-    return !m_view_hotkeys.message(GetForegroundWindow()==window,message,key,detail);
+    return !m_view_hotkeys.message(GetForegroundWindow()==window,message,key,detail,m_gunstrike_ab);
 }
 
 namespace {
@@ -216,6 +218,8 @@ std::optional<std::string> Sm2Probe::on_initialize()
         std::error_code error;
         if(std::filesystem::is_directory(dump_path,error)) m_eye_dump_directory=dump_path;
     }
+    m_gunstrike_ab=m_native_hud_requested && !m_eye_dump_directory.empty() && env_flag_set("SM2VR_DIAG_GUNSTRIKE_AB");
+    if(m_gunstrike_ab)spdlog::info("GunstrikeAB: F10 toggles crosshair relocation; F7 captures both eyes");
     // The screen-movie layout hook only feeds the eye snapshots' state.json and its own status
     // lines; nothing in play reads it (release tidy review, 26 Oct). SM2VR_DIAG_SCREEN_UI=1 forces it.
     {char screen_ui[4]{};m_screen_ui_requested=!m_eye_dump_directory.empty() ||
@@ -244,8 +248,12 @@ std::optional<std::string> Sm2Probe::on_initialize()
     // A chase launch's pack keeps the game's own cameras, so head-camera modes would be wrong all
     // launch: the mode is locked to chase, and only the file's knobs (chase_scale) are used. Saves
     // write back the file's own mode, never the live one (VrViewFile).
-    m_view_settings=m_view_file.start(VrViewSettings::load(m_view_settings_path),m_chase_launch);
+    // The app's "Right stick tilts view" box (issue #18): shoulder and chase follow the stick's pitch.
+    char stick_pitch[8]{};
+    m_stick_pitch=GetEnvironmentVariableA("SM2VR_STICK_PITCH",stick_pitch,sizeof(stick_pitch)) && std::atoi(stick_pitch)==1;
+    m_view_settings=m_view_file.start(VrViewSettings::load(m_view_settings_path),m_chase_launch,m_stick_pitch);
     if(m_chase_launch) spdlog::info("VrView: chase camera launch; camera modes locked");
+    if(m_stick_pitch) spdlog::info("VrView: stick pitch on; shoulder and chase follow the right stick's pitch");
     m_controller_input.native_passthrough(m_view_settings.mode!=VrViewMode::first_person);
     if (m_controller_input.needs_dispatch()) {
         EngineControllerRegistration::get().install_in_game(GetModuleHandleW(nullptr),m_controller_input);
@@ -288,7 +296,7 @@ std::optional<std::string> Sm2Probe::on_initialize()
         if ((hands || demo || arms || m_controller_input.motion_preference()) && installed) {
             const auto arm_installed=EngineArmProbe::get().install_in_game(GetModuleHandleW(nullptr));
             EngineArmProbe::get().enable(arm_installed);
-            if ((hands || demo) && arm_installed) { EngineArmDriver::get().configure_native(demo); EngineArmDriver::get().enable(true); EngineArmDriver::get().set_left_handed(left_handed_requested()); EngineArmDriver::get().enable_two_hand(env_flag_set("SM2VR_TWO_HAND_AIM")); }
+            if ((hands || demo) && arm_installed) { EngineArmDriver::get().configure_native(demo); EngineArmDriver::get().enable(true); EngineArmDriver::get().set_left_handed(left_handed_requested()); EngineArmDriver::get().enable_two_hand(env_flag_set("SM2VR_TWO_HAND_AIM")); EngineFrozenKnee::get().configure_native(); EnginePoseEditor::get().configure_native(); }
             spdlog::info("ArmProbe: installed={} read_only={} target_source={}",arm_installed,!(hands || demo),hands?"Index":demo?"diagnostic":"none");
             // The melee hit check sweeps GUN_R as the arm driver writes it: give it the sword's path
             // instead (docs/MELEE_SWEEP.md). SM2VR_MELEE_SWEEP: replay (default), animation or hand;
@@ -1201,6 +1209,7 @@ void Sm2Probe::on_present()
                 spdlog::warn("VrTestDriver: exclusive scripted controllers enabled; scripted_head={}",allow_head);
             }
             m_vr_session = std::make_unique<VrSession>(std::move(backend));
+            if(EnginePoseEditor::get().enabled())m_vr_session->set_pose_editor_input([](const auto& input){return EnginePoseEditor::get().input(input);});
             m_vr_session->set_left_handed(left_handed_requested());
             m_vr_session->enable_two_hand(env_flag_set("SM2VR_TWO_HAND_AIM"));
             spdlog::info("Handedness: left_handed={} keep_sticks={}",m_vr_session->left_handed(),left_handed_requested() && env_flag_set("SM2VR_LEFT_HANDED_KEEP_STICKS"));
@@ -1394,6 +1403,13 @@ void Sm2Probe::on_present()
         const bool foreground=foreground_pid==GetCurrentProcessId();
         const auto view_keys=m_view_hotkeys.take(foreground);
         if(view_keys.cycle && !m_chase_launch) {auto value=m_view_settings;value.mode=VrViewSettings::next(value.mode);apply_view_settings(value,true);}
+        if(view_keys.toggle_reticle) {
+            const bool keep_canvas=!m_gunstrike_keep_canvas.load();
+            m_gunstrike_keep_canvas.store(keep_canvas);
+            spdlog::info("GunstrikeAB: crosshair relocation {}",keep_canvas?"off":"using calibration");
+        }
+        if(view_keys.capture_gunstrike)
+            m_gunstrike_snapshot_deadline.store((input_now+std::chrono::seconds(1)).time_since_epoch().count());
         const bool native_recenter=m_controller_input.take_native_recenter();
         const bool auto_recenter=m_view_camera.take_recenter(); // The Marine walked off the diorama table.
         if(view_keys.recenter || (foreground && native_recenter) || auto_recenter) {m_vr_session->recenter();spdlog::info("VrView: recenter requested mode={} automatic={}",VrViewSettings::name(m_view_settings.mode),auto_recenter);}
@@ -2056,6 +2072,20 @@ void Sm2Probe::submit_ordinary_ready(unsigned point)
         bool submitted{};GpuCompletionProbe::internal([&]{submitted=m_vr_session->submit_ordinary(*images,queue);});
         note_ordinary_submission(images->dispatch,point,submit_begin,submitted);
         const auto now=std::chrono::steady_clock::now();
+        const auto& diagnostic_hud=images->images.left.metadata;
+        if(m_gunstrike_ab && submitted && diagnostic_hud.native_hud && !PerformanceTrace::get().enabled()) {
+            const auto deadline=m_gunstrike_snapshot_deadline.exchange(0);
+            if(deadline && now.time_since_epoch().count()<=deadline) {
+                const auto id=std::string{diagnostic_hud.hud_reticle.enabled()?"gunstrike_crop_on_":"gunstrike_crop_off_"}+std::to_string(images->dispatch);
+                if(m_eye_dump_request.take(id,true)) {
+                    vr_trace::Recorder::get().note("eye_snapshot",id,now);
+                    HRESULT hr=E_FAIL;
+                    try { GpuCompletionProbe::internal([&]{hr=OrdinaryEyeSnapshot::save(*images,queue,m_eye_dump_directory/id,true);}); }
+                    catch(...) {hr=E_FAIL;}
+                    spdlog::info("GunstrikeAB: snapshot={} dispatch={} hr={:#x}",id,images->dispatch,uint32_t(hr));
+                }
+            }
+        }
         if(!m_eye_dump_directory.empty() && !PerformanceTrace::get().enabled()){
             if(const auto joined=OrdinaryJoinedCapture::get().claim(images->dispatch,images->images.left.metadata.render_id,images->images.right.metadata.render_id,submitted)){
                 if(m_eye_dump_request.take(joined->id,submitted)){
@@ -2228,22 +2258,23 @@ void Sm2Probe::capture_ordinary_pair(bool after_dispatch)
             const auto riding=EngineBodyFollowing::get().installed()?EngineBodyFollowing::get().snapshot().follow:VrBodyFollowing::Snapshot{};
             const float vignette=!menu_active && scene.hud() && riding.camera_mode==VrBodyFollowing::CameraMode::ride?riding.vignette:0.f;
             const auto panel=menu_image && packet && packet->tracked?m_menu_anchor.apply(m_menu_settings,packet->tracked->prepared.eyes[0].tracking.runtime_head,std::chrono::steady_clock::now()):m_menu_settings;
-            // Aim dot at the game's aim ray hit (VrAimDot), gameplay only like the guide. Third-person views keep
+            // Aim dot at the game's aim ray hit (VrAimDot), gameplay only like the guide. Diorama and shoulder keep
             // the HUD canvas head-locked: there the dot marks the aim and a camera-locked canvas is metres off.
-            const bool first_person=m_view_settings.mode==VrViewMode::first_person;
-            // First person locks the canvas to the game camera in plain play only; the hub keeps it head-locked
-            // so a pop-up stays in sight whatever the game camera does (VrNativePrompt::camera_lock).
-            const bool hud_camera_lock=VrNativePrompt::camera_lock(first_person,scene);
+            // First person and chase lock the canvas to the game camera in plain play only; the hub keeps it
+            // head-locked so a pop-up stays in sight whatever the game camera does (VrNativePrompt::camera_lock).
+            // Chase since 17 Dec (Joe's stick-pitch playtest: the crosshair and centre dot didn't line up).
+            const bool hud_camera_lock=VrNativePrompt::camera_lock(VrViewSettings::eye_at_game_camera(m_view_settings.mode),scene);
             // The game's own crosshair moves there too (VrHudReticle), first person where the canvas locks;
             // without a hit point it stays on the canvas.
+            const auto reticle=m_gunstrike_keep_canvas.load()?VrHudReticle::off():m_hud_reticle;
             std::optional<VrAimDot::Draw> aim_dot;std::optional<std::array<float,3>> reticle_target;bool reticle_cut{true};
-            const bool dot_wanted=m_aim_dot.shows(m_view_settings.mode),reticle_wanted=hud!=nullptr && m_hud_reticle.shows(m_view_settings.mode,scene);
+            const bool dot_wanted=m_aim_dot.shows(m_view_settings.mode),reticle_wanted=hud!=nullptr && reticle.shows(m_view_settings.mode,scene);
             if(!menu_active && scene.hud() && (dot_wanted || reticle_wanted)){
                 const auto target=EngineWeaponProbe::get().installed()?EngineWeaponProbe::get().owned_target(std::chrono::steady_clock::now()):std::nullopt;
                 if(target && dot_wanted)aim_dot=m_aim_dot.draw(target->point);
                 if(target && reticle_wanted){reticle_target=target->point;++m_reticle_pairs;if(target->steered)++m_reticle_steered;
                     m_hud_aspect=float(hud->GetDesc().Width)/float(hud->GetDesc().Height);
-                    if(m_hud_reticle.stands_aside() && m_reticle_aside.active(std::chrono::steady_clock::now())){reticle_cut=false;++m_reticle_aside_pairs;}
+                    if(reticle.stands_aside() && m_reticle_aside.active(std::chrono::steady_clock::now())){reticle_cut=false;++m_reticle_aside_pairs;}
                     // The crosshair's place on the canvas: the hit point through the game camera, while the game's own ray aims.
                     const auto& prepared=packet->tracked->prepared;const auto& t=prepared.native_tangents;
                     if(!target->steered && prepared.native_valid)if(const auto uv=VrHudReticle::canvas_point(target->point,VrHudCamera{prepared.native_world,t[0],t[1],t[2],t[3],1}))m_reticle_centre=uv;}
@@ -2258,7 +2289,7 @@ void Sm2Probe::capture_ordinary_pair(bool after_dispatch)
                 if(photo)m_ordinary_runtime_images.tap(std::move(*photo));
             }
             if(packet)GpuCompletionProbe::internal([&]{captured=m_ordinary_runtime_images.capture(pair,*packet,queue,hud.Get(),m_native_hud_crop,VrCompactHud::get().settings(),m_handoff.queued(),m_handoff.isolated() && !m_native_hud_requested,
-                menu_image.Get(),panel,m_native_prompt,guide,m_native_hud_corners,vignette,aim_dot,hud_camera_lock,m_hud_reticle.placed(m_view_settings.mode,m_reticle_centre),reticle_target,reticle_cut);});
+                menu_image.Get(),panel,m_native_prompt,guide,m_native_hud_corners,vignette,aim_dot,hud_camera_lock,reticle.placed(m_view_settings.mode,m_reticle_centre),reticle_target,reticle_cut,menu_active?std::vector<vr_pose::Marker>{}:EnginePoseEditor::get().draw(dispatch));});
             if(photo)if(const auto tapped=m_ordinary_runtime_images.take_tapped())m_eye_photo.tapped(*tapped,std::chrono::steady_clock::now());
             m_ordinary_bridge_attempted=dispatch;
             if(captured && PerformanceTrace::get().probes())PerformanceTrace::get().record("ordinary_bridge_point",PerformanceTrace::now_ms(),0,after_dispatch?1:0);
@@ -2272,7 +2303,7 @@ void Sm2Probe::capture_ordinary_pair(bool after_dispatch)
             if(!captured)++m_ordinary_runtime_dropped;
             if(m_ordinary_pair_retention.retire(dispatch))++m_ordinary_consumed;
             if((m_ordinary_consumed==1 || m_ordinary_consumed%1200==0) && packet && packet->tracked){const auto& t=packet->tracked->prepared.native_tangents;
-                spdlog::info("HudCamera: locked={} tangents=[{:.3f},{:.3f},{:.3f},{:.3f}] (the HUD canvas follows the game camera in first-person play, not the hub; THIRD_PERSON.md)",
+                spdlog::info("HudCamera: locked={} tangents=[{:.3f},{:.3f},{:.3f},{:.3f}] (the HUD canvas follows the game camera in first-person and chase play, not the hub; THIRD_PERSON.md)",
                     packet->tracked->prepared.native_valid && hud_camera_lock,t[0],t[1],t[2],t[3]);
                 spdlog::info("AimDot: mode={} pairs={} no_target={} reticle_pairs={} reticle_steered={} reticle_aside={} reticle_centre=[{:.3f},{:.3f}] dot={}",VrViewSettings::name(m_view_settings.mode),m_aim_dot_pairs,m_aim_dot_missing,m_reticle_pairs,m_reticle_steered,m_reticle_aside_pairs,
                     m_reticle_centre?(*m_reticle_centre)[0]:-1.f,m_reticle_centre?(*m_reticle_centre)[1]:-1.f,m_aim_dot.enabled());}
@@ -2330,8 +2361,12 @@ void Sm2Probe::capture_ordinary_pair(bool after_dispatch)
             const auto selection=NativeOrdinaryReflectionSelection::get().stats();spdlog::info("OrdinaryReflectionSelection: calls={} refused={} different={} applied={}",selection[0],selection[1],selection[2],selection[3]);
             for(const auto& e:NativeOrdinaryShadowFit::get().evidence())if(e.dispatch)spdlog::info("OrdinaryShadowFit: dispatch={} eye={} complete={} camera={} cache_camera={} matrix=[{}] cascade=[{}]",e.dispatch,e.eye,e.complete,e.camera,e.cache_camera,fmt::join(e.matrix,","),fmt::join(e.cascade,","));
             const auto fit=NativeOrdinaryShadowFit::get().stats();spdlog::info("OrdinaryShadowFitCalls: total={} caller={} scope={} owned_scope={} receipts={} last_caller={:x}",fit[0],fit[1],fit[2],fit[3],fit[4],fit[5]);
-            {const auto hzb=NativeHzbControl::get().stats();if(hzb.calls)spdlog::info("NativeHzbControl: mode={} calls={} second_eye={} checked={} inherited={} lwi={} lwi_changes={} wide_gap={} edge={:.3f}",native_hzb_culling::name(hzb.mode),hzb.calls,hzb.second_eye,hzb.checked,hzb.inherited,hzb.lwi,hzb.lwi_changes,hzb.wide_gap,hzb.edge);}
+            {const auto hzb=NativeHzbControl::get().stats();if(hzb.calls)spdlog::info("NativeHzbControl: mode={} calls={} second_eye={} checked={} inherited={} lwi={} lwi_changes={} wide_gap={} edge={:.3f} surface_passes={}",native_hzb_culling::name(hzb.mode),hzb.calls,hzb.second_eye,hzb.checked,hzb.inherited,hzb.lwi,hzb.lwi_changes,hzb.wide_gap,hzb.edge,NativeHzbReadback::get().passes());}
             const auto cache=NativeOrdinaryShadowCache::get().stats();spdlog::info("OrdinaryShadowRefresh: total={} caller={} pair={} owned={} left={} right={}",cache[0],cache[1],cache[2],cache[3],cache[4],cache[5]);
+            const auto shared=NativeOrdinaryShadowCache::get().shared_stats();
+            if(shared.calls || shared.fallback)
+                spdlog::info("SharedShadow: calls={} fallback={} seeds={} refits={} reused={} matched={} different={}",
+                    shared.calls,shared.fallback,shared.seeds,shared.refits,shared.reused,shared.matched,shared.different);
             if(NativeShadowAtlasProbe::get().installed()){
                 const auto atlas=NativeShadowAtlasProbe::get().stats();
                 const auto& p=atlas.last;
@@ -2967,8 +3002,10 @@ vr_camera::Matrix Sm2Probe::camera_anchor(const vr_camera::Matrix& game,const En
     return m_view_camera.camera(game,eye.view_settings,eye.reference_epoch,eye.units_per_metre,focus,!cinematic || *cinematic);
 }
 
-bool Sm2Probe::apply_view_settings(const VrViewSettings& value,bool persist)
+bool Sm2Probe::apply_view_settings(const VrViewSettings& requested,bool persist)
 {
+    // Stick pitch is fixed for the launch, whatever the file, a reset or the overlay hands in.
+    auto value=requested;value.stick_pitch=m_stick_pitch;
     if(!value.valid() || !VrViewSettings::allowed(value.mode,m_chase_launch) || (m_vr_session && !m_vr_session->set_view_settings(value))) return false;
     m_view_settings=value;
     m_view_camera.reset();
@@ -2979,9 +3016,9 @@ bool Sm2Probe::apply_view_settings(const VrViewSettings& value,bool persist)
         EngineArmDriver::get().allow(false,m_vr_session?m_vr_session->epoch():0);
         EngineWeaponProbe::get().aim_driver().allow(false,0);
     }
-    spdlog::info("VrView: mode={} diorama_scale={} distance={} height={} pitch={} follow={} recenter={} shoulder_distance={} height={} side={} shoulder_scale={} chase_scale={}",
+    spdlog::info("VrView: mode={} diorama_scale={} distance={} height={} pitch={} follow={} recenter={} shoulder_distance={} height={} side={} shoulder_scale={} chase_scale={} stick_pitch={}",
         VrViewSettings::name(value.mode),value.diorama_scale,value.diorama_distance,value.diorama_height,value.diorama_pitch,value.diorama_follow,value.diorama_recenter,
-        value.shoulder_distance,value.shoulder_height,value.shoulder_side,value.shoulder_scale,value.chase_scale);
+        value.shoulder_distance,value.shoulder_height,value.shoulder_side,value.shoulder_scale,value.chase_scale,value.pitches_with_stick());
     if(persist && !m_view_settings_path.empty() && !m_view_file.to_save(value).save(m_view_settings_path)) spdlog::warn("VrView: could not save camera settings");
     return true;
 }
@@ -2991,7 +3028,7 @@ void Sm2Probe::poll_view_settings()
     const auto now=std::chrono::steady_clock::now();
     if(m_view_settings_path.empty() || now<m_next_view_settings_poll) return;
     m_next_view_settings_poll=now+std::chrono::seconds(1);
-    if(const auto value=m_view_file.changed(VrViewSettings::load(m_view_settings_path),m_chase_launch);value && *value!=m_view_settings) apply_view_settings(*value);
+    if(const auto value=m_view_file.changed(VrViewSettings::load(m_view_settings_path),m_chase_launch,m_stick_pitch);value && *value!=m_view_settings) apply_view_settings(*value);
 }
 
 void Sm2Probe::poll_calibration()
@@ -3236,6 +3273,14 @@ void Sm2Probe::on_draw_ui()
             ImGui::TreePop();
         }
         if (ImGui::Checkbox("Stereo eye offsets",&m_vr_stereo)) { m_vr_session->set_stereo(m_vr_stereo); }
+        if(EnginePoseEditor::get().enabled()&&ImGui::TreeNode("Photo pose nodes (prototype)")){
+            auto s=EnginePoseEditor::get().settings();bool changed=false;
+            for(size_t i=0;i<vr_pose::Settings::PARAMETERS.size();++i){const auto& p=vr_pose::Settings::PARAMETERS[i];changed|=ImGui::SliderFloat(p.name,&s.values.values[i],p.minimum,p.maximum,"%.3f");}
+            if(ImGui::Button("Reset pose node defaults")){s={};changed=true;}
+            if(changed&&s.valid()){EnginePoseEditor::get().settings(s);EnginePoseEditor::get().save();}
+            if(ImGui::Button("Save pose node preset"))EnginePoseEditor::get().save(true);
+            ImGui::TextUnformatted("Trigger: grab. B: undo; hold one second: reset pose.");ImGui::TreePop();
+        }
         bool calibration_changed = ImGui::SliderFloat("World units per metre",&m_vr_calibration.units_per_metre,VrCalibration::SCALE.minimum,VrCalibration::SCALE.maximum,"%.3f",ImGuiSliderFlags_Logarithmic);
         {float first_person=m_vr_calibration.first_person_units_per_metre.value_or(m_vr_calibration.units_per_metre);
          if(ImGui::SliderFloat("First-person units per metre",&first_person,VrCalibration::FIRST_PERSON_SCALE.minimum,VrCalibration::FIRST_PERSON_SCALE.maximum,"%.3f")) {m_vr_calibration.first_person_units_per_metre=first_person;calibration_changed=true;}}

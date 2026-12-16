@@ -220,6 +220,39 @@ class LaunchFlagDriftTests(unittest.TestCase):
 class LauncherFlagTests(unittest.TestCase):
     """Windows PowerShell 5.1 (what this machine and players have) on the real launcher."""
 
+    def test_pose_and_stick_pitch_keep_smooth_turn_and_both_performance_controls(self):
+        result = run_ps(LAUNCHER, '-Controls', '-Gestures', '-Turn', 'Smooth', '-PoseEditor',
+                        '-StickPitch', '-SharedShadows', '-EarlyOpenXrHandoff',
+                        '-Tag', 'test_pose_look_perf', '-PrintEnv')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        values = json.loads(result.stdout)
+        for key in ('SM2VR_POSE_EDITOR', 'SM2VR_STICK_PITCH', 'SM2VR_SMOOTH_TURN'):
+            self.assertEqual(values[key], '1', key)
+        for key, mode in [('SM2VR_DIAG_SHADOW_REFRESH_CONTROL', 'shared'),
+                          ('SM2VR_ORDINARY_HANDOFF_CONTROL', 'xr_ready')]:
+            self.assertEqual(Path(values[key]).read_text().strip(), mode, key)
+
+    def test_pose_editor_comes_with_motion_controls_and_opts_out(self):
+        # Joint posing is on with -Controls since 1.0.3; -PoseEditor only adds the validation receipt.
+        plain = json.loads(run_ps(LAUNCHER, '-Controls', '-PrintEnv').stdout)
+        self.assertEqual(plain['SM2VR_POSE_EDITOR'], '1')
+        self.assertTrue(Path(plain['SM2VR_POSE_EDITOR_CONFIG']).is_absolute())
+        self.assertNotIn('SM2VR_POSE_EDITOR_STATE', plain)
+        off = json.loads(run_ps(LAUNCHER, '-Controls', '-NoPoseEditor', '-PrintEnv').stdout)
+        self.assertNotIn('SM2VR_POSE_EDITOR', off)
+        self.assertNotIn('SM2VR_POSE_EDITOR_CONFIG', off)
+        for switches, message in ((['-PoseEditor'], '-PoseEditor needs -Controls'),
+                                  (['-NoPoseEditor'], '-NoPoseEditor needs -Controls'),
+                                  (['-Controls', '-PoseEditor', '-NoPoseEditor'], 'contradict')):
+            result = run_ps(LAUNCHER, *switches, '-PrintEnv')
+            self.assertNotEqual(result.returncode, 0, switches)
+            self.assertIn(message, result.stderr)
+        result = run_ps(LAUNCHER, '-Controls', '-PoseEditor', '-PrintEnv')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        values = json.loads(result.stdout)
+        self.assertEqual(values['SM2VR_POSE_EDITOR'], '1')
+        self.assertTrue(Path(values['SM2VR_POSE_EDITOR_STATE']).is_absolute())
+
     def test_launcher_refuses_removed_and_unknown_switches(self):
         TEMP.mkdir(parents=True, exist_ok=True)
         for switch in (*REMOVED_SWITCHES, 'NoCompactHuds'):

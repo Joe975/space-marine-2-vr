@@ -87,7 +87,7 @@ void Sm2Probe::trace_camera(const vr_camera::Matrix& game,const vr_camera::Matri
     if(!vr_trace::Recorder::get().enabled() || eye.synthetic || eye.eye<0 || eye.eye>1) return;
     vr_camera::Matrix world{},view{};
     // The same composition EngineCameraProbe renders with, so this is the eye the player sees.
-    if(!vr_camera::compose(anchor,eye.relative_eye,eye.units_per_metre,world,view,eye.view_settings.mode!=VrViewMode::diorama)) return;
+    if(!vr_camera::compose(anchor,eye.relative_eye,eye.units_per_metre,world,view,eye.view_settings.level_eyes())) return;
     const auto follow=EngineBodyFollowing::get().snapshot();
     vr_trace::Camera record;record.time=std::chrono::steady_clock::now();record.game=game;record.anchor=anchor;record.units_per_metre=eye.units_per_metre;
     record.actor=follow.follow.actor;record.camera_mode=eye.viewer_anchor?5:static_cast<int>(follow.follow.camera_mode);record.anchored=follow.follow.anchored && !eye.viewer_anchor;

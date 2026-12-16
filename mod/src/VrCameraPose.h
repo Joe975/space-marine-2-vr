@@ -87,6 +87,28 @@ inline bool level_anchor(const Matrix& input,Matrix& out,bool xr = true)
     out = result; return true;
 }
 
+// Keep heading, pitch and position but drop roll: the right axis stays horizontal. The stick-pitch
+// third-person view (SM2VR_STICK_PITCH, issue #18) tilts with the game camera's stick pitch, but an
+// animation's roll must not tilt the horizon. Looking straight up/down falls back to level_anchor.
+inline bool unrolled_anchor(const Matrix& input,Matrix& out,bool xr = true)
+{
+    if (!rigid(input,xr)) { return false; }
+    const auto forward_length = std::hypot(input[8],input[10]);
+    if (forward_length <= 1e-3f) { return level_anchor(input,out,xr); }
+    const float determinant = input[0]*(input[5]*input[10]-input[6]*input[9])-
+        input[1]*(input[4]*input[10]-input[6]*input[8])+input[2]*(input[4]*input[9]-input[5]*input[8]);
+    const float sign = determinant < 0 ? -1.0f : 1.0f;
+    auto result = IDENTITY;
+    for (int j = 0; j < 3; ++j) { result[8+j] = input[8+j]; }
+    result[0] = sign*input[10]/forward_length; result[1] = 0; result[2] = -sign*input[8]/forward_length;
+    // up = sign * (forward x right): (0,1,0) when forward is level, as level_anchor gives.
+    const float* f = &result[8]; const float* r = &result[0];
+    result[4] = sign*(f[1]*r[2]-f[2]*r[1]); result[5] = sign*(f[2]*r[0]-f[0]*r[2]); result[6] = sign*(f[0]*r[1]-f[1]*r[0]);
+    result[12] = input[12]; result[13] = input[13]; result[14] = input[14];
+    if (!rigid(result,xr)) { return false; }
+    out = result; return true;
+}
+
 // Recenter at the reference head, not the room floor. Preserve eye-to-head translation/IPD.
 inline bool relative_eye(const Matrix& reference_head, const Matrix& current_head, const Matrix& eye_to_head, Matrix& out)
 {

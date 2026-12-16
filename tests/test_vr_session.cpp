@@ -471,7 +471,8 @@ void viewer_mode_session() {
     s.finisher=true;for(int i=0;i<40;++i)require(!(step(0x810,true)&XINPUT_GAMEPAD_X),"a held click in a cutscene is never native X");
     require(!(step(0,true)&XINPUT_GAMEPAD_X),"a click held out of a cutscene starts its hold there");
     s.finisher=false;step(0,true);
-    auto first_person=vr_camera::IDENTITY;first_person[12]=10;first_person[13]=5;first_person[14]=-3;
+    auto first_person=vr_camera::IDENTITY;first_person[0]=-1; // Native camera rows have determinant -1; bone/controller rows have +1.
+    first_person[12]=10;first_person[13]=5;first_person[14]=-3;
     const auto noted=last->eyes[0];session.note_first_person_anchor(first_person,noted);
     s.menu=true;int held{};
     while(!session.viewer_engaged())require(!(step(0,true,false)&XINPUT_GAMEPAD_START) && ++held<60,"a one-second hold starts the viewer");
@@ -492,6 +493,63 @@ void viewer_mode_session() {
     require(expected && last->eyes[0].viewer_anchor && *last->eyes[0].viewer_anchor==*expected && last->eyes[1].viewer_anchor==last->eyes[0].viewer_anchor &&
         last->eyes[0].units_per_metre==noted.units_per_metre,"viewer eyes start from the noted first-person view");
     require(!last->controllers && !last->input && !session.controller_poses(base+milliseconds(frame*20)),"viewer frames carry no hands or game input");
+    {   // Pose handles use physical controller poses while the game's input stays neutral.
+        unsigned edits{};vr_pose::Input seen;
+        session.set_pose_editor_input([&](const vr_pose::Input& edit){++edits;seen=edit;return vr_pose::Routing{{true,true},true};});
+        const auto before=session.viewer_status().rig;
+        s.fire=.9f;s.aim=.8f;s.interact=true;s.move_y=1;s.turn_y=1;
+        for(int i=0;i<10;++i)require(!step(0x108,true),"pose manipulation never reaches native gameplay input");
+        const auto after=session.viewer_status().rig;
+        require(edits==10&&seen.active&&seen.undo&&seen.hands[0]&&seen.hands[1]&&vr_camera::rigid(*seen.hands[0])&&
+            seen.triggers[0]==.8f&&seen.triggers[1]==.9f&&seen.units==before.units_per_metre,"editor gets fresh world poses, both physical triggers, B and the viewer scale");
+        vr_camera::Matrix relative{};require(vr_camera::relative_eye(seen.tracking_reference,left,vr_camera::IDENTITY,relative),"controller reference conversion");
+        const auto room=vr_camera::multiply(relative,seen.room_rig);const auto world=vr_viewer::world(after.anchor,after.units_per_metre,vr_arm::position(room));
+        require(vr_arm::length(vr_arm::sub(world,vr_arm::position(*seen.hands[0])))<.00001f,"editor controller origin matches the viewer's actual world mapping");
+        const auto check_head=[&]{
+            vr_camera::Matrix relative_head{},head_world{},head_view{};
+            require(vr_camera::relative_eye(seen.tracking_reference,fake->pose.head,vr_camera::IDENTITY,relative_head),"head reference conversion");
+            require(vr_camera::compose(seen.viewer_anchor,vr_camera::multiply(relative_head,seen.room_rig),seen.units,head_world,head_view,false),"independent camera compose for headset centre");
+            require(seen.head&&vr_arm::length(vr_arm::sub(*seen.head,vr_arm::position(head_world)))<.00001f,"pose editor gets the headset centre in the same post-navigation world frame as eyes and hands");
+        };check_head();
+        require(before.anchor!=after.anchor&&before.units_per_metre==after.units_per_metre&&seen.viewer_anchor==after.anchor,"sticks fly during a pose grab and the editor uses the resulting camera placement in the same poll");
+        s.move_y=s.turn_y=0;s.parry=1;step(0x108,true);const auto grip=session.viewer_status().rig;
+        left[12]+=.1f;fake->pose.controllers={left,right};step(0x108,true);
+        require(session.viewer_status().rig.anchor!=grip.anchor&&seen.viewer_anchor==session.viewer_status().rig.anchor,"one grip drags the world during a pose grab with no placement lag");
+        left[12]-=.1f;fake->pose.controllers={left,right};step(0x108,true);
+        s.melee=1;step(0x108,true);const auto scale=session.viewer_status().rig;
+        right[12]+=.4f;fake->pose.controllers={left,right};step(0x108,true);
+        require(session.viewer_status().rig.units_per_metre<scale.units_per_metre&&seen.units==session.viewer_status().rig.units_per_metre&&seen.viewer_anchor==session.viewer_status().rig.anchor,"two grips scale during a pose grab and editor hands use the new scale immediately");
+        check_head();
+        right[12]-=.4f;fake->pose.controllers={left,right};step(0x108,true);
+        s.parry=s.melee=0;step(0x108,true);s.turn_x=0;step(0x108,true);const auto snaps=session.viewer_status().rig.snaps;
+        s.turn_x=1;step(0x108,true);s.turn_x=0;step(0x108,true);
+        require(session.viewer_status().rig.snaps==snaps+1&&session.viewer_status().rig.presets==before.presets,"snap turning works while held triggers never cycle the scale preset");
+        {   // Independent physical grip and raw origin: an Index's measured
+            // 13 cm separation must not leak into direct photo picking/drawing.
+            const auto saved_head=fake->pose.head;
+            auto grip_left=left,grip_right=right;grip_left[14]+=.13f;grip_right[14]+=.13f;
+            fake->pose.grips={grip_left,grip_right};s={};
+            for(float yaw:std::array{0.f,.7f,-.8f}){
+                fake->pose.head[0]=fake->pose.head[10]=std::cos(yaw);fake->pose.head[2]=-std::sin(yaw);fake->pose.head[8]=std::sin(yaw);
+                fake->pose.head[12]=saved_head[12]+.3f*std::sin(yaw);step(0x108,true);
+                check_head();
+                for(size_t hand=0;hand<2;++hand){
+                    vr_camera::Matrix relative_grip{};
+                    require(vr_camera::relative_eye(seen.tracking_reference,hand?grip_right:grip_left,vr_camera::IDENTITY,relative_grip),"physical grip recenter");
+                    const auto point=vr_viewer::world(seen.viewer_anchor,seen.units,vr_arm::position(vr_camera::multiply(relative_grip,seen.room_rig)));
+                    require(vr_arm::length(vr_arm::sub(point,vr_arm::position(*seen.hands[hand])))<.0001f,"photo pointer follows physical hand grip from front and side views, not the raw origin 13cm away");
+                }
+            }
+            fake->pose.head=saved_head;fake->pose.grips={};step(0x108,true);
+        }
+        vr_pose::Editor unavailable;
+        session.set_pose_editor_input([&](const auto& edit){seen=edit;return unavailable.input(edit);});
+        const auto unavailable_scale=session.viewer_status().rig.units_per_metre;
+        s={};s.fire=0;step(0x108,true);s.fire=1;step(0x108,true);s.fire=0;step(0x108,true);
+        require(session.viewer_status().rig.units_per_metre==unavailable_scale,"right trigger cannot cycle scale while pose initialization is unavailable");
+        s={};session.set_pose_editor_input({});
+    }
+    const auto travel_start=session.viewer_status().rig;
     // Right stick click saves a picture (2 Nov): one per click however long it's held, and the game never sees it.
     require(!session.take_photo_request(),"no click, no picture");
     s.finisher=true;
@@ -507,8 +565,8 @@ void viewer_mode_session() {
     fake->rumble_ok=false;require(!session.photo_pulse(),"a refused pulse is reported");fake->rumble_ok=true;fake->rumbles.clear();
     s.move_y=1;for(int i=0;i<10;++i)require(!step(0x108,true),"the game sees a neutral pad while flying");
     s.move_y=0;step(0x108,true);
-    const auto slid=*last->eyes[0].viewer_anchor;const auto forward=vr_viewer::direction(*expected,{0,0,-1});
-    const vr_viewer::Vec moved{slid[12]-(*expected)[12],slid[13]-(*expected)[13],slid[14]-(*expected)[14]};
+    const auto slid=*last->eyes[0].viewer_anchor;const auto forward=vr_viewer::direction(travel_start.anchor,{0,0,-1});
+    const vr_viewer::Vec moved{slid[12]-travel_start.anchor[12],slid[13]-travel_start.anchor[13],slid[14]-travel_start.anchor[14]};
     require(within(vr_viewer::length(moved),2.5f*.2f*noted.units_per_metre,1e-2f) && moved[0]*forward[0]+moved[2]*forward[2]>0,"the left stick slides the viewer forward");
     {   // The render thread can stamp tracking just after the present thread's poll time.
         s.move_y=1;++frame;const auto time=base+milliseconds(frame*20);
@@ -520,7 +578,7 @@ void viewer_mode_session() {
     s.parry=s.melee=1;step(0x108,true);
     right[12]=.6f;fake->pose.controllers={left,right};step(0x108,true);step(0x108,true);
     require(within(last->eyes[0].units_per_metre,noted.units_per_metre*.5f),"both grips: hands twice as far apart make the world twice as big");
-    require(session.viewer_status().rig.grabs==1,"one two-hand grab");
+    require(session.viewer_status().rig.grabs==travel_start.grabs+1,"one more two-hand grab");
     s.parry=s.melee=0;step(0x108,true);
     // Back into the viewer from first person: the Left B hold, the pause, X on the pause menu.
     const auto enter_again=[&]{

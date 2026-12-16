@@ -169,7 +169,7 @@ private:
     std::filesystem::path m_menu_settings_path;
     std::chrono::steady_clock::time_point m_next_menu_settings_poll{};
     bool m_menu_was_active{};
-    bool apply_view_settings(const VrViewSettings&,bool persist=false);
+    bool apply_view_settings(const VrViewSettings& requested,bool persist=false);
     vr_camera::Matrix camera_anchor(const vr_camera::Matrix&,const EngineCameraProbe::VrEye&);
     bool first_person_features() const; // first person and no viewer-mode phase
     void log_viewer(uint32_t native_flags);
@@ -194,6 +194,7 @@ private:
     std::atomic<bool> m_view_shortcuts_enabled{};
     std::filesystem::path m_view_settings_path;
     bool m_chase_launch{}; // -ChaseCam: stock camera files, view locked to chase
+    bool m_stick_pitch{}; // SM2VR_STICK_PITCH: shoulder and chase keep the game camera's stick pitch
     VrViewFile m_view_file; // the camera-mode file as last read or written; saves keep its own mode
     std::chrono::steady_clock::time_point m_next_view_settings_poll{};
     EngineCameraProbe::AnchorProvider m_first_person_anchor;
@@ -255,6 +256,9 @@ private:
     EyeTextureCapture m_eye_capture;
     EyeDumpRequest m_eye_dump_request;
     std::filesystem::path m_eye_dump_directory;
+    bool m_gunstrike_ab{};
+    std::atomic<bool> m_gunstrike_keep_canvas{};
+    std::atomic<std::chrono::steady_clock::rep> m_gunstrike_snapshot_deadline{};
     std::chrono::steady_clock::time_point m_next_eye_dump_poll{};
     bool m_gpu_capture_enabled{};
     unsigned m_frame_trace_count{};

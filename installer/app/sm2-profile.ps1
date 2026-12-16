@@ -11,7 +11,7 @@ function Read-Sm2Profile([string]$Path) {
     if ($p.schema -ne 1) { throw "Unsupported launch profile schema: $($p.schema)" }
     if ($p.runtime -cnotin @('OpenXR', 'OpenVR')) { throw "launch.json runtime must be OpenXR or OpenVR (got '$($p.runtime)')." }
     if ($p.gestures -and -not $p.controls) { throw 'launch.json: gestures needs controls.' }
-    foreach ($name in 'upright_torso', 'compact_hud', 'keep_head_visible', 'photo_native_pose', 'guard_guide', 'haptics', 'left_handed', 'two_hand_aim') {
+    foreach ($name in 'upright_torso', 'compact_hud', 'keep_head_visible', 'photo_native_pose', 'guard_guide', 'haptics', 'left_handed', 'two_hand_aim', 'photo_posing') {
         if ($p.$name -and -not $p.controls) { throw "launch.json: $name needs controls." }
     }
     # left_handed: weapons, holsters and buttons change hands; OpenXR only (docs/LEFT_HANDED.md).
@@ -47,6 +47,16 @@ function Set-Sm2Turn($Profile, [string]$Turn, $Speed) {
     return $Profile
 }
 
+# Right stick up/down tilts the shoulder and chase views (issue #18), from the app's "Right stick
+# tilts view" box (settings.json). Off unless chosen: an artificial pitch is a strong motion-sickness
+# trigger. Nothing chosen leaves the profile as it is.
+function Set-Sm2StickPitch($Profile, $StickPitch) {
+    if ($null -eq $StickPitch -or "$StickPitch" -eq '') { return $Profile }
+    if ($StickPitch -isnot [bool]) { throw "settings.json stick_pitch must be true or false (got '$StickPitch')." }
+    $Profile | Add-Member -Force NoteProperty stick_pitch $StickPitch
+    return $Profile
+}
+
 # The player's main hand, from the app's Main hand box (settings.json). The app's settings stay
 # when an update replaces the package, launch.json with it. Nothing chosen leaves the profile as it is.
 $Sm2MainHands = [ordered]@{ right = 'Right'; left = 'Left'; left_sticks = 'Left, walk on left stick' }
@@ -74,10 +84,18 @@ function ConvertTo-Sm2Launch {
     $e['SM2VR_ORDINARY_DUMP_DIR'] = $DumpDirectory
     $e['SM2VR_ORDINARY_SHADING_CONTROL'] = Join-Path $DumpDirectory 'shading.txt'
     $files[$e['SM2VR_ORDINARY_SHADING_CONTROL']] = $(if ($Profile.native_shadows) { 'light_union' } else { 'light_union_shadow_refresh' })
+    # One sun-shadow fit for both eyes (docs/validation/shared-shadow-fit-2026-12-12.md); native_shadows keeps the game's reuse.
+    if ($Profile.shared_shadows -and -not $Profile.native_shadows) {
+        $e['SM2VR_DIAG_SHADOW_REFRESH_CONTROL'] = Join-Path $DumpDirectory 'shadow_refresh.txt'
+        $files[$e['SM2VR_DIAG_SHADOW_REFRESH_CONTROL']] = 'shared'
+    }
     # The right eye's view takes the HDR core's index-0 eye adaptation (NativeAdaptationMirror.h), as in the dev launcher.
     $e['SM2VR_ADAPTATION_MIRROR'] = '1'
     if ($Chase) {
         $e['SM2VR_CHASE_CAM'] = '1'
+        # The game's aim ray, read only (no motion controls steer it): the crosshair goes to where the
+        # shots land, at that depth, instead of a plane 1.5 m ahead (docs/THIRD_PERSON.md, 17 Dec).
+        $e['SM2VR_WEAPON_AIM'] = '1'
         # The game's HUD, prompt and markers in the headset, as in first person.
         if ($Profile.compact_hud) { $e['SM2VR_NATIVE_HUD'] = '1' }
     }
@@ -95,6 +113,11 @@ function ConvertTo-Sm2Launch {
         if ($Profile.left_handed_keep_sticks) { $e['SM2VR_LEFT_HANDED_KEEP_STICKS'] = '1' }
         # Photo mode freezes the player's arm and finger pose unless the game's own was chosen (docs/VIEWER_MODE.md).
         if ($Profile.photo_native_pose) { $e['SM2VR_PHOTO_NATIVE_POSE'] = '1' }
+        # Joint posing in photo mode: grab a joint with a trigger and turn it (docs/PHOTO_POSE_EDITOR.md).
+        if ($Profile.photo_posing) {
+            $e['SM2VR_POSE_EDITOR'] = '1'
+            $e['SM2VR_POSE_EDITOR_CONFIG'] = Join-Path $ConfigDirectory 'index_pose_editor.calibration'
+        }
         # Thumbs-up: play unless the profile asks for photo-only or off.
         if ($null -ne $Profile.thumbs_up -and $Profile.thumbs_up -ne 'play') { $e['SM2VR_THUMBS_UP'] = [string]$Profile.thumbs_up }
         if ($Profile.upright_torso) { $e['SM2VR_UPRIGHT_TORSO'] = '1' }
@@ -134,6 +157,8 @@ function ConvertTo-Sm2Launch {
             $e['SM2VR_GRENADE_AIM_CONFIG'] = Join-Path $ConfigDirectory 'index_grenade_aim.calibration'
         }
     }
+    # Shoulder (F8) and chase follow the right stick's pitch instead of staying level (docs/THIRD_PERSON.md).
+    if ($Profile.stick_pitch -and ($Chase -or $Profile.controls)) { $e['SM2VR_STICK_PITCH'] = '1' }
     if ($Profile.trace) { $e['SM2VR_TRACE'] = '1' }
     return @{ Env = $e; Files = $files }
 }

@@ -35,7 +35,7 @@ struct Rig {
     std::array<uint8_t,0x100> actor{},entity{},network{},definition{},root{},rig_attribute{},rig{},formats{},layout{};
     uintptr_t root_link{};
     std::array<uint8_t,256> attributes{};
-    std::array<uint8_t,0x200> instance{};
+    std::array<uint8_t,0x400> instance{};
     std::array<uint8_t,0x60> properties{};
     std::array<uintptr_t,2> definition_context{};
     std::array<uint8_t,0x40> hierarchy{},names{},bind_attribute{},bind_buffer{};
@@ -82,6 +82,7 @@ struct Rig {
         write(rig.data(),0x48,reinterpret_cast<uintptr_t>(bind_attribute.data())); write(bind_attribute.data(),0x10,reinterpret_cast<uintptr_t>(bind_buffer.data()));
         channels={reinterpret_cast<uintptr_t>(bind_positions.data()),reinterpret_cast<uintptr_t>(bind_rotations.data())}; write(bind_buffer.data(),0x20,reinterpret_cast<uintptr_t>(channels.data()));
         write(entity.data(),0x98,EngineArmProbe::Matrix{1,0,0,0,0,1,0,0,0,0,1,0,10,20,30,1});
+        write(instance.data(),0x340,EngineArmProbe::Matrix{1,0,0,0,0,1,0,0,0,0,1,0,10,20,30,1});
         write(wrapper.data(),0x2870,reinterpret_cast<uintptr_t>(record.data()));
         write(wrapper.data(),0x2880,int32_t(0));
         write(record.data(),4,uint16_t(7));
@@ -113,6 +114,74 @@ int main() {
         require(state.pose->animset==7 && state.pose->bones.size()==2 && state.pose->bones[0].rig_index==0 && state.pose->bones[0].skin_index==2 && state.pose->bones[1].local[12]==42,"capture native final writes and actual signed rig-to-skin map, excluding unmapped bone");
         require(state.pose->rig==reinterpret_cast<uintptr_t>(player.rig.data()),"resolve the native animset-specific rig attribute");
         require(state.pose->layout && state.pose->layout->names[2]=="HANDL" && state.pose->layout->parents[2]==1 && state.pose->layout->bind_locals[0][15]==1 && state.pose->world_valid && state.pose->world[12]==10,"read owned native rig names, hierarchy, bind pose and world transform");
+        {
+            const auto seed=*state.pose;
+            require(!probe.snapshot(seed.received+std::chrono::seconds(5)).pose,"ordinary pose freshness remains bounded during a freeze");
+            require(probe.retained_pose(seed).has_value(),"frozen diagnostic independently revalidates the retained live owner");
+            const auto previous=player.pose[2][13];player.pose[2][13]=3;
+            require(probe.retained_pose(seed)->bones[0].local[13]==3,"retained capture reads current locals, not stale snapshot values");player.pose[2][13]=previous;
+            const auto map_before=player.indices[0];player.indices[0]=1;
+            require(!probe.retained_pose(seed)&&!probe.capture_frozen_pose(seed),"changed mapping content refuses even with the same mapping pointer at entry too");player.indices[0]=map_before;
+            write(player.instance.data(),0xd0,reinterpret_cast<uintptr_t>(npc.pose.data()));
+            require(!probe.retained_pose(seed)&&!probe.capture_frozen_pose(seed),"replacement local buffer refuses at entry too");write(player.instance.data(),0xd0,reinterpret_cast<uintptr_t>(player.pose.data()));
+            write(player.rig_attribute.data(),0x10,reinterpret_cast<uintptr_t>(npc.rig.data()));
+            require(!probe.retained_pose(seed)&&!probe.capture_frozen_pose(seed),"replacement rig refuses at entry too");write(player.rig_attribute.data(),0x10,reinterpret_cast<uintptr_t>(player.rig.data()));
+            write(player.entity.data(),0x98,vr_camera::IDENTITY);
+            require(!probe.retained_pose(seed),"changed actor world refuses");
+            // Native world evaluation uses instance+0x340, not the entity at the
+            // earlier publication. A walking photo entry keeps a distinct root.
+            auto evaluated_root=seed.world;
+            evaluated_root[0]=evaluated_root[10]=0;evaluated_root[2]=-1;evaluated_root[8]=1;
+            evaluated_root[12]+=.025f;
+            write(player.instance.data(),0x340,evaluated_root);
+            const auto moving_entry=probe.capture_frozen_pose(seed);
+            require(moving_entry&&moving_entry->world==evaluated_root&&moving_entry->frozen_entity_world==vr_camera::IDENTITY,
+                "frozen entry captures the live native instance evaluation root, separately from the actor guard");
+            require(probe.retained_pose(*moving_entry).has_value(),"distinct native evaluation root remains authenticated while frozen");
+            auto replaced_root=evaluated_root;replaced_root[12]+=.01f;write(player.instance.data(),0x340,replaced_root);
+            require(!probe.retained_pose(*moving_entry),"a changed native evaluation root refuses a frozen transaction");
+            replaced_root[4]=.2f;write(player.instance.data(),0x340,replaced_root);
+            require(!probe.capture_frozen_pose(seed),"malformed native instance roots are never adopted at entry");
+            write(player.instance.data(),0x340,seed.world);
+            require(!probe.retained_pose(*moving_entry),"restoring a different valid instance root cannot revive the old frozen frame");
+            require(probe.snapshot(seed.received).pose->world==seed.world,"frozen capture never changes the ordinary publication's actor frame");
+            const auto entry=probe.capture_frozen_pose(seed);
+            require(entry&&entry->world==seed.world&&entry->frozen_entity_world==vr_camera::IDENTITY&&entry->publication_generation==seed.publication_generation&&probe.retained_pose(*entry),"entry captures the actor guard while preserving the native evaluation root and publication identity");
+            require(!probe.snapshot(seed.received+std::chrono::seconds(5)).pose,"entry capture never extends ordinary freshness");
+            auto moved=vr_camera::IDENTITY;moved[12]=.5f;write(player.entity.data(),0x98,moved);
+            require(!probe.retained_pose(*entry),"movement after entry still refuses strict frozen edits");
+            moved[0]=.4f;write(player.entity.data(),0x98,moved);
+            require(!probe.capture_frozen_pose(seed),"entry never accepts a nonuniform or malformed entity transform");
+            write(player.entity.data(),0x98,seed.world);
+            actor=reinterpret_cast<uintptr_t>(npc.actor.data());
+            require(!probe.retained_pose(seed)&&!probe.capture_frozen_pose(seed),"a new current camera owner refuses entry too");
+            actor=0;require(probe.retained_pose(seed).has_value(),"paused camera tracker expiry does not erase verified native ownership links");actor=seed.owner.actor;
+            write(player.controller.data(),0x1e9,uint8_t(1));
+            require(!probe.retained_pose(seed)&&!probe.capture_frozen_pose(seed),"ragdoll ownership refuses entry too");write(player.controller.data(),0x1e9,uint8_t(0));
+            actor=0;probe.observe_controller(player.controller.data(),seed.received+std::chrono::seconds(2));
+            require(!probe.snapshot(seed.received+std::chrono::seconds(2)).pose,"real paused controller observation expires the ordinary collection");
+            require(probe.retained_pose(seed).has_value(),"frozen receipt survives ordinary camera-tracker expiry after independently proving live owner links");
+            probe.observe_publication(player.wrapper.data(),0,seed.received+std::chrono::seconds(2));
+            require(probe.retained_pose(seed).has_value(),"a native no-publication return preserves the last successful frozen receipt");
+            bool photo_gate=true;unsigned ordinary_callbacks{};std::optional<EngineArmProbe::Pose> final_frozen;
+            probe.set_retained_publication_gate([&]{return photo_gate;});
+            probe.set_pose_observer([&](const auto&){++ordinary_callbacks;});
+            probe.set_post_pose_observer([&](const auto& captured){final_frozen=captured;});
+            probe.observe_publication(player.wrapper.data(),1,seed.received+std::chrono::seconds(2));
+            require(final_frozen && !probe.retained_pose(seed) && probe.retained_pose(*final_frozen),"the final paused native publication replaces the receipt using complete live links");
+            require(!probe.snapshot(seed.received+std::chrono::seconds(2)).pose && ordinary_callbacks==0,"frozen-only capture neither revives the ordinary snapshot nor calls its arm writer");
+            photo_gate=false;probe.observe_publication(player.wrapper.data(),1,seed.received+std::chrono::seconds(3));
+            require(!probe.retained_pose(*final_frozen),"a successful publication outside the explicit pause gate invalidates the old receipt");
+            probe.set_retained_publication_gate({});probe.set_pose_observer({});probe.set_post_pose_observer({});
+            actor=seed.owner.actor;probe.observe_controller(player.controller.data(),EngineArmProbe::Clock::now());
+            unsigned order{};
+            probe.set_pose_observer([&](const auto&){require(order==0,"primary observer comes first");order=1;});
+            probe.set_post_pose_observer([&](const auto&){require(order==1,"retained observer follows ordinary bone edits");order=2;});
+            final_pose(native_wrapper);require(order==2,"real publication hook runs both observers");
+            require(!probe.retained_pose(seed)&&!probe.capture_frozen_pose(seed),"a newer publication invalidates entry too, even for the same actor and buffers");
+            probe.set_pose_observer({});probe.set_post_pose_observer({});
+            state=probe.snapshot();
+        }
         for(bool throwing:{false,true}) {
             probe.set_pose_observer([throwing](const auto&){SetLastError(0xbeef);if(throwing)throw std::runtime_error{"fixture observer exception"};});
             const auto native_count=published;const auto result=final_pose(native_wrapper);const auto native_error=GetLastError();

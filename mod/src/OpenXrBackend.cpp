@@ -369,7 +369,7 @@ struct OpenXrBackend::State {
     bool focused() const { return running && !terminal && attached && session_state==XR_SESSION_STATE_FOCUSED; }
     // Raw-equivalent OpenVR controller origin, only while position and orientation are both
     // valid and actively tracked (the OpenVR TrackingResult_Running_OK requirement).
-    std::optional<vr_camera::Matrix> controller(size_t hand,XrTime time,int64_t log_qpc=0) {
+    std::optional<vr_camera::Matrix> controller(size_t hand,XrTime time,int64_t log_qpc=0,std::optional<vr_camera::Matrix>* physical_grip=nullptr) {
         if(!grips[hand]) return {};
         XrSpaceLocation location{XR_TYPE_SPACE_LOCATION};
         if(XR_FAILED(api.LocateSpace(grips[hand],stage,time,&location))) return {};
@@ -377,6 +377,7 @@ struct OpenXrBackend::State {
             XR_SPACE_LOCATION_POSITION_TRACKED_BIT|XR_SPACE_LOCATION_ORIENTATION_TRACKED_BIT;
         if((location.locationFlags&flags)!=flags) return {};
         const auto grip=openxr_conversion::matrix(location.pose); if(!grip) return {};
+        if(physical_grip)*physical_grip=grip;
         if(grip_log && log_qpc) { // Phase 0 fit input: the grip before conversion, at this QPC.
             std::fprintf(grip_log,"%lld,%zu",static_cast<long long>(log_qpc),hand);
             for(float v:*grip) std::fprintf(grip_log,",%.9g",v);
@@ -656,7 +657,7 @@ std::optional<VrBackend::Tracking> OpenXrBackend::tracking() {
         // sync first; unfocused sessions get no controller poses at all. Only the sync: the action
         // values are read by controllers(), not here (MOD_REVIEW_2026-10-29).
         if(s.focused()) s.sync_actions();
-        for(size_t hand=0;hand<2;++hand) out.controllers[hand]=s.controller(hand,time,counter.QuadPart);
+        for(size_t hand=0;hand<2;++hand) out.controllers[hand]=s.controller(hand,time,counter.QuadPart,&out.grips[hand]);
         if(s.grip_log) std::fflush(s.grip_log); // The launcher kills the game: never rely on fclose.
         const bool focus=s.focused();
         for(size_t hand=0;hand<2;++hand) {

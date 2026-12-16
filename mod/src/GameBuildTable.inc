@@ -22,6 +22,7 @@ inline constexpr Delta DELTA_EXE_6AD10FCB_1000000[]{{19,0xd0},{20,0x0e},{32,0x60
 inline constexpr Delta DELTA_EXE_6AD10FCB_1007A20[]{{61,0xc0},{62,0x04},{70,0xc0},{71,0x1d},{90,0x40},{91,0x1d}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_12AED3E[]{{3,0x60},{4,0x03},{13,0x60},{14,0x03},{20,0x90},{21,0x01},{87,0xa0},{88,0x01}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1343F10[]{{32,0x30},{33,0x03},{54,0x90},{55,0x1a}};
+inline constexpr Delta DELTA_EXE_6AD10FCB_134A7B0[]{{66,0x70},{67,0x0e},{92,0x20},{93,0x02}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_134C2E0[]{{10,0x50},{11,0x02}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_134C30C[]{{69,0xb0},{70,0x0a},{76,0x70},{77,0x02},{86,0x70},{87,0x02}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_136A0E0[]{{12,0x30},{13,0x0f},{25,0xd0},{26,0x0a},{69,0x50},{70,0x0d}};
@@ -74,6 +75,7 @@ inline constexpr Delta DELTA_EXE_6AD10FCB_1D76B50[]{{48,0xc0},{49,0x7d}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1D77410[]{{44,0x40},{70,0x40},{87,0x40}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1D774A0[]{{7,0xc0}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1D7FA70[]{{9,0x40},{10,0x05},{85,0x80},{86,0x04}};
+inline constexpr Delta DELTA_EXE_6AD10FCB_1D92F20[]{{55,0x40},{56,0x07}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1D95680[]{{22,0xa0},{23,0x3d},{69,0x40},{70,0x07}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1DB9535[]{{9,0x40},{10,0x0d},{27,0x68},{28,0x67},{29,0x03},{34,0x68},{35,0x67},{36,0x03},{45,0xa8},{46,0x67},{47,0x03}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1E2D9BF[]{{75,0x80},{76,0x1c},{89,0x90},{90,0x04}};
@@ -81,6 +83,7 @@ inline constexpr Delta DELTA_EXE_6AD10FCB_1E2D9C4[]{{70,0x80},{71,0x1c},{84,0x90
 inline constexpr Delta DELTA_EXE_6AD10FCB_1E778F0[]{{75,0x40},{76,0x07}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1E92740[]{{35,0x40},{36,0x05},{45,0x80},{46,0x04},{81,0xc0},{82,0x04}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1EDEAA0[]{{42,0xc0},{43,0x04}};
+inline constexpr Delta DELTA_EXE_6AD10FCB_1EDF0E0[]{{59,0x80},{60,0x04},{79,0x80},{80,0x04}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1EE1130[]{{26,0x80},{27,0x05},{49,0x80},{50,0x07},{59,0x80},{60,0x0d},{66,0x60},{67,0x05}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1EF8DD0[]{{77,0x40},{78,0x1d}};
 inline constexpr Delta DELTA_EXE_6AD10FCB_1EF97D9[]{{23,0x40},{24,0x05}};
@@ -160,6 +163,7 @@ inline constexpr Entry ENTRIES_EXE_6AD10FCB[]{
     {0x1007a20,0x1007a20,94,DELTA_EXE_6AD10FCB_1007A20},
     {0x12aed3e,0x12aed9e,94,DELTA_EXE_6AD10FCB_12AED3E},
     {0x1343f10,0x1343ce0,96,DELTA_EXE_6AD10FCB_1343F10},
+    {0x134a7b0,0x134a580,96,DELTA_EXE_6AD10FCB_134A7B0},
     {0x134c2e0,0x134c0b0,96,DELTA_EXE_6AD10FCB_134C2E0},
     {0x134c30c,0x134c0dc,94,DELTA_EXE_6AD10FCB_134C30C},
     {0x136a0e0,0x1369ef0,96,DELTA_EXE_6AD10FCB_136A0E0},
@@ -222,7 +226,9 @@ inline constexpr Entry ENTRIES_EXE_6AD10FCB[]{
     {0x1d7fa70,0x1d7fdb0,95,DELTA_EXE_6AD10FCB_1D7FA70},
     {0x1d8b0f0,0x1d8b430,92,{}},
     {0x1d90f60,0x1d912a0,96,{}},
+    {0x1d92350,0x1d92690,94,{}},
     {0x1d92e40,0x1d93180,91,{}},
+    {0x1d92f20,0x1d93260,94,DELTA_EXE_6AD10FCB_1D92F20},
     {0x1d93150,0x1d93490,95,{}},
     {0x1d95680,0x1d959c0,96,DELTA_EXE_6AD10FCB_1D95680},
     {0x1db9535,0x1db9875,88,DELTA_EXE_6AD10FCB_1DB9535},
@@ -242,6 +248,7 @@ inline constexpr Entry ENTRIES_EXE_6AD10FCB[]{
     {0x1e92740,0x1e92a80,96,DELTA_EXE_6AD10FCB_1E92740},
     {0x1ed7ba0,0x1ed7ee0,93,{}},
     {0x1edeaa0,0x1edede0,96,DELTA_EXE_6AD10FCB_1EDEAA0},
+    {0x1edf0e0,0x1edf420,94,DELTA_EXE_6AD10FCB_1EDF0E0},
     {0x1ee1130,0x1ee1470,94,DELTA_EXE_6AD10FCB_1EE1130},
     {0x1ef8dd0,0x1ef9110,92,DELTA_EXE_6AD10FCB_1EF8DD0},
     {0x1ef97d9,0x1ef9b19,91,DELTA_EXE_6AD10FCB_1EF97D9},
@@ -377,6 +384,8 @@ inline constexpr Entry ENTRIES_EXE_6AD10FCB[]{
     {0x4faf840,0x4faf800,0,{}},
     {0x4faff88,0x4faff48,0,{}},
     {0x4faff8c,0x4faff4c,0,{}},
+    {0x4fb4660,0x4fb4620,0,{}},
+    {0x4fb46a0,0x4fb4660,0,{}},
     {0x4ff0bb8,0x4ff0b78,0,{}},
     {0x4ff0bc8,0x4ff0b88,0,{}},
     {0x4ff0bd0,0x4ff0b90,0,{}},
@@ -415,6 +424,7 @@ inline constexpr Delta DELTA_EXE_6AFCCA92_F4FE30[]{{70,0x20},{71,0x63}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1007A20[]{{61,0x90},{62,0xb6},{63,0x03},{70,0x50},{71,0xcc},{90,0x30},{91,0xcc}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_12AED3E[]{{3,0x50},{4,0xe5},{13,0xf0},{14,0xde},{15,0x01},{20,0x80},{21,0xbe},{88,0xa2}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1343F10[]{{33,0x0b},{54,0x20},{55,0x78}};
+inline constexpr Delta DELTA_EXE_6AFCCA92_134A7B0[]{{66,0x50},{67,0x68},{92,0x58},{93,0x28}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_134C2E0[]{{10,0x70},{11,0x9d},{12,0x3f}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_134C30C[]{{69,0xe0},{70,0xe9},{76,0xd0},{77,0x69},{86,0xd0},{87,0x69}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_136A0E0[]{{12,0x50},{13,0xf6},{14,0x03},{25,0x90},{26,0xc0},{69,0xf0},{70,0x6f}};
@@ -470,7 +480,9 @@ inline constexpr Delta DELTA_EXE_6AFCCA92_1D77410[]{{44,0xd0},{45,0x3f},{70,0xf0
 inline constexpr Delta DELTA_EXE_6AFCCA92_1D774A0[]{{7,0x50},{8,0x2e}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1D7FA70[]{{9,0xf0},{10,0x45},{85,0x50},{86,0xc2},{87,0x01}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1D90F60[]{{43,0x70},{44,0x0d},{68,0x90},{69,0x13}};
+inline constexpr Delta DELTA_EXE_6AFCCA92_1D92350[]{{53,0x40},{54,0x3e},{71,0x70},{72,0xe8},{73,0x01},{81,0x40},{82,0x3e}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1D92E40[]{{46,0x40},{47,0x22}};
+inline constexpr Delta DELTA_EXE_6AFCCA92_1D92F20[]{{55,0xf0},{56,0xc6}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1D93150[]{{59,0x40},{60,0x22}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1D95680[]{{22,0x20},{23,0x27},{69,0x70},{70,0xf3},{71,0x01}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1DB9535[]{{9,0x26},{10,0x4d},{27,0x90},{28,0xc2},{34,0xb0},{35,0xc2},{45,0x90},{46,0xc2}};
@@ -483,6 +495,7 @@ inline constexpr Delta DELTA_EXE_6AFCCA92_1E79294[]{{44,0x40},{45,0x22}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1E8D1C0[]{{80,0x80},{81,0x62}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1E92740[]{{35,0xb0},{36,0x51},{45,0x5e},{46,0xcd},{47,0x03},{81,0xd0},{82,0x50}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1EDEAA0[]{{23,0xb0},{24,0x01},{35,0xf0},{36,0x01},{42,0x80},{43,0x5b}};
+inline constexpr Delta DELTA_EXE_6AFCCA92_1EDF0E0[]{{52,0x90},{53,0xe0},{59,0x80},{60,0xc0},{64,0xb0},{65,0xe0},{79,0xca},{80,0xc0},{81,0x01}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1EE1130[]{{26,0x80},{27,0xc1},{28,0x01},{49,0x32},{50,0xc0},{51,0x01},{59,0x60},{60,0xc7},{61,0x01},{66,0x40},{67,0xd3}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1EF8DD0[]{{70,0x50},{71,0x02},{77,0x80},{78,0xdc},{79,0x01}};
 inline constexpr Delta DELTA_EXE_6AFCCA92_1EF97D9[]{{1,0x20},{2,0x0e},{23,0x80},{24,0xc4},{25,0x01}};
@@ -572,6 +585,7 @@ inline constexpr Entry ENTRIES_EXE_6AFCCA92[]{
     {0x1007a20,0x100aa20,94,DELTA_EXE_6AFCCA92_1007A20},
     {0x12aed3e,0x12b2bbe,94,DELTA_EXE_6AFCCA92_12AED3E},
     {0x1343f10,0x1347a40,96,DELTA_EXE_6AFCCA92_1343F10},
+    {0x134a7b0,0x134e2e0,96,DELTA_EXE_6AFCCA92_134A7B0},
     {0x134c2e0,0x134fe10,96,DELTA_EXE_6AFCCA92_134C2E0},
     {0x134c30c,0x134fe3c,94,DELTA_EXE_6AFCCA92_134C30C},
     {0x136a0e0,0x136e220,96,DELTA_EXE_6AFCCA92_136A0E0},
@@ -634,7 +648,9 @@ inline constexpr Entry ENTRIES_EXE_6AFCCA92[]{
     {0x1d7fa70,0x1d85dc0,95,DELTA_EXE_6AFCCA92_1D7FA70},
     {0x1d8b0f0,0x1d91440,92,{}},
     {0x1d90f60,0x1d972b0,96,DELTA_EXE_6AFCCA92_1D90F60},
+    {0x1d92350,0x1d986a0,94,DELTA_EXE_6AFCCA92_1D92350},
     {0x1d92e40,0x1d99190,91,DELTA_EXE_6AFCCA92_1D92E40},
+    {0x1d92f20,0x1d99270,94,DELTA_EXE_6AFCCA92_1D92F20},
     {0x1d93150,0x1d994a0,95,DELTA_EXE_6AFCCA92_1D93150},
     {0x1d95680,0x1d9b9d0,96,DELTA_EXE_6AFCCA92_1D95680},
     {0x1db9535,0x1dbf885,88,DELTA_EXE_6AFCCA92_1DB9535},
@@ -654,6 +670,7 @@ inline constexpr Entry ENTRIES_EXE_6AFCCA92[]{
     {0x1e92740,0x1e98a90,96,DELTA_EXE_6AFCCA92_1E92740},
     {0x1ed7ba0,0x1ede0a0,93,{}},
     {0x1edeaa0,0x1ee4fa0,96,DELTA_EXE_6AFCCA92_1EDEAA0},
+    {0x1edf0e0,0x1ee55e0,94,DELTA_EXE_6AFCCA92_1EDF0E0},
     {0x1ee1130,0x1ee7630,94,DELTA_EXE_6AFCCA92_1EE1130},
     {0x1ef8dd0,0x1eff2d0,92,DELTA_EXE_6AFCCA92_1EF8DD0},
     {0x1ef97d9,0x1effcd9,91,DELTA_EXE_6AFCCA92_1EF97D9},
@@ -788,6 +805,8 @@ inline constexpr Entry ENTRIES_EXE_6AFCCA92[]{
     {0x4faf840,0x4fb9da0,0,{}},
     {0x4faff88,0x4fba4e8,0,{}},
     {0x4faff8c,0x4fba4ec,0,{}},
+    {0x4fb4660,0x4fbebe0,0,{}},
+    {0x4fb46a0,0x4fbec20,0,{}},
     {0x4ff0bb8,0x4ffb3f0,0,{}},
     {0x4ff0bc8,0x4ffb3d8,0,{}},
     {0x4ff0bd0,0x4ffb3e0,0,{}},
@@ -826,6 +845,7 @@ inline constexpr Delta DELTA_EXE_6B0F432C_F4FE30[]{{71,0x62}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1007A20[]{{61,0xb0},{62,0xb5},{63,0x03},{71,0xcd},{91,0xcd}};
 inline constexpr Delta DELTA_EXE_6B0F432C_12AED3E[]{{3,0x10},{4,0xe4},{13,0xb0},{14,0xdd},{15,0x01},{20,0xa0},{21,0xbe},{87,0x20},{88,0xa2}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1343F10[]{{32,0x70},{33,0x0b},{54,0x10},{55,0x79}};
+inline constexpr Delta DELTA_EXE_6B0F432C_134A7B0[]{{67,0x68},{92,0x08},{93,0x28}};
 inline constexpr Delta DELTA_EXE_6B0F432C_134C2E0[]{{11,0x9d},{12,0x3f}};
 inline constexpr Delta DELTA_EXE_6B0F432C_134C30C[]{{69,0x30},{70,0xeb},{76,0x90},{77,0x69},{86,0x90},{87,0x69}};
 inline constexpr Delta DELTA_EXE_6B0F432C_136A0E0[]{{12,0xd0},{13,0xf7},{14,0x03},{25,0xd0},{26,0xc1},{69,0xa0},{70,0x6e}};
@@ -881,7 +901,9 @@ inline constexpr Delta DELTA_EXE_6B0F432C_1D77410[]{{44,0xf0},{45,0x3f},{70,0x10
 inline constexpr Delta DELTA_EXE_6B0F432C_1D774A0[]{{7,0x30},{8,0x2e}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1D7FA70[]{{9,0x10},{10,0x46},{85,0x30},{86,0xcd},{87,0x01}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1D90F60[]{{43,0x70},{44,0x0d},{68,0x90},{69,0x13}};
+inline constexpr Delta DELTA_EXE_6B0F432C_1D92350[]{{53,0x70},{54,0x3e},{71,0xd0},{72,0xe9},{73,0x01},{81,0x50},{82,0x3e}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1D92E40[]{{46,0x50},{47,0x22}};
+inline constexpr Delta DELTA_EXE_6B0F432C_1D92F20[]{{55,0x10},{56,0xc6}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1D93150[]{{59,0x70},{60,0x22}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1D95680[]{{22,0xe0},{23,0x27},{69,0x70},{70,0xf2},{71,0x01}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1DB9535[]{{9,0x06},{10,0x42},{27,0x68},{28,0xd6},{34,0x68},{35,0xd6},{45,0xa8},{46,0xd6}};
@@ -894,6 +916,7 @@ inline constexpr Delta DELTA_EXE_6B0F432C_1E79294[]{{44,0x30},{45,0x22}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1E8D1C0[]{{80,0x90},{81,0x62}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1E92740[]{{35,0xb0},{36,0x52},{45,0x3e},{46,0xcc},{47,0x03},{81,0xd0},{82,0x53}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1EDEAA0[]{{23,0xb0},{24,0x01},{35,0xf0},{36,0x01},{42,0xa0},{43,0x44}};
+inline constexpr Delta DELTA_EXE_6B0F432C_1EDF0E0[]{{52,0x80},{53,0xe0},{59,0xb0},{60,0xc2},{64,0x80},{65,0xe0},{79,0xea},{80,0xc1},{81,0x01}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1EE1130[]{{26,0x60},{27,0xc1},{28,0x01},{49,0x12},{50,0xc3},{51,0x01},{59,0x70},{60,0xc4},{61,0x01},{66,0x50},{67,0xd0}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1EF8DD0[]{{70,0x50},{71,0x02},{77,0xe0},{78,0xdd},{79,0x01}};
 inline constexpr Delta DELTA_EXE_6B0F432C_1EF97D9[]{{1,0x20},{2,0x0e},{23,0xa0},{24,0xc5},{25,0x01}};
@@ -983,6 +1006,7 @@ inline constexpr Entry ENTRIES_EXE_6B0F432C[]{
     {0x1007a20,0x100aa10,94,DELTA_EXE_6B0F432C_1007A20},
     {0x12aed3e,0x12b2b9e,94,DELTA_EXE_6B0F432C_12AED3E},
     {0x1343f10,0x1347a90,96,DELTA_EXE_6B0F432C_1343F10},
+    {0x134a7b0,0x134e330,96,DELTA_EXE_6B0F432C_134A7B0},
     {0x134c2e0,0x134fe60,96,DELTA_EXE_6B0F432C_134C2E0},
     {0x134c30c,0x134fe8c,94,DELTA_EXE_6B0F432C_134C30C},
     {0x136a0e0,0x136e270,96,DELTA_EXE_6B0F432C_136A0E0},
@@ -1045,7 +1069,9 @@ inline constexpr Entry ENTRIES_EXE_6B0F432C[]{
     {0x1d7fa70,0x1d85ce0,95,DELTA_EXE_6B0F432C_1D7FA70},
     {0x1d8b0f0,0x1d91360,92,{}},
     {0x1d90f60,0x1d971d0,96,DELTA_EXE_6B0F432C_1D90F60},
+    {0x1d92350,0x1d985c0,94,DELTA_EXE_6B0F432C_1D92350},
     {0x1d92e40,0x1d990b0,91,DELTA_EXE_6B0F432C_1D92E40},
+    {0x1d92f20,0x1d99190,94,DELTA_EXE_6B0F432C_1D92F20},
     {0x1d93150,0x1d993c0,95,DELTA_EXE_6B0F432C_1D93150},
     {0x1d95680,0x1d9b8f0,96,DELTA_EXE_6B0F432C_1D95680},
     {0x1db9535,0x1dbf7a5,88,DELTA_EXE_6B0F432C_1DB9535},
@@ -1065,6 +1091,7 @@ inline constexpr Entry ENTRIES_EXE_6B0F432C[]{
     {0x1e92740,0x1e989b0,96,DELTA_EXE_6B0F432C_1E92740},
     {0x1ed7ba0,0x1eddfc0,93,{}},
     {0x1edeaa0,0x1ee4ec0,96,DELTA_EXE_6B0F432C_1EDEAA0},
+    {0x1edf0e0,0x1ee5500,94,DELTA_EXE_6B0F432C_1EDF0E0},
     {0x1ee1130,0x1ee7550,94,DELTA_EXE_6B0F432C_1EE1130},
     {0x1ef8dd0,0x1eff1f0,92,DELTA_EXE_6B0F432C_1EF8DD0},
     {0x1ef97d9,0x1effbf9,91,DELTA_EXE_6B0F432C_1EF97D9},
@@ -1199,6 +1226,8 @@ inline constexpr Entry ENTRIES_EXE_6B0F432C[]{
     {0x4faf840,0x4fb9e20,0,{}},
     {0x4faff88,0x4fba568,0,{}},
     {0x4faff8c,0x4fba56c,0,{}},
+    {0x4fb4660,0x4fbed30,0,{}},
+    {0x4fb46a0,0x4fbed70,0,{}},
     {0x4ff0bb8,0x4ffb420,0,{}},
     {0x4ff0bc8,0x4ffb408,0,{}},
     {0x4ff0bd0,0x4ffb410,0,{}},

@@ -1,0 +1,17 @@
+{
+  "description": "Unattended frozen knee diagnostic. Enter photo mode, step back and right to see the whole Marine, hold one view through the four-second rotation and ten-second reset, then leave photo mode and walk to confirm native animation resumes. Requires SM2VR_DIAG_FROZEN_KNEE=1, TestDriver and ScriptedHead. Capture baseline/rotated/reset eye pairs at the FrozenKnee log phases.",
+  "mode": "scripted_head",
+  "duration_ms": 28000,
+  "frames": [
+    {"ms": 0, "head": [0, 1.4, 0, 0, 0, 0]},
+    {"ms": 2000, "head": [0, 1.4, 0, 0, 0, 0], "buttons": ["menu"]},
+    {"ms": 3400, "head": [0, 1.4, 0, 0, 0, 0]},
+    {"ms": 4000, "head": [1, 1.4, 2, 26, -20, 0]},
+    {"ms": 19000, "head": [1, 1.4, 2, 26, -20, 0]},
+    {"ms": 19500, "head": [1, 1.4, 2, 26, -20, 0], "buttons": ["menu"]},
+    {"ms": 20900, "head": [1, 1.4, 2, 26, -20, 0]},
+    {"ms": 23000, "head": [0, 1.4, 0, 0, 0, 0], "move": [0, 0.5]},
+    {"ms": 25000, "head": [0, 1.4, 0, 0, 0, 0]},
+    {"ms": 28000, "head": [0, 1.4, 0, 0, 0, 0]}
+  ]
+}

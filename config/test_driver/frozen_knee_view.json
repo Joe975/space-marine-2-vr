@@ -1,0 +1,13 @@
+{
+  "description": "Second stage of the frozen-knee experiment, queued after native photo entry settles. View the left leg from the front-left, hold through the timed knee reset, then leave photo mode. Separate from entry because native photo transitions can exceed the test driver's clock-gap guard.",
+  "mode": "scripted_head",
+  "duration_ms": 21000,
+  "frames": [
+    {"ms": 0, "head": [-1, 1.4, -2, -154, -20, 0]},
+    {"ms": 15000, "head": [-1, 1.4, -2, -154, -20, 0], "buttons": ["menu"]},
+    {"ms": 16400, "head": [-1, 1.4, -2, -154, -20, 0]},
+    {"ms": 18500, "head": [0, 1.4, 0, 0, 0, 0], "move": [0, 0.5]},
+    {"ms": 20000, "head": [0, 1.4, 0, 0, 0, 0]},
+    {"ms": 21000, "head": [0, 1.4, 0, 0, 0, 0]}
+  ]
+}

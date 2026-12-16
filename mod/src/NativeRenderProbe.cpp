@@ -120,9 +120,11 @@ void NativeRenderProbe::on_dispatch(void* renderer,uint32_t flags) {
         ~Scope(){s_current_renderer=previous;s_current_entries=entries;s_current_snapshot=snapshot;s_current_scene=scene;s_current_primary=primary;}
     } scope{reinterpret_cast<uintptr_t>(renderer)};
     auto& probe=get();std::optional<Snapshot> sample;
+    const auto dispatch=++probe.m_sequence;
+    try {if(probe.m_pre_dispatch)probe.m_pre_dispatch(dispatch);}catch(...) {}
     try {
         if(probe.m_enabled()) {
-            Snapshot value;value.sequence=++probe.m_sequence;value.renderer=reinterpret_cast<uintptr_t>(renderer);value.flags=flags;
+            Snapshot value;value.sequence=dispatch;value.renderer=reinterpret_cast<uintptr_t>(renderer);value.flags=flags;
             value.begin=std::chrono::steady_clock::now();value.list=probe.m_list();
             remap_pip_hdr(value.list);
             const auto revision=NativeCameraEntries::get().revision(value.list);

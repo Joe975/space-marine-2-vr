@@ -83,21 +83,32 @@ $overridePath=$env:SM2VR_DIAG_SHADOW_REFRESH_CONTROL
 $overrideMode=if($overridePath){(Get-Content -LiteralPath $overridePath).Trim()}
 @{mode=(Get-Content -LiteralPath $env:SM2VR_ORDINARY_SHADING_CONTROL).Trim(); path=$env:SM2VR_ORDINARY_SHADING_CONTROL; overrideMode=$overrideMode; overridePath=$overridePath} | ConvertTo-Json -Compress
 ''',encoding='utf-8')
-            for flags,expected in (([],'light_union_shadow_refresh'),(['-ShadingControl'],'none'),
-                                   (['-NativeShadows'],'light_union')):
+            # One sun fit for both eyes is the default since 1.0.3; -NoSharedShadows keeps both-eye refits.
+            for flags,expected,override in (([],'light_union_shadow_refresh','shared'),(['-NoSharedShadows'],'light_union_shadow_refresh',None),
+                                            (['-ShadingControl'],'none',None),(['-NativeShadows'],'light_union',None)):
                 result=subprocess.run([pwsh(),'-NoProfile','-File',str(launcher),*flags],capture_output=True,text=True,timeout=10)
                 self.assertEqual(result.returncode,0,result.stderr)
                 actual=json.loads(result.stdout)
                 self.assertEqual(actual['mode'],expected)
                 self.assertTrue(Path(actual['path']).is_absolute())
-                self.assertIsNone(actual['overridePath'])
+                self.assertEqual(actual['overrideMode'],override,flags)
+                if override is None: self.assertIsNone(actual['overridePath'])
             diagnostic=subprocess.run([pwsh(),'-NoProfile','-File',str(launcher),'-ShadowRefreshControl'],capture_output=True,text=True,timeout=10)
             self.assertEqual(diagnostic.returncode,0,diagnostic.stderr)
             actual=json.loads(diagnostic.stdout)
             self.assertEqual(actual['mode'],'light_union_shadow_refresh')
             self.assertEqual(actual['overrideMode'],'auto')
             self.assertEqual(Path(actual['overridePath']),Path(actual['path']).with_name('shadow_refresh.txt'))
-            for flags,message in ((['-NativeShadows','-ShadingControl'],'-NativeShadows is implied by -ShadingControl'),):
+            shared=subprocess.run([pwsh(),'-NoProfile','-File',str(launcher),'-SharedShadows'],capture_output=True,text=True,timeout=10)
+            self.assertEqual(shared.returncode,0,shared.stderr)
+            actual=json.loads(shared.stdout)
+            self.assertEqual(actual['mode'],'light_union_shadow_refresh')
+            self.assertEqual(actual['overrideMode'],'shared')
+            for flags,message in ((['-NativeShadows','-ShadingControl'],'-NativeShadows is implied by -ShadingControl'),
+                                  (['-SharedShadows','-NativeShadows'],'-SharedShadows needs'),
+                                  (['-SharedShadows','-ShadingControl'],'-SharedShadows needs'),
+                                  (['-NoSharedShadows','-SharedShadows'],'-NoSharedShadows cannot'),
+                                  (['-NoSharedShadows','-NativeShadows'],'-NoSharedShadows cannot')):
                 conflict=subprocess.run([pwsh(),'-NoProfile','-File',str(launcher),*flags],capture_output=True,text=True,timeout=10)
                 self.assertNotEqual(conflict.returncode,0)
                 self.assertIn(message,conflict.stderr)

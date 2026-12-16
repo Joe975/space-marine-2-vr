@@ -16,7 +16,7 @@ per-slot shading without parallax. The original control file contents are restor
 A variant may add a third part, SOURCE/MODE/TONE, written to tone_source.txt (launch with
 -ToneSourceControl): which tone-pass inputs the right eye takes from the left eye's tone call of the
 same dispatch (native, bloom, scene, luminance, all; OrdinaryToneSource.h).
-Append /shadow=auto|both|left|right|native|guarded with -ShadowRefreshControl to change the directional
+Append /shadow=auto|both|left|right|native|guarded|shared with -ShadowRefreshControl to change the directional
 refit while keeping the shading mode fixed. In a sweep that uses this option, variants without it
 use auto. The original refit mode is restored with the other controls.
 
@@ -50,7 +50,7 @@ MODES = {'light_union': 'union', 'light_union_shadow_refresh': 'refresh', 'none'
          'light_union_shadow_refresh_native_volumetrics': 'nativevol'}
 # tone_source.txt values -> short snapshot-name parts.
 TONES = {'native': 'tnative', 'bloom': 'tbloom', 'scene': 'tscene', 'luminance': 'tlum', 'all': 'tall'}
-SHADOW_REFITS = ('auto', 'both', 'left', 'right', 'native', 'guarded')
+SHADOW_REFITS = ('auto', 'both', 'left', 'right', 'native', 'guarded', 'shared')
 LEFT_HAND = [-0.25, -0.6, 0, 0, 0, 0]
 RIGHT_HAND = [0.25, -0.6, 0, 0, 0, 0]
 MAX_SNAPSHOTS = 24  # EyeDumpRequest's per-process limit

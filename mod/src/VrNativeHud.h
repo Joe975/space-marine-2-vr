@@ -177,13 +177,13 @@ struct VrNativePrompt {
         const std::array<float,4> origin{d*(l+v[X]*w),d*(t-v[Y]*h),d,1},across{d*v[WIDTH]*w,0,0,0},down{0,-d*v[HEIGHT]*h,0,0};
         return vr_hud_detail::plane_homography(times(origin,native_to_eye),times(across,native_to_eye),times(down,native_to_eye),projection);
     }
-    // Whether the canvas is camera_locked (above) or head-locked (transform): first person in plain play
-    // only. The lock assumes the game camera faces where the player looks. In the hub (the Battle Barge,
+    // Whether the canvas is camera_locked (above) or head-locked (transform): eyes on the game camera
+    // (first person or chase, VrViewSettings::eye_at_game_camera) in plain play only. The lock assumes the game camera faces where the player looks. In the hub (the Battle Barge,
     // 0x800) it did not until the gaze camera steered there too, so the locked canvas sat 100-174 degrees
     // from the gaze, and with it every prompt and pop-up: the battle simulator's accept pop-up was out of
     // sight (30 Oct 20:24 playtest, docs/VR_MENUS.md). Head-locked stays: the hub has no gun to aim, and a
     // pop-up stays in front of the player if the game camera lags or ignores the stick there.
-    static bool camera_lock(bool first_person,const scene_mode::Scene& scene){return first_person && scene.gameplay();}
+    static bool camera_lock(bool eye_at_game_camera,const scene_mode::Scene& scene){return eye_at_game_camera && scene.gameplay();}
     bool operator==(const VrNativePrompt&)const=default;
 };
 

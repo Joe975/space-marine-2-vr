@@ -1,0 +1,11 @@
+{
+  "description": "Enter the frozen photo viewer for the full-body posing prototype. The native photo transition may stop the timeline through its existing clock-gap guard; queue a separate settled view afterwards.",
+  "mode": "scripted_head",
+  "duration_ms": 12000,
+  "frames": [
+    {"ms": 0, "head": [0, 1.4, 0, 0, 0, 0]},
+    {"ms": 2000, "head": [0, 1.4, 0, 0, 0, 0], "buttons": ["menu"]},
+    {"ms": 3400, "head": [0, 1.4, 0, 0, 0, 0]},
+    {"ms": 12000, "head": [0, 1.4, 0, 0, 0, 0]}
+  ]
+}

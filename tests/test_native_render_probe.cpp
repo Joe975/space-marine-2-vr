@@ -20,6 +20,7 @@ __declspec(noinline) void fake_copy(void* a,void* b) {++native_copies;std::memcp
 __declspec(noinline) void invoke_copy(void(*volatile fn)(void*,void*),void* a,void* b) {fn(a,b);volatile auto used=native_copies;(void)used;}
 __declspec(noinline) void invoke_reset(void(*volatile fn)(void*),void* list) {fn(list);volatile auto used=native_resets;(void)used;}
 uintptr_t active_list{};bool enabled=true,replace_list{},renderer_scope_seen{},frame_scope_seen{};unsigned calls{};void* seen{};uint32_t seen_flags{};
+unsigned pre_calls{};bool expects_pre{};
 std::function<void(void*,uint32_t)> dispatch_body;
 std::function<void(void*,uint32_t,uint32_t)> scene_body;
 unsigned scene_calls{};void* scene_renderer{};uint32_t scene_flags{},scene_slot{};
@@ -35,6 +36,7 @@ __declspec(noinline) void invoke_scene(void(*volatile fn)(void*,uint32_t,int32_t
 void unused_cache(void*,const float*,const float*,const float*) {}
 void unused_frustum(void*) {}
 __declspec(noinline) void fake_dispatch(void* renderer,uint32_t flags) {
+    if(expects_pre)require(pre_calls==calls+1,"pre-dispatch transaction runs once before the native dispatch, not inside an eye scene");
     ++calls;seen=renderer;seen_flags=flags;
     renderer_scope_seen=NativeRenderProbe::current_renderer()==reinterpret_cast<uintptr_t>(renderer);
     const auto receipt=NativeRenderProbe::current_camera_entries();frame_scope_seen=receipt && receipt->render_id==9;
@@ -156,8 +158,13 @@ int main() {
         require(probe.attach_completion([&](const P::Snapshot& value){++completed;completed_dispatch=value.sequence;require(value.end>=value.begin && !value.after.empty(),"completion sees the actual post-dispatch snapshot");}),"post-camera transaction completion callback attaches once");
         require(!probe.attach_completion([](const auto&){}),"later callbacks cannot replace accepted completion ownership");
         require(probe.install(reinterpret_cast<void*>(&fake_dispatch),[]{return active_list;},[]{if(!enabled) throw std::runtime_error("disabled provider");return true;},output_reader),"install actual native detour fixture");
+        pre_calls=calls;expects_pre=true;
+        uint64_t prepared_dispatch{};
+        require(probe.attach_pair_preparation([&](uint64_t dispatch){++pre_calls;prepared_dispatch=dispatch;}),"pair preparation callback attaches");
+        require(!probe.attach_pre_dispatch([]{}),"another diagnostic cannot replace an existing pre-dispatch owner");
         invoke(&fake_dispatch,reinterpret_cast<void*>(0x1234),0x58);const auto sample=probe.latest();
         require(completed==1 && completed_dispatch==sample->sequence,"actual original dispatch completes before the callback and snapshot publication");
+        require(prepared_dispatch==sample->sequence,"prepared pose and markers receive the exact completed dispatch identity");
         require(calls==1 && seen==reinterpret_cast<void*>(0x1234) && seen_flags==0x59,"original runs exactly once with unchanged arguments");
         require(renderer_scope_seen && P::current_renderer()==0,"renderer identity is available only inside the actual native dispatch");
         require(frame_scope_seen && !P::current_camera_entries(),"causal camera receipts are scoped to the actual dispatch and cleared afterward");

@@ -44,6 +44,7 @@ int main(int argc,char** argv){try{
     timeline.start(parsed,now,real->pose.head);auto out=timeline.sample(real->pose,now,true);
     require(!out.input.confirm && out.tracking.head==real->pose.head && out.tracking.eyes==real->pose.eyes,"preroll neutral and real head/optics unchanged");
     require(std::abs((*out.tracking.controllers[1])[13]-1.05f)<.00001f,"head-relative wrist pose reaches actual standing-space transform");
+    require(out.tracking.grips==out.tracking.controllers,"scripted interaction points replace physical grips as well as raw controllers");
     for(unsigned t=100;t<=500;t+=100)out=timeline.sample(real->pose,now+std::chrono::milliseconds(t),true);
     require(out.input.confirm && out.input.move_x==-1,"scheduled actions start after neutral preroll");
     out=timeline.sample(real->pose,now+800ms,true);require(!out.input.confirm && timeline.state()=="clock_gap","stalled clock cancels rather than replaying stale actions");

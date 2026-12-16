@@ -11,6 +11,24 @@ def row(name,start,duration,key):
 
 
 class XrReadyTimingTests(unittest.TestCase):
+    def test_pose_age_at_predicted_display_uses_submit_stamp_and_thread(self):
+        rows = [
+            row('pair_submitted',30.25,0,23.25),
+            row('xr_hud_predicted_display',42,10,9),
+            row('xr_hud_projection_done',30,0,9),
+            dict(row('pair_submitted',30.1,0,88),thread='55'),
+            row('pair_submitted',18,0,23.25),
+        ]
+        result = analyze(rows,20,30)
+        self.assertEqual(result['joined'],0)
+        ages = result['intervals_ms']['pose_to_predicted_ms']
+        self.assertEqual(ages['count'],1)
+        self.assertEqual(ages['p50'],35)
+        for bad in (rows[1:],rows[:1]+rows[2:],rows+[row('pair_submitted',30.7,0,8)],
+                    rows+[row('xr_hud_projection_done',30.2,0,10)],
+                    rows[1:]+[row('pair_submitted',31.01,0,5)]):
+            self.assertNotIn('pose_to_predicted_ms',analyze(bad,20,30)['intervals_ms'])
+
     def test_joins_by_render_and_dispatch_and_counts_earlier_projection(self):
         rows = [
             row('openxr_wait_frame_cpu',30,2,0),

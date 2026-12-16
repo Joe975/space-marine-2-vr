@@ -24,6 +24,7 @@
 #include "VrTapHold.h"
 #include "VrViewer.h"
 #include "VrPhoto.h"
+#include "VrPoseEditor.h"
 #include "VrRumble.h"
 #include <condition_variable>
 #include <functional>
@@ -43,6 +44,7 @@ public:
         std::array<std::optional<vr_camera::Matrix>,2> controllers; // Raw left/right device origins in standing space.
         std::array<std::optional<vr_finger::Curl>,2> fingers;
         std::optional<bool> worn; // The headset is on the player's head; empty when the runtime cannot tell.
+        std::array<std::optional<vr_camera::Matrix>,2> grips; // Physical hand grips for direct photo interaction, before raw-origin conversion.
     };
     virtual ~VrBackend() = default;
     virtual bool available() = 0; // Read-only availability; must not start SteamVR.
@@ -171,6 +173,7 @@ public:
     bool viewer_playing() const;     // a play: the game runs (or is let go or caught again) under the free camera
     // Right A in the viewer (docs/VIEWER_MODE.md "Watch it play out"): when a play ends.
     void set_viewer_play(const vr_viewer::Play&);
+    void set_pose_editor_input(std::function<vr_pose::Routing(const vr_pose::Input&)> callback){std::lock_guard lock{m_mutex};m_pose_editor_input=std::move(callback);}
     vr_viewer::Play viewer_play() const;
     // The player character's latest native pose publication (EngineArmDriver::native_motion); a
     // play in animation mode ends once it has moved and then stayed still.
@@ -369,6 +372,7 @@ private:
     vr_camera::Matrix m_rig{vr_camera::IDENTITY},m_relative_head{vr_camera::IDENTITY};
     uint64_t m_smooth_turn_steps{};
     std::array<std::optional<vr_camera::Matrix>,2> m_relative_controllers;
+    std::array<std::optional<vr_camera::Matrix>,2> m_relative_grips;
     std::array<std::optional<vr_finger::Curl>,2> m_fingers;
     std::chrono::steady_clock::time_point m_head_received{};
     std::optional<VrSwingMelee::Pose> m_swing_pose;
@@ -413,6 +417,7 @@ private:
     static constexpr auto PAUSE_MIN_PRESS=std::chrono::milliseconds(70);
     VrViewerSequencer m_viewer_sequence;
     VrViewerRig m_viewer;
+    std::function<vr_pose::Routing(const vr_pose::Input&)> m_pose_editor_input;
     struct ViewerEntry {vr_camera::Matrix anchor{vr_camera::IDENTITY};float units_per_metre{1};uint64_t epoch{};std::optional<float> floor;};
     std::optional<ViewerEntry> m_viewer_entry,m_viewer_start;
     std::chrono::steady_clock::time_point m_viewer_polled{};

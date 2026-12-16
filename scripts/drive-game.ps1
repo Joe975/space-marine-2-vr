@@ -10,6 +10,8 @@
 #   quit-title      pause:QuitToTitle, accept the confirmation, then wait for the title or a hang
 #   keys:ESC+DOWN   press keys in order, 0.7 s apart (F8 cycles the camera mode, F9 recenters)
 #   hold:W:6        hold one key for that many seconds (up to 30), e.g. walk the Marine forward
+#   mdown:L mup:L   press or release a mouse button, L (fire) or R (aim); every button still down is
+#                   released when the steps end, even on a failure
 #   eyes:<name>     save both submitted eye images to <EyeDir>\<name>\ (launch with -EyeSnapshots);
 #                   names are letters, digits, _ and -, each used once, at most 24 per launch
 #   wait:<seconds>  wait
@@ -85,6 +87,13 @@ function Hold([string]$text) {
     $hold = ConvertFrom-Sm2HoldStep $text
     if (-not (Set-Sm2GameForeground -GamePid $GamePid)) { throw "The game window could not be brought to the front for hold:$text." }
     if (-not (Send-Sm2KeyHold -Name $hold.Key -GamePid $GamePid -Seconds $hold.Seconds)) { throw "hold:$text was cut short (game window not in front)." }
+}
+$script:mouseDown = @{}
+function MouseButton([string]$text, [bool]$down) {
+    $right = ConvertFrom-Sm2MouseButton $text
+    if ($down -and -not (Set-Sm2GameForeground -GamePid $GamePid)) { throw "The game window could not be brought to the front for mdown:$text." }
+    if (-not [Sm2Keys]::Mouse($right, $down, [uint32]$GamePid)) { throw "mdown:$text was not sent (game window not in front)." }
+    $script:mouseDown[$right] = $down
 }
 # The mod polls <EyeDir>\request.txt once a second and dumps the next stereo pair into <EyeDir>\<name>\.
 # A missing pair (no stereo then, or a reused name) is reported, not thrown: the run goes on.
@@ -173,6 +182,8 @@ try {
             'quit-title' { $code = Invoke-QuitTitle }
             'keys' { Press ($arg -split '\+') }
             'hold' { Hold $arg }
+            'mdown' { MouseButton $arg $true }
+            'mup' { MouseButton $arg $false }
             'eyes' { Eyes $arg }
             'wait' { Start-Sleep -Seconds ([double]$arg) }
             'shot' { Shot $arg }
@@ -181,6 +192,7 @@ try {
         if ($code) { break }
     }
 } catch { Say "FAILED: $($_.Exception.Message)"; $code = 1 }
+finally { foreach ($right in @($script:mouseDown.Keys)) { if ($script:mouseDown[$right]) { [void][Sm2Keys]::Mouse($right, $false, [uint32]$GamePid) } } }
 $game = Get-Process -Id $GamePid -ErrorAction SilentlyContinue
 if ($code -eq 2 -and $game) {
     # The watchdog keeps one dump per process, so take every thread's stack now (non-invasive).

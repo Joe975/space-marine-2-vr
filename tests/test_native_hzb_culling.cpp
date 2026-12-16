@@ -24,6 +24,22 @@ int main(){
     check(objects_inherit(Mode::shared) && objects_inherit(Mode::shared_objects) && !objects_inherit(Mode::left_only),"both shared modes inherit objects");
     check(lwi_inherits(Mode::shared) && !lwi_inherits(Mode::shared_objects) && !lwi_inherits(Mode::left_only) && !lwi_inherits(Mode::native),"only shared touches rocks and foliage");
     check(second_eye_frustum_only(Mode::shared_objects),"objects-only also takes slot 1 out of the HZB test");
+    {
+        constexpr auto stable=Mode::shared_stable;
+        check(parse_mode("shared_stable\r")==stable && std::string(name(stable))=="shared_stable","live stable setting");
+        check(DEFAULT_MODE==Mode::shared_stable && objects_inherit(stable) && lwi_inherits(stable) &&
+              switch_value(stable) && second_eye_frustum_only(stable),"preserve shared stereo culling");
+        check(SURFACE_GROUP==5 && order_surfaces(stable,true,true) && !order_surfaces(stable,false,true) &&
+              !order_surfaces(stable,true,false),"only the tested category for close stereo pairs");
+        for(auto mode:{Mode::off,Mode::native,Mode::left_only,Mode::shared_objects,Mode::shared})
+            check(!order_surfaces(mode,true,true),"legacy modes keep GPU order");
+        std::array<uint32_t,6> a{8,2,3,2,1,99},b{3,8,1,2,2,99};
+        check(!order_surface_ids(nullptr,2,2) && !order_surface_ids(a.data(),5,4) &&
+              !order_surface_ids(a.data(),-1,4) && !order_surface_ids(a.data(),5,0x50001) &&
+              a[0]==8,"bad lists are untouched");
+        check(order_surface_ids(a.data(),5,6) && order_surface_ids(b.data(),5,6) &&
+              a==b && a==std::array<uint32_t,6>{1,2,2,3,8,99},"same order with duplicates and unused tail intact");
+    }
     // mod-authored: the instructions the mod writes, not the game's.
     {constexpr LwiKey want{0xc6,0x45,0x10,0x01,0x75,0x11,0x83,0xff,0x01,0x77,0x0c,0x80,0x3d,0x78,0x56,0x34,0x12,0x00,0x0f,0x94,0x45,0x10,0x90};
      check(lwi_key_patch(0x12345678)==want,"the key patch is exactly these instructions");
@@ -102,7 +118,7 @@ int main(){
         const float nan_box[BOX_FLOATS]{std::nanf(""),0,0,30,5,50};frustum.planes[1].y=1;
         check(!wholly_inside(raw,nan_box),"bad bounds keep the right eye drawing");
         check(opposite_corner(0)==3 && opposite_corner(5)==2,"corners pair across the box");}
-    check(DEFAULT_MODE==Mode::shared,"both eyes cull unless a launch opts out");
+    check(DEFAULT_MODE==Mode::shared_stable,"both eyes cull with the stable surface order unless a launch opts out");
     {   const float left[3]{1,2,3},play[3]{1.09f,2,3},limit[3]{1.2999f,2,3},tabletop[3]{1,2,3.5f},diagonal[3]{1.2f,2.2f,3.2f};
         check(eyes_close(left,play),"play spacing shares");check(eyes_close(left,left),"same pose shares");
         check(eyes_close(left,limit),"just inside the limit shares");

@@ -105,6 +105,12 @@ $speedBox.Value = $(if ([double]::TryParse([string]$settings.turn_speed, [Global
 $speedBox.Enabled = $turnBox.SelectedIndex -eq 1
 $turnBox.Add_SelectedIndexChanged({ $settings | Add-Member -Force NoteProperty turn @($Sm2Turns.Keys)[$turnBox.SelectedIndex]; $speedBox.Enabled = $turnBox.SelectedIndex -eq 1; Save-Settings })
 $speedBox.Add_ValueChanged({ $settings | Add-Member -Force NoteProperty turn_speed ([int]$speedBox.Value); Save-Settings })
+# Gamepad views (Set-Sm2StickPitch, issue #18): right stick up/down tilts the shoulder and chase views
+# as in the flat game. Off by default; the tooltip says why.
+$stickPitchBox = New-Object Windows.Forms.CheckBox; $stickPitchBox.Text = 'Right stick tilts view (gamepad)'; $stickPitchBox.AutoSize = $true; $stickPitchBox.Margin = New-Object Windows.Forms.Padding(8, 7, 0, 0); $bar.Controls.Add($stickPitchBox)
+$stickPitchBox.Checked = $settings.stick_pitch -is [bool] -and $settings.stick_pitch
+(New-Object Windows.Forms.ToolTip).SetToolTip($stickPitchBox, "Chase camera and shoulder view: right stick up/down tilts the view and the crosshair stays in front, like the flat game.`r`nOff: the view stays level and your head looks up and down. Tilting the view without moving your head can cause motion sickness.")
+$stickPitchBox.Add_CheckedChanged({ $settings | Add-Member -Force NoteProperty stick_pitch ([bool]$stickPitchBox.Checked); Save-Settings })
 
 $colors = @{ ok = 'SeaGreen'; ready = 'SeaGreen'; running = 'SteelBlue'; warn = 'DarkOrange'; fail = 'Firebrick'; todo = 'Gray' }
 $words = @{ ok = 'OK'; ready = 'READY'; running = 'RUNNING'; warn = 'ONE STEP'; fail = 'PROBLEM'; todo = 'WAITING' }
@@ -315,7 +321,7 @@ if ($SelfTest) {
         $image.Save($Screenshot, [Drawing.Imaging.ImageFormat]::Png); $image.Dispose()
         $form.Hide()
     }
-    @{ steps = @($steps | ForEach-Object { @{ status = $_.Status; action = $_.Action; title = $_.Title } }); log = $log.Text; main_hand = [string]$handBox.SelectedItem; turn = [string]$turnBox.SelectedItem; turn_speed = [int]$speedBox.Value } | ConvertTo-Json -Depth 4
+    @{ steps = @($steps | ForEach-Object { @{ status = $_.Status; action = $_.Action; title = $_.Title } }); log = $log.Text; main_hand = [string]$handBox.SelectedItem; turn = [string]$turnBox.SelectedItem; turn_speed = [int]$speedBox.Value; stick_pitch = [bool]$stickPitchBox.Checked } | ConvertTo-Json -Depth 4
     $form.Dispose()
     return
 }

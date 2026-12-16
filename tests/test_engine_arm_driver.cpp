@@ -10,6 +10,14 @@ namespace {
 void require(bool value,const char* why) { if (!value) { throw std::runtime_error{why}; } }
 auto matrix(vr_arm::Vector p) { auto m=vr_camera::IDENTITY;vr_arm::position(m,p);return m; }
 void post_write_resolution() {
+    for(const std::string mode:{"bounds","stale_bounds","pending_animation"}) {
+        uint32_t dirty=mode=="pending_animation"?2:0;unsigned invalidations{},flushes{};
+        const auto receipt=vr_arm_cache::resolve(456,[&](uintptr_t address,uint32_t& value){value=address==456+0x2f0?dirty:0;return true;},
+            [&](uintptr_t instance,uint32_t mask){require(instance==456&&mask==0x101,"photo requests native world and bounds invalidation without animation");++invalidations;dirty|=mask;},
+            [&](uintptr_t instance,uint32_t mask){require(instance==456&&mask==0x101&&!(dirty&2),"photo flush refreshes native bounds without advancing animation");++flushes;dirty&=mode=="stale_bounds"?~1u:~0x101u;},true);
+        require(receipt.valid==(mode=="bounds"),"photo resolution requires refreshed worlds and bounds");
+        require(invalidations==(mode=="pending_animation"?0:1)&&flushes==invalidations,"pending animation refuses before either native call");
+    }
     for(const std::string mode:{"dirty_only","resolve","resolve_both","resolve_both_head_hidden","resolve_head_only","wrong_right","right_read_fail","pending_callback","world_disabled","stale_flush","flush_throw","world_read_fail","world_read_throw","persistent_failure","partial_write","changed_under_lock","span_write","span_partial_write","unbound","empty"}) {
         EngineArmDriver driver;const auto now=EngineArmDriver::Clock::now();
         auto layout=std::make_shared<EngineArmProbe::RigLayout>();layout->names={"ROOT","ARM1L","ARM2L","HANDL","ARM1R","ARM2R","HANDR","NECK","HEAD","helmet"};layout->parents={-1,0,1,2,0,4,5,0,7,8};

@@ -154,8 +154,10 @@ int main(){try{
            host.commands->ClearRenderTargetView(handle,black,0,nullptr);host.commands->ClearRenderTargetView(handle,red,1,&mark);host.commands->ClearRenderTargetView(handle,green,1,&side);host.commands->ClearRenderTargetView(handle,yellow,1,&ammo);
            auto after=barrier(crosshair_canvas.Get(),D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_COMMON);host.commands->ResourceBarrier(1,&after);host.execute();}
           const float left=-20*.0174532925f;VrHudCamera level=game;level.world=vr_camera::IDENTITY;
-          const auto markers=[&](EyeTextureCapture& target,std::array<EyeTextureCapture::Metadata,2>& frames,uint64_t id,const std::array<float,3>& hit,bool cut=true){
-              for(int eye=0;eye<2;++eye){frames[eye]=pm[eye];frames[eye].render_id=frames[eye].game_token=id+eye;frames[eye].hud_camera=level;frames[eye].hud_reticle=VrHudReticle{};frames[eye].reticle_target=hit;frames[eye].reticle_cut=cut;
+          const auto markers=[&](EyeTextureCapture& target,std::array<EyeTextureCapture::Metadata,2>& frames,uint64_t id,const std::array<float,3>& hit,bool cut=true,bool relocate=true){
+              for(int eye=0;eye<2;++eye){frames[eye]=pm[eye];frames[eye].render_id=frames[eye].game_token=id+eye;frames[eye].hud_camera=level;
+                  frames[eye].hud_reticle=relocate?VrHudReticle{}:VrHudReticle::off();
+                  frames[eye].reticle_target=relocate?std::optional{hit}:std::nullopt;frames[eye].reticle_cut=cut;
                   check(target.capture(host.device.Get(),host.queue.Get(),world.Get(),frames[eye],D3D12_RESOURCE_STATE_PRESENT,crosshair_canvas.Get()));}
               auto last_frame=target.latest(1);wait(last_frame->fence.Get(),last_frame->fence_value);};
           EyeTextureCapture aimed;std::array<EyeTextureCapture::Metadata,2> am;markers(aimed,am,780,{10*std::tan(left),0,10});
@@ -200,6 +202,17 @@ int main(){try{
                   if(red && std::abs(x-canvas_x)<30)++on_canvas;if(red && std::abs(x-gun_x)<30)++on_gun;if(yellow && std::abs(x-canvas_x)<30)++ammo_on_canvas;}
               require(on_canvas>20 && ammo_on_canvas>20,"canvas whole: nothing cut from the canvas");
               require(on_gun>4,"canvas whole: the crosshair is still at the aim point");}
+          EyeTextureCapture canvas_only;std::array<EyeTextureCapture::Metadata,2> cm;
+          markers(canvas_only,cm,830,{10*std::tan(left),0,10},true,false);
+          const auto canvas_pair=canvas_only.pair();require(canvas_pair.has_value(),"both eyes publish with relocation off");
+          require(!canvas_pair->left.metadata.hud_reticle.enabled() && !canvas_pair->right.metadata.hud_reticle.enabled(),"both eyes record relocation off");
+          const std::array<GpuTextureReadback::Source,2> canvas_sources{{{canvas_pair->left.texture(),D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE},{canvas_pair->right.texture(),D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE}}};
+          check(GpuTextureReadback::capture(host.queue.Get(),canvas_sources,images));
+          for(int eye=0;eye<2;++eye){uint64_t on_canvas{},on_gun{};const auto& rgb=images[eye].rgb;const auto& m=cm[eye];
+              const double gun_x=(1+m.projection[0]*std::tan(left)+m.projection[8])*256,canvas_x=(1+m.projection[8])*256;
+              for(size_t p=0;p<rgb.size();p+=3){const double x=double((p/3)%512);
+                  if(rgb[p]>200 && rgb[p+1]<40 && rgb[p+2]<40){if(std::abs(x-canvas_x)<30)++on_canvas;if(std::abs(x-gun_x)<30)++on_gun;}}
+              require(on_canvas>20 && on_gun==0,"relocation off keeps overlapping HUD pixels on the canvas only");}
           // The patch sits behind the other panels: aimed at the green marker's own direction, green stays on top.
           EyeTextureCapture behind_panels;std::array<EyeTextureCapture::Metadata,2> om;markers(behind_panels,om,840,{3.5f,1.094f,10});
           const auto behind_pair=behind_panels.pair();require(behind_pair.has_value(),"both eyes publish with the patch under a marker");

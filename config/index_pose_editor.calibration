@@ -1,0 +1,9 @@
+# Physical metres at the current photo viewer scale; opacity is a fraction.
+node_radius_metres=0.022
+finger_radius_metres=0.007
+pick_radius_metres=0.025
+finger_pick_metres=0.018
+finger_reveal_metres=0.22
+opacity=0.8
+overlay_reveal_metres=0.3
+node_face_offset_metres=0.20

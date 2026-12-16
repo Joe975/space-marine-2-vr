@@ -117,9 +117,11 @@ __declspec(noinline)void invoke_selection(NativeOrdinaryReflectionSelection::Nat
 unsigned shadow_fit_calls{};std::array<uintptr_t,6> shadow_fit_args{};std::function<void()> shadow_fit_between;
 unsigned shadow_cache_calls{};std::array<uintptr_t,6> shadow_cache_args{};
 bool shadow_cache_simulate_fit{};
+shared_shadow::Camera shadow_input{};
 __declspec(noinline)void shadow_cache(uintptr_t light,uintptr_t view,uintptr_t count,int32_t quality,uint8_t special,uint8_t refresh){
     ++shadow_cache_calls;shadow_cache_args={light,view,count,uintptr_t(quality),special,refresh};
     if(shadow_cache_simulate_fit){
+        require(shadow_input.read_from(view),"synchronous shadow camera available");
         put(count,0,int32_t(1));put(light,0x109,uint8_t(refresh!=0));put(light,0x10c,uint32_t(0));
     }
 }
@@ -438,6 +440,76 @@ int main(int argc,char** argv){try{
         invoke_shadow_cache(shadow_cache,args[0]);require(shadow_cache_args[5]==1,"static depth cache forces refresh");
         const auto guard_stats=cache.guard_stats();
         require(guard_stats.reused_cascades==1 && guard_stats.refit_cascades==4,"receipts count actual native fit decisions");
+        require(Cache::select_refresh(Refresh::both,"shared")==Refresh::shared,"explicit shared mode");
+        mode=Refresh::shared;
+        const shared_shadow::Corners clips[2]={{-.15f,-.1f,.10f,-.1f,.10f,.1f,-.15f,.1f},
+                                               {-.11f,-.12f,.16f,-.12f,.16f,.12f,-.11f,.12f}};
+        for(unsigned i=0;i<2;++i){
+            const auto v=args[i][1];
+            put(v,0xb4,.1f);put(v,0xb8,500.f);put(v,0xbc,uint32_t(4));put(v,0xc0,clips[i]);
+        }
+        fixture.step(11);
+        invoke_shadow_cache(shadow_cache,args[0]);
+        const auto first=shared_shadow::read_view(shadow_input);
+        require(first && shadow_cache_args[1]!=args[0][1] && shadow_cache_args[5]==1 &&
+            first->world[12]==.032f,"shared fit starts with a forced midpoint, even for a static cache");
+        for(unsigned i=0;i<2;++i)for(int corner=0;corner<4;++corner)for(float depth:{.1f,2.f,500.f}){
+            const auto x=(i?.032f:-.032f)+clips[i][2*corner]*depth/.1f;
+            const auto y=clips[i][2*corner+1]*depth/.1f;
+            require(first->corners[0]*depth/.1f<=x+.0001f && x<=first->corners[2]*depth/.1f+.0001f &&
+                first->corners[1]*depth/.1f<=y+.0001f && y<=first->corners[5]*depth/.1f+.0001f,"covers both split frusta");
+        }
+        invoke_shadow_cache(shadow_cache,args[1]);
+        auto second=shared_shadow::read_view(shadow_input);
+        require(second && second->world==first->world && second->corners==first->corners &&
+            shadow_cache_args[5]==1,"one union for both native light records");
+        fixture.step(12);
+        invoke_shadow_cache(shadow_cache,args[0]);
+        require(shadow_cache_args[5]==0,"matching seeded pair allows native coverage checks");
+        auto cut=args[1];cut[5]=2;
+        invoke_shadow_cache(shadow_cache,cut);
+        require(shadow_cache_args[5]==2,"native request survives sharing");
+        shared_shadow::Camera original{};
+        require(original.read_from(args[0][1]) && original.get<shared_shadow::Corners>(0xc0)==clips[0] &&
+            original.get<vr_camera::Matrix>(0x34)==left_world,"draw camera not modified");
+        auto canted=right_world;canted[0]=-1;
+        std::memcpy(original.bytes.data()+0x34,canted.data(),64);
+        require(!shared_shadow::envelope(original,shadow_input),"different eye bases excluded");
+        fixture.step(13);put(args[1][1],0xbc,uint32_t(3));
+        for(auto a:args){
+            invoke_shadow_cache(shadow_cache,a);a[5]=1;
+            require(shadow_cache_args==a,"missing polygon restores both original views and refresh");
+        }
+        put(args[1][1],0xbc,uint32_t(4));fixture.step(14);
+        invoke_shadow_cache(shadow_cache,args[1]);
+        require(shadow_cache_args[5]==1 && cache.shared_stats().fallback==2,"reseed after a rejected pair");
+        fixture.step(15);
+        for(auto a:args){
+            invoke_shadow_cache(shadow_cache,a);
+            require(shadow_cache_args[5]==1,"one previous eye cannot authorize reuse");
+        }
+        fixture.step(16);
+        for(auto a:args){
+            invoke_shadow_cache(shadow_cache,a);
+            require(shadow_cache_args[5]==0,"complete fit allows native checks for the same slot");
+            put(a[0]-0x10,0,int32_t(2));
+            a[0]+=0xfb0;a[2]+=0xfb0;
+            put(a[0],0xa4,int32_t(1));
+            invoke_shadow_cache(shadow_cache,a);
+            require(shadow_cache_args[5]==1,"new light slot requires its own seed");
+        }
+        put(args[1][0],0x1d0,1.f);
+        fixture.step(17);
+        for(auto a:args)invoke_shadow_cache(shadow_cache,a);
+        require(cache.shared_stats().different==1,"diverging native results recorded");
+        fixture.step(18);
+        invoke_shadow_cache(shadow_cache,args[0]);
+        require(shadow_cache_args[5]==1,"disagreement forces fresh fits on the next pair");
+        mode=Refresh::both;fixture.step(19);
+        for(auto a:args){
+            invoke_shadow_cache(shadow_cache,a);a[5]=1;
+            require(shadow_cache_args==a,"leaving shared mode restores the original camera and forced fit");
+        }
         shadow_cache_simulate_fit=false;
         EyeTextureCapture::Image left_complete{},right_complete{};
         require(SUCCEEDED(fixture.host.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&left_complete.fence))) &&

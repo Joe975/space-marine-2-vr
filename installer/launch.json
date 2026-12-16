@@ -13,13 +13,16 @@
   "guard_guide": false,
   "grenade_aim": true,
   "native_shadows": false,
+  "shared_shadows": true,
   "keep_head_visible": false,
   "left_handed": false,
   "left_handed_keep_sticks": false,
   "photo_native_pose": false,
+  "photo_posing": true,
   "thumbs_up": "play",
   "trace": false,
   "snap_degrees": 30,
   "turn": "snap",
-  "smooth_turn_speed": 120
+  "smooth_turn_speed": 120,
+  "stick_pitch": false
 }

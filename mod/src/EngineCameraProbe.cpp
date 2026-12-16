@@ -216,7 +216,7 @@ int64_t EngineCameraProbe::on_add_camera(void* list, void* source, uint64_t a3, 
                     vr_projection::build(*eye.fov, read<float>(source, 0x80), read<float>(source, 0x84), projection));
                 if(prepared) {world=prepared->world;view=prepared->view;}
                 if (eye.valid_at(std::chrono::steady_clock::now()) && lens_ready &&
-                    (prepared || vr_camera::compose(game, eye.relative_eye, eye.units_per_metre, world, view,eye.view_settings.mode!=VrViewMode::diorama))) {
+                    (prepared || vr_camera::compose(game, eye.relative_eye, eye.units_per_metre, world, view,eye.view_settings.level_eyes()))) {
                     std::lock_guard preparation_lock{probe.m_preparation_mutex};
                     probe.m_native_inflight=reinterpret_cast<uintptr_t>(source);
                     std::memcpy(source, world.data(), sizeof(float) * 16);
@@ -399,7 +399,7 @@ std::optional<EngineCameraProbe::UiEye> EngineCameraProbe::prepare_ui_eye(uintpt
        !vr_projection::build(*selected->fov,result.near_z,read<float>(camera,0x84),projection)) return std::nullopt;
     std::memcpy(game.data(),camera,sizeof(game));
     if(anchor_provider) game=anchor_provider(game,*selected);
-    if(!vr_camera::compose(game,selected->relative_eye,selected->units_per_metre,result.world,result.view,selected->view_settings.mode!=VrViewMode::diorama)) return std::nullopt;
+    if(!vr_camera::compose(game,selected->relative_eye,selected->units_per_metre,result.world,result.view,selected->view_settings.level_eyes())) return std::nullopt;
     result.native_rectangle={read<float>(camera,0x8c),read<float>(camera,0x90),read<float>(camera,0x94)-read<float>(camera,0x8c),read<float>(camera,0xa8)-read<float>(camera,0x90)};
     std::lock_guard lock{m_snapshot_mutex};
     if(m_ui_eyes.size()==8) m_ui_eyes.pop_front();

@@ -235,6 +235,12 @@ int main(int argc,char** argv){try{
         for(size_t i=0;i<2;++i){auto& eye=prepared.eyes[i];eye.world=vr_camera::IDENTITY;eye.tracking.eye=int(i);eye.tracking.render_token=packet.render_id;eye.tracking.tracking_epoch=1;
             require(vr_projection::build({-1,1,-1,1},.1f,1000,eye.projection),"runtime bridge fixture projection");}
         OrdinaryRuntimeImages bridge;auto foreign=packet;++foreign.tracked->producer_revision;require(!bridge.capture(completed[0],foreign,host.queue.Get()),"runtime bridge rejects another producer revision");
+        {   // The frozen dispatch's nodes travel through the actual two-eye bridge together.
+            OrdinaryRuntimeImages nodes;const std::vector<vr_pose::Marker> markers{{{0,0,1},.1f,{0,1,0,1}}};
+            require(nodes.capture(completed[0],packet,host.queue.Get(),nullptr,{},{},false,false,nullptr,{},VrNativePrompt::off(),{},VrNativeHudCorners::off(),0,{},true,VrHudReticle::off(),{},true,markers),"pose nodes enter the production runtime bridge");
+            host.begin();host.execute();const auto drawn=nodes.take();
+            require(drawn&&drawn->images.left.metadata.pose_markers==markers&&drawn->images.right.metadata.pose_markers==markers,"both completed stereo leases record the same world node batch");
+        }
         auto alias=completed[0];alias.eyes[1].copy->texture=alias.eyes[0].copy->texture;require(!bridge.capture(alias,packet,host.queue.Get()),"runtime bridge rejects aliased eye images");
         require(bridge.refusals()[size_t(OrdinaryRuntimeImages::Refusal::state)]==1 && bridge.refusals()[size_t(OrdinaryRuntimeImages::Refusal::copy)]==1 && bridge.refusal_summary()=="state:1 copy:1",
             "runtime bridge counts each refusal under its reason");
@@ -294,6 +300,9 @@ int main(int argc,char** argv){try{
         check(OrdinaryEyeSnapshot::save(*runtime,host.queue.Get(),snapshot_dir,true));
         std::ifstream snapshot_meta{snapshot_dir/"pair.json"};std::string snapshot_text((std::istreambuf_iterator<char>(snapshot_meta)),{});snapshot_meta.close();
         require(snapshot_text.find("\"dispatch\":77")!=std::string::npos && snapshot_text.find("\"submitted\":true")!=std::string::npos &&
+                snapshot_text.find("\"pose_markers\":0")!=std::string::npos &&
+                snapshot_text.find("\"reticle_enabled\":false")!=std::string::npos &&
+                snapshot_text.find("\"reticle_cut_requested\":false")!=std::string::npos &&
                 std::filesystem::file_size(snapshot_dir/"left.ppm")>96 && std::filesystem::file_size(snapshot_dir/"right.ppm")>96,"snapshot saves both pixels and their producer metadata");
         require(OrdinaryEyeSnapshot::save(*runtime,host.queue.Get(),snapshot_dir,true)==E_INVALIDARG,"snapshot refuses to overwrite existing evidence");
         std::filesystem::remove_all(snapshot_dir);

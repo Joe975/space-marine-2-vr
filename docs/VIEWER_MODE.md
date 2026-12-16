@@ -13,12 +13,13 @@ inspect the armour and weapons at giant scale.
 | Right stick Y | Fly up or down |
 | One grip | Drag the world |
 | Both grips | Scale and turn the world; moving the hands apart makes it bigger |
-| Right trigger click | Cycle life size, 1:12 action-figure scale and a world four times larger |
+| Either trigger near a joint | Pose the Marine: hold, turn your hand, release. The chest node carries the whole body |
+| Right B | Tap to undo a joint edit; hold one second to reset the pose |
 | Left B tap or hold | Return to gameplay |
 
-Scale presets place the floor at the physical floor and use your calibrated eye height.
-Dragging and scaling keep the floor grounded; flying vertically leaves the ground. Choosing
-another preset grounds the view again.
+Joints show when a hand comes within 30 cm of the Marine. Posing reserves both triggers, so
+the right-trigger scale presets only work with posing off (`photo_posing` false in
+`mod\launch.json`). Dragging and scaling keep the floor grounded; flying vertically leaves the ground.
 
 ## Implementation
 

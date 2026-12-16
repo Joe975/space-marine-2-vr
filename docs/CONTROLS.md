@@ -113,7 +113,8 @@ The game pauses into its own photo mode and you fly a free camera
 | Right stick | Left/right turns (snap, or smooth if Turning is Smooth in the app), up/down flies |
 | One grip | Drag the world |
 | Both grips | Scale the world (hands apart = bigger) and turn it |
-| Right trigger | Next preset scale: life size, 1:12 action figure, world four times bigger |
+| Either trigger near a joint | Pose the Marine: hold, turn your hand, release (PHOTO_POSE_EDITOR.md). The chest node carries the whole body. On by default since 1.0.3; with posing off (launch.json `photo_posing`), the right trigger cycles the preset scales instead: life size, 1:12 action figure, world four times bigger |
+| Right B | With posing on: tap to undo a joint edit, hold one second to reset the pose |
 | Right A | Let the game run while you watch from where you are, with sound: an execution plays to its end, then you are back in the game (3 s if nothing moves; 10 s at most). Press again to freeze at once ([details](VIEWER_MODE.md#30-oct-watch-it-play-out-right-a)) |
 | Right stick click | Save a picture of what your left eye sees, also while the game runs. One picture a click, and nothing shows in the headset, so check the folder afterwards. It goes in your Pictures folder, `Pictures\Space Marine 2 VR`, as `SM2VR_<date>_<time>.png`. No HUD or panels in it |
 | Left B tap or hold | Back to the game (also while it runs) |
@@ -141,11 +142,11 @@ Xbox-compatible gamepad plays the game exactly as on a flat screen. Start it wit
 | Input | Does |
 |---|---|
 | Gamepad, every stick, trigger and button except Back/View | Its normal game action, unchanged |
-| Right stick | Turns the camera, as on a flat screen. Your head turns the view on top of that |
+| Right stick | Turns the camera, as on a flat screen. Your head turns the view on top of that. Up/down aims; it tilts the view only with the app's **Right stick tilts view** box ticked |
 | Back/View | Recenter the headset (it no longer opens the game's own Back/View menu) |
 | Back/View held + D-pad up/down | World bigger/smaller, from 2x life size to 1/20 (tabletop). The game doesn't see these D-pad presses |
 | F9 | Recenter the headset |
-| Head | Look around and lean; the camera's up/down tilt follows your head, not the game |
+| Head | Look around and lean; the camera's up/down tilt follows your head, not the game (with **Right stick tilts view**, the stick's tilt and then your head's) |
 
 ## Two-hand aiming
 

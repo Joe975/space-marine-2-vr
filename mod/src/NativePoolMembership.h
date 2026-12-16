@@ -36,8 +36,12 @@ inline Result once(uintptr_t pool,uintptr_t key,int32_t records){
         auto cursor=value.head;
         while(cursor){
             if(value.nodes.size()>=MAX_CHAIN || cursor>UINTPTR_MAX-20 || std::ranges::find(value.nodes,cursor,&Node::address)!=value.nodes.end())return value;
-            Node node;node.address=cursor;
-            if(!read(cursor,node.next) || !read(cursor+8,node.key) || !read(cursor+16,node.record) || node.record< -1 || node.record>=records)return value;
+            // Read exactly the three contiguous fields. An aligned C++ struct
+            // would also read four bytes of padding beyond the record.
+            native_memory::Block<20> link;
+            if(!link.read_from(cursor))return value;
+            Node node{cursor,link.get<uintptr_t>(0),link.get<uintptr_t>(8),link.get<int32_t>(16)};
+            if(node.record< -1 || node.record>=records)return value;
             value.nodes.push_back(node);
             if(node.key==key){value.found=true;value.record=node.record;break;}
             cursor=node.next;

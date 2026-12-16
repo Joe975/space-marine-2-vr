@@ -24,6 +24,9 @@ CASES = {
     'thumbs_up_photo': ({'thumbs_up': 'photo'}, ['-ThumbsUp', 'photo']),
     'thumbs_up_off': ({'thumbs_up': 'off'}, ['-ThumbsUp', 'off']),
     'smooth_turn': ({'turn': 'smooth'}, ['-Turn', 'smooth']),
+    'stick_pitch': ({'stick_pitch': True}, ['-StickPitch']),
+    'per_eye_shadows': ({'shared_shadows': False}, ['-NoSharedShadows']),
+    'no_photo_posing': ({'photo_posing': False}, ['-NoPoseEditor']),
     'opt_outs': ({'chainsword_rev': False, 'gaze_camera': False, 'grenade_aim': False,
                   'compact_hud': False, 'upright_torso': False, 'keep_head_visible': True, 'haptics': False},
                  ['-NoChainswordRev', '-NoGazeCamera', '-NoGrenadeAim', '-NoCompactHud',
@@ -46,7 +49,8 @@ class ProfileParityTests(unittest.TestCase):
         shipped = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config',
                               dev['SM2VR_ORDINARY_DUMP_DIR'])
         self.assertEqual(dict(sorted(shipped['env'].items())), dev)
-        for name in ('SM2VR_TWO_HAND_AIM', 'SM2VR_NATIVE_HUD', 'SM2VR_UPRIGHT_TORSO', 'SM2VR_GAZE_CAMERA', 'SM2VR_GRENADE_AIM', 'SM2VR_HAPTICS'):
+        self.assertEqual(shipped['files'][dev['SM2VR_DIAG_SHADOW_REFRESH_CONTROL']], 'shared', 'one sun fit for both eyes (1.0.3)')
+        for name in ('SM2VR_POSE_EDITOR', 'SM2VR_TWO_HAND_AIM', 'SM2VR_NATIVE_HUD', 'SM2VR_UPRIGHT_TORSO', 'SM2VR_GAZE_CAMERA', 'SM2VR_GRENADE_AIM', 'SM2VR_HAPTICS'):
             self.assertEqual(dev.get(name), '1', name)
 
     def test_every_player_toggle_has_a_parity_case(self):
@@ -67,6 +71,9 @@ class ProfileParityTests(unittest.TestCase):
                 self.assertEqual(dict(sorted(ours['env'].items())), dev)
                 shading = Path(dev['SM2VR_ORDINARY_SHADING_CONTROL']).read_text(encoding='ascii').strip()
                 self.assertEqual(ours['files'][dev['SM2VR_ORDINARY_SHADING_CONTROL']], shading)
+                if 'SM2VR_DIAG_SHADOW_REFRESH_CONTROL' in dev:
+                    refresh = Path(dev['SM2VR_DIAG_SHADOW_REFRESH_CONTROL']).read_text(encoding='ascii').strip()
+                    self.assertEqual(ours['files'][dev['SM2VR_DIAG_SHADOW_REFRESH_CONTROL']], refresh)
 
     def test_chase_view_matches_dev_launcher_chase_cam(self):
         # The chase play button must set what -ChaseCam playtests got: no motion controls or gestures,
@@ -75,7 +82,8 @@ class ProfileParityTests(unittest.TestCase):
         for name, (changes, extra) in {'shipped': ({}, []),
                                        'openvr': ({'runtime': 'OpenVR'}, ['-Runtime', 'OpenVR']),
                                        'trace': ({'trace': True}, ['-Trace']),
-                                       'no_hud': ({'compact_hud': False}, ['-NoCompactHud'])}.items():
+                                       'no_hud': ({'compact_hud': False}, ['-NoCompactHud']),
+                                       'stick_pitch': ({'stick_pitch': True}, ['-StickPitch'])}.items():
             with self.subTest(name), tempfile.TemporaryDirectory(dir=TEMP) as work:
                 dev = run_ps_json(REPO / 'scripts' / 'run-ordinary-headset.ps1', '-ChaseCam', *extra,
                                   '-Tag', 'installer_parity', '-PrintEnv')
@@ -85,6 +93,7 @@ class ProfileParityTests(unittest.TestCase):
                                    dev['SM2VR_ORDINARY_DUMP_DIR'], '-Chase')
                 self.assertEqual(dict(sorted(ours['env'].items())), dev)
                 self.assertEqual(ours['env']['SM2VR_CHASE_CAM'], '1')
+                self.assertEqual(ours['env']['SM2VR_WEAPON_AIM'], '1', 'the crosshair needs the aim ray (17 Dec)')
                 self.assertNotIn('SM2VR_CONTROLLERS', ours['env'])
                 self.assertEqual(ours['env'].get('SM2VR_NATIVE_HUD'), None if name == 'no_hud' else '1')
 
@@ -133,6 +142,29 @@ class ProfileParityTests(unittest.TestCase):
         # The app's Speed box sets the rate the DLL reads.
         fast = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', dev['SM2VR_ORDINARY_DUMP_DIR'], '-Turn', 'smooth', '-TurnSpeed', '200')
         self.assertEqual((fast['env']['SM2VR_SMOOTH_TURN'], fast['env']['SM2VR_SMOOTH_TURN_SPEED']), ('1', '200'))
+
+    def test_stick_pitch_from_the_app_sets_what_the_launcher_switch_sets(self):
+        # Issue #18: the app's "Right stick tilts view" box (settings.json) over the packaged profile, off by default.
+        TEMP.mkdir(parents=True, exist_ok=True)
+        script = REPO / 'scripts' / 'run-ordinary-headset.ps1'
+        self.assertIs(BASE['stick_pitch'], False, 'shipped off')
+        dev = run_ps_json(script, *dev_switches(['-StickPitch']), '-Tag', 'stick', '-PrintEnv')
+        app = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', dev['SM2VR_ORDINARY_DUMP_DIR'], '-StickPitch', 'true')
+        self.assertEqual(dict(sorted(app['env'].items())), dev)
+        self.assertEqual(dev['SM2VR_STICK_PITCH'], '1')
+        chase = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', dev['SM2VR_ORDINARY_DUMP_DIR'], '-StickPitch', 'true', '-Chase')
+        self.assertEqual(chase['env']['SM2VR_STICK_PITCH'], '1')
+        for unchosen in ([], ['-StickPitch', 'false']):
+            with self.subTest(unchosen):
+                plain = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', dev['SM2VR_ORDINARY_DUMP_DIR'], *unchosen)
+                self.assertNotIn('SM2VR_STICK_PITCH', plain['env'])
+        with tempfile.TemporaryDirectory(dir=TEMP) as work:
+            profile = Path(work) / 'launch.json'
+            profile.write_text(json.dumps({**BASE, 'stick_pitch': True}), encoding='utf-8')
+            off = run_ps_json(FIXTURES / 'profile_env.ps1', profile, REPO / 'config', work, '-StickPitch', 'false')
+            self.assertNotIn('SM2VR_STICK_PITCH', off['env'], 'the box wins over the profile')
+            self.assertNotEqual(run_ps(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', work, '-StickPitch', 'yes').returncode, 0)
+        self.assertNotEqual(run_ps(script, '-StickPitch', '-PrintEnv').returncode, 0, 'needs -Controls or -ChaseCam')
 
     def test_main_hand_right_wins_over_the_profile_and_none_leaves_it(self):
         TEMP.mkdir(parents=True, exist_ok=True)

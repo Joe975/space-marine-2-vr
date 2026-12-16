@@ -1,0 +1,31 @@
+{
+  "description": "Forward travel with sprint request, lateral evasions and smooth turns",
+  "mode": "scripted_head",
+  "duration_ms": 20000,
+  "frames": [
+    {"ms": 0, "head": [0,1.4,0,0,-8,0], "buttons": []},
+    {"ms": 500, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": []},
+    {"ms": 1000, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": ["sprint"]},
+    {"ms": 1300, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": []},
+    {"ms": 3500, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": []},
+    {"ms": 4200, "head": [0,1.4,0,0,-8,0], "move": [1,0.25], "buttons": ["dodge"]},
+    {"ms": 4450, "head": [0,1.4,0,0,-8,0], "move": [1,0], "buttons": []},
+    {"ms": 5000, "head": [0,1.4,0,0,-8,0], "buttons": []},
+    {"ms": 5900, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": [], "turn": 0.45},
+    {"ms": 6800, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": [], "turn": -0.45},
+    {"ms": 7700, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": []},
+    {"ms": 9000, "head": [0,1.4,0,0,-8,0], "move": [-1,0], "buttons": ["dodge"]},
+    {"ms": 9250, "head": [0,1.4,0,0,-8,0], "move": [-1,0], "buttons": []},
+    {"ms": 10000, "head": [0,1.4,0,0,-8,0], "buttons": []},
+    {"ms": 11500, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": []},
+    {"ms": 12000, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": ["sprint"]},
+    {"ms": 12300, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": []},
+    {"ms": 15000, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": ["dodge"]},
+    {"ms": 15300, "head": [0,1.4,0,0,-8,0], "move": [0,1], "buttons": []},
+    {"ms": 16500, "head": [0,1.4,0,0,-8,0], "buttons": []},
+    {"ms": 17000, "head": [0,1.4,0,0,-8,0], "move": [0,-1], "buttons": [], "turn": -0.6},
+    {"ms": 18000, "head": [0,1.4,0,0,-8,0], "move": [0,-1], "buttons": [], "turn": 0.6},
+    {"ms": 19000, "head": [0,1.4,0,0,-8,0], "buttons": []},
+    {"ms": 20000, "head": [0,1.4,0,0,-8,0], "buttons": []}
+  ]
+}

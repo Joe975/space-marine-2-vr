@@ -49,7 +49,7 @@ bool EngineArmProbe::install(void* update,void* publish,std::function<uintptr_t(
     if (MH_EnableHook(update)!=MH_OK || MH_EnableHook(publish)!=MH_OK) { uninstall(); return false; }
     m_installed=true; return true;
 }
-void EngineArmProbe::enable(bool value) { std::scoped_lock lock{m_mutex}; m_enabled=value; if (!value) { m_owner.reset(); m_snapshot.pose.reset(); m_ambiguous_actor=0; } }
+void EngineArmProbe::enable(bool value) { std::scoped_lock lock{m_mutex}; m_enabled=value; if (!value) { m_owner.reset(); m_snapshot.pose.reset();m_retained.reset(); m_ambiguous_actor=0; } }
 void EngineArmProbe::uninstall() {
     enable(false);
     for (auto target:{m_update_target,m_publish_target}) if (target) { MH_DisableHook(target); MH_RemoveHook(target); }
@@ -85,6 +85,8 @@ EngineArmProbe::Snapshot EngineArmProbe::snapshot_locked(Clock::time_point now,s
     return result;
 }
 void EngineArmProbe::set_pose_observer(std::function<void(const Pose&)> observer) { std::scoped_lock lock{m_mutex}; m_pose_observer=std::move(observer); }
+void EngineArmProbe::set_post_pose_observer(std::function<void(const Pose&)> observer) {std::lock_guard lock{m_mutex};m_post_pose_observer=std::move(observer);}
+void EngineArmProbe::set_retained_publication_gate(std::function<bool()> gate) {std::lock_guard lock{m_mutex};m_retained_publication_gate=std::move(gate);}
 bool EngineArmProbe::current(const Pose& pose,Clock::time_point now) const {
     if (!m_enabled || !fresh(pose.received,now)) { return false; }
     const auto actual=owner(pose.owner.controller,now); uintptr_t buffer{};
@@ -101,6 +103,86 @@ bool EngineArmProbe::current_current(const Pose& pose,TimeSource clock) const {
 }
 bool EngineArmProbe::pose_current_locked(const Pose& pose) const {
     return m_owner && same(*m_owner,pose.owner) && m_snapshot.pose && m_snapshot.pose->received==pose.received && m_ambiguous_actor!=pose.owner.actor;
+}
+bool EngineArmProbe::retained_current_locked(const Pose& pose) const {
+    return m_retained && pose.publication_generation && pose.publication_generation==m_retained->generation &&
+        same(pose.owner,m_retained->owner) && pose.rig==m_retained->rig && pose.mapping==m_retained->mapping &&
+        pose.buffer==m_retained->buffer && pose.animset==m_retained->animset && m_ambiguous_actor!=pose.owner.actor;
+}
+std::optional<EngineArmProbe::Pose> EngineArmProbe::retained_pose(const Pose& seed,const char** refusal) const {
+    return retained_pose_impl(seed,false,refusal);
+}
+std::optional<EngineArmProbe::Pose> EngineArmProbe::capture_frozen_pose(const Pose& seed,const char** refusal) const {
+    return retained_pose_impl(seed,true,refusal);
+}
+std::optional<EngineArmProbe::Pose> EngineArmProbe::retained_pose_impl(const Pose& seed,bool capture_world,const char** refusal) const {
+    const auto reject=[&](const char* why)->std::optional<Pose>{if(refusal)*refusal=why;return {};};
+    if(refusal)*refusal="";
+    if(!m_enabled || !seed.layout || !seed.world_valid) return reject("seed");
+    const auto camera_actor=m_actor_current();
+    if(camera_actor && camera_actor!=seed.owner.actor) return reject("camera_actor");
+    const auto live=owner(seed.owner.controller,{},seed.owner.actor);
+    if(!live || !same(*live,seed.owner)) return reject("live_owner_links");
+    {std::lock_guard lock{m_mutex};if(!retained_current_locked(seed))return reject("publication");}
+    uintptr_t buffer{},records{},map_object{},mapping{},nodes{},root{},formats{},layout{},attributes{},attribute{},rig{};
+    int32_t active{};uint16_t animset{};uint32_t count{};uint8_t stride{},first{};
+    if(!read(live->instance,0xd0,buffer)||buffer!=seed.buffer ||
+       !read(live->wrapper,0x2870,records)||!read(live->wrapper,0x2880,active)||active<0||active>63 ||
+       !read(records,size_t(active)*32+4,animset)||animset!=seed.animset ||
+       !read(records,size_t(active)*32+8,map_object)||!read(map_object,0,mapping)||mapping!=seed.mapping ||
+       !read(map_object,8,count)||count!=seed.layout->names.size()||count>1024 ||
+       !read(live->definition,0xb0,nodes)||!read(nodes,0,root)||!read(root,0x90,formats) ||
+       !read(formats,4,stride)||!read(formats,8,layout)||!read(layout,0x15,first) ||
+       !read(root,0x48,attributes)||!read(attributes,(size_t(first)+size_t(stride)*animset)*16,attribute) ||
+       !read(attribute,0x10,rig)||rig!=seed.rig) return reject("rig_map_buffer");
+    std::vector<int16_t> indices(count),expected(count,-1);
+    for(const auto& bone:seed.bones) {if(bone.rig_index>=count)return {};expected[bone.rig_index]=bone.skin_index;}
+    if(!copy(mapping,indices.data(),count*sizeof(int16_t))||indices!=expected) return reject("mapping_contents");
+    Matrix entity_world{};
+    if(!read(live->entity,0x98,entity_world))return reject("entity_world_read");
+    auto normalized=vr_camera::unscaled(entity_world);
+    if(!normalized)return reject("entity_world_shape");
+    if(!capture_world){
+        const auto& expected=seed.frozen_entity_world?*seed.frozen_entity_world:seed.world;
+        for(size_t i=0;i<16;++i)if(std::abs(normalized->matrix[i]-expected[i])>.00001f)return reject("entity_world_changed");
+        if(std::abs(normalized->scale-(seed.frozen_entity_world?seed.frozen_entity_scale:seed.world_scale))>.00001f)return reject("entity_scale_changed");
+    }
+    // Native world evaluation consumes the instance's cached transform, not the
+    // entity transform observed at the last animation publication. Walking/body
+    // following can leave those frames different at the photo pause boundary.
+    // The entity remains an independent movement/identity guard.
+    Matrix instance_world{};
+    auto evaluation=normalized;
+    if(capture_world||seed.frozen_entity_world){
+        if(!read(live->instance,0x340,instance_world))return reject("instance_world_read");
+        evaluation=vr_camera::unscaled(instance_world);
+        if(!evaluation)return reject("instance_world_shape");
+        if(!capture_world){
+            for(size_t i=0;i<16;++i)if(std::abs(evaluation->matrix[i]-seed.world[i])>.00001f)return reject("instance_world_changed");
+            if(std::abs(evaluation->scale-seed.world_scale)>.00001f)return reject("instance_scale_changed");
+        }
+    }
+    auto result=seed;
+    if(capture_world){
+        result.frozen_entity_world=normalized->matrix;result.frozen_entity_scale=normalized->scale;
+        result.world=evaluation->matrix;result.world_scale=evaluation->scale;
+    }
+    for(auto& bone:result.bones) {
+        if(bone.skin_index<0 || !read(buffer,size_t(bone.skin_index)*sizeof(Matrix),bone.local) || !vr_camera::rigid(bone.local))return reject("local_matrix");
+    }
+    if(capture_world){
+        Matrix check{};if(!read(live->entity,0x98,check))return reject("entity_world_read");
+        const auto stable=vr_camera::unscaled(check);if(!stable)return reject("entity_world_shape");
+        for(size_t i=0;i<16;++i)if(std::abs(stable->matrix[i]-(*result.frozen_entity_world)[i])>.00001f)return reject("entity_world_unstable");
+        if(std::abs(stable->scale-result.frozen_entity_scale)>.00001f)return reject("entity_scale_unstable");
+        if(!read(live->instance,0x340,check))return reject("instance_world_read");
+        const auto stable_evaluation=vr_camera::unscaled(check);if(!stable_evaluation)return reject("instance_world_shape");
+        for(size_t i=0;i<16;++i)if(std::abs(stable_evaluation->matrix[i]-result.world[i])>.00001f)return reject("instance_world_unstable");
+        if(std::abs(stable_evaluation->scale-result.world_scale)>.00001f)return reject("instance_scale_unstable");
+    }
+    // Lock order matches the ordinary writer (native instance CS, then publication mutex).
+    {std::lock_guard lock{m_mutex};if(!retained_current_locked(seed))return reject("publication_recheck");}
+    return result;
 }
 std::shared_ptr<const EngineArmProbe::RigLayout> EngineArmProbe::rig_layout(uintptr_t rig,uint32_t count) {
     uintptr_t hierarchy{},parents{},names{},offsets{},text{},bind_attribute{},bind_buffer{},channels{},positions{},rotations{};
@@ -141,18 +223,21 @@ void EngineArmProbe::observe_controller(void* controller,Clock::time_point now) 
     if (!m_enabled) { return; }
     auto row=owner(reinterpret_cast<uintptr_t>(controller),now);
     std::scoped_lock lock{m_mutex}; ++m_snapshot.updates;
+    const auto fresh_actor=m_actor(now);
+    if(m_retained && fresh_actor && fresh_actor!=m_retained->owner.actor)m_retained.reset();
     // Unrelated NPC updates must not evict the player. Loss of the known player must.
     if (!row) {
         if (m_owner && (m_owner->controller==reinterpret_cast<uintptr_t>(controller) || m_actor(now)!=m_owner->actor)) { m_owner.reset(); m_snapshot.pose.reset(); }
         return;
     }
     ++m_snapshot.matched;
+    if(m_retained && !same(*row,m_retained->owner))m_retained.reset();
     if (row->actor==m_ambiguous_actor && fresh(m_ambiguous_received,now)) { return; }
     m_ambiguous_actor=0;
     if (m_owner && (row->controller!=m_owner->controller && row->actor==m_owner->actor && fresh(m_owner->received,now))) {
         // Multiple live controllers for one actor are ambiguous, not a nearest/last-writer choice.
         m_ambiguous_actor=row->actor; m_ambiguous_received=now;
-        m_owner.reset(); m_snapshot.pose.reset(); ++m_snapshot.rejected; return;
+        m_owner.reset(); m_snapshot.pose.reset();m_retained.reset(); ++m_snapshot.rejected; return;
     }
     if (!m_owner || !same(*row,*m_owner)) { m_snapshot.pose.reset(); }
     m_owner=row;
@@ -160,9 +245,27 @@ void EngineArmProbe::observe_controller(void* controller,Clock::time_point now) 
 void EngineArmProbe::observe_publication(void* wrapper,uint64_t result,Clock::time_point now) {
     if (!m_enabled) { return; }
     std::unique_lock lock{m_mutex}; ++m_snapshot.publications;
-    if (!m_owner || m_owner->wrapper!=reinterpret_cast<uintptr_t>(wrapper)) { return; }
-    const auto verified=owner(m_owner->controller,now);
-    if (!fresh(m_owner->received,now) || !verified || !same(*verified,*m_owner) || !(result&0xff)) { m_owner.reset(); m_snapshot.pose.reset(); ++m_snapshot.rejected; return; }
+    const auto retained=m_retained;
+    const bool same_retained=retained && retained->owner.wrapper==reinterpret_cast<uintptr_t>(wrapper);
+    // Low-byte success is the existing native publisher contract. A no-publication return
+    // must not discard the last successful receipt just because pause expired its tracker.
+    if(same_retained && (result&0xff))m_retained.reset();
+    const bool ordinary=m_owner && m_owner->wrapper==reinterpret_cast<uintptr_t>(wrapper);
+    std::optional<Owner> verified;
+    if(ordinary && fresh(m_owner->received,now)) {
+        const auto live=owner(m_owner->controller,now);
+        if(live && same(*live,*m_owner))verified=live;
+    }
+    bool frozen_capture=false;
+    if(!verified && same_retained && (result&0xff) && m_retained_publication_gate && m_retained_publication_gate()) {
+        const auto camera_actor=m_actor_current();
+        const auto live=owner(retained->owner.controller,now,retained->owner.actor);
+        if((!camera_actor||camera_actor==retained->owner.actor) && live && same(*live,retained->owner)) {verified=live;frozen_capture=true;}
+    }
+    if(!verified || !(result&0xff)) {
+        if(ordinary){m_owner.reset();m_snapshot.pose.reset();++m_snapshot.rejected;}
+        return;
+    }
     Pose pose; pose.owner=*verified; pose.received=now;
     uintptr_t records{},map_object{},indices{}; int32_t active{}; uint32_t count{};
     if (!read(pose.owner.wrapper,0x2870,records) || !read(pose.owner.wrapper,0x2880,active) || active<0 || active>63 ||
@@ -203,9 +306,13 @@ void EngineArmProbe::observe_publication(void* wrapper,uint64_t result,Clock::ti
             ++m_snapshot.world_scaled; m_snapshot.last_world_scale=unscaled->scale;
         } else { ++m_snapshot.world_refused; m_snapshot.refused_world=pose.world; }
     }
-    ++m_snapshot.captures; m_snapshot.pose=std::move(pose);
-    auto observer=m_pose_observer;
-    if (observer) { auto captured=*m_snapshot.pose; lock.unlock(); observer(captured); }
+    pose.publication_generation=++m_publication_generation;
+    m_retained=RetainedIdentity{pose.owner,pose.rig,pose.mapping,pose.buffer,pose.animset,pose.publication_generation};
+    ++m_snapshot.captures;
+    if(!frozen_capture)m_snapshot.pose=pose;
+    auto observer=frozen_capture?std::function<void(const Pose&)>{}:m_pose_observer;
+    auto post=m_post_pose_observer;
+    if(observer||post) {lock.unlock();if(observer)observer(pose);if(post)post(pose);}
 }
 void EngineArmProbe::update_hook(void* controller,void* arguments) {
     auto& self=get();

@@ -35,6 +35,19 @@ $r | ConvertTo-Json -Compress''')
         for bad in ('W', 'W:0', 'W:31', 'W:x', 'X:2'):
             self.assertEqual(out[bad], 'refused', bad)
 
+    def test_mouse_steps_take_left_or_right(self):
+        # mdown/mup (17 Dec, firing for the chase crosshair check): L fires, R aims; anything else refused.
+        out = run('''
+$r = [ordered]@{ l = (ConvertFrom-Sm2MouseButton 'l'); r = (ConvertFrom-Sm2MouseButton ' R ') }
+foreach ($bad in 'M', '', 'LR') { $r["bad_$bad"] = try { $null = ConvertFrom-Sm2MouseButton $bad; 'accepted' } catch { 'refused' } }
+$r | ConvertTo-Json -Compress''')
+        self.assertEqual((out['l'], out['r']), (False, True))
+        for bad in ('M', '', 'LR'):
+            self.assertEqual(out[f'bad_{bad}'], 'refused', bad)
+        drive = (REPO / 'scripts' / 'drive-game.ps1').read_text(encoding='utf-8')
+        self.assertTrue({'mdown', 'mup'} <= set(re.findall(r"^\s+'([a-z-]+)' \{", drive, re.M)))
+        self.assertRegex(drive, r'finally \{ foreach \(\$right in @\(\$script:mouseDown\.Keys\)\)', 'held buttons are released on any exit')
+
     def test_driver_scripts_parse(self):
         # drive-game.ps1 has no unit-testable entry point; a parse error only shows at run time.
         names = ('drive-game.ps1', 'game-keys.ps1', 'game-menus.ps1', 'auto-continue.ps1', 'tour.ps1')

@@ -16,7 +16,7 @@ public:
                  ID3D12Resource* menu=nullptr,const VrMenuPanel& panel={},const VrNativePrompt& prompt=VrNativePrompt::off(),
                  const std::optional<VrGuardGuide::Draw>& guide={},const VrNativeHudCorners& corners=VrNativeHudCorners::off(),float vignette=0,
                  const std::optional<VrAimDot::Draw>& aim_dot={},bool hud_camera_lock=true,
-                 const VrHudReticle& reticle=VrHudReticle::off(),const std::optional<std::array<float,3>>& reticle_target={},bool reticle_cut=true){
+                 const VrHudReticle& reticle=VrHudReticle::off(),const std::optional<std::array<float,3>>& reticle_target={},bool reticle_cut=true,const std::vector<vr_pose::Marker>& pose_markers={}){
         const auto dispatch=pair.origin.scene.dispatch_sequence;
         if(!queue || m_pending || (menu && hud) || (isolated && (queue_ordered || hud || menu)) || !(queue_ordered?pair.gpu_submission_verified:pair.gpu_retention_verified) || !pair.cpu_verified || pair.refusal!=GpuOrdinaryPairRetention::Refusal::none ||
            !packet.accepted || !packet.reference || !packet.applied || packet.refusal || !packet.tracked || !packet.left_patched || !packet.patched || packet.rollback || packet.rollback_failed ||
@@ -56,6 +56,7 @@ public:
             meta.native_hud=hud!=nullptr;meta.hud_crop=crop;meta.hud_placement=placement;meta.hud_prompt=prompt;meta.hud_corners=corners;
             // Paused/settings: both eyes show the native screen menu on a head-relative panel.
             meta.screen_menu=menu!=nullptr;meta.menu_panel=panel;meta.guard_guide=guide;meta.comfort_vignette=vignette;meta.aim_dot=aim_dot;
+            meta.pose_markers=pose_markers;
             // The HUD canvas (crosshair, markers) on the game's camera, not the head (THIRD_PERSON.md).
             // hud_camera_lock false (diorama, shoulder, chase: the eye is metres from the game camera) keeps it head-locked;
             // the game camera still sizes the crosshair patch at the aim point.

@@ -90,7 +90,7 @@ Hold left B for one second to enter camera mode and pause the game.
 | Turn / fly up or down | Right stick left/right to snap turn; up/down to fly vertically. |
 | Drag the world | Hold one grip and move that hand. |
 | Scale and turn the world | Hold both grips and move your hands. Hands apart makes the world bigger. |
-| Jump to a preset scale | Right trigger: life size, 1:12 action figure, then the world four times bigger. |
+| Pose the Marine | Reach toward the frozen Marine and its joints show as spheres. Hold either trigger on a joint and turn your hand to rotate it. The chest node carries the whole body. Tap right B to undo; hold it for one second to reset. |
 | Save a picture | Click the right stick, once per picture. It goes to `Pictures\Space Marine 2 VR`. Nothing shows in the headset, so check the folder afterwards. |
 | Return to the game | Tap left B. |
 
@@ -150,6 +150,7 @@ normal gamepad plays the game, as on a flat screen.
 | Play | Gamepad, every normal game control. |
 | Recenter | Gamepad Back/View, or F9. In diorama this recenters to where your character is currently standing, and it happens by itself once they walk off the table. |
 | World scale | Hold Back and press D-pad up/down. |
+| Tilt with the stick | Off by default: your head looks up and down and the view stays level. Tick **Right stick tilts view** in the app to tilt it with the right stick as on a flat screen, with the crosshair kept in front. This one can make you motion sick. |
 
 <!-- media: diorama mode, then F8 to swap to the shoulder view -->
 

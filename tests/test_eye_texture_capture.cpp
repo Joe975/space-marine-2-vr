@@ -1,9 +1,10 @@
 #include "GpuTestHost.h"
+#include "VrPoseEditor.h"
 #include "EyeDumpRequest.h"
 #include <fstream>
 #include <filesystem>
 
-int main() {
+int main(int argc,char** argv) {
     try {
         Host host;
         auto red = host.color(1,0,0), blue = host.color(0,0,1);
@@ -196,8 +197,8 @@ int main() {
                 D3D12_TEXTURE_COPY_LOCATION target{};target.pResource=readback.Get();target.Type=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;target.PlacedFootprint=layout;
                 host.commands->CopyTextureRegion(&target,0,0,0,&source,nullptr);auto after=barrier(image.texture(),D3D12_RESOURCE_STATE_COPY_SOURCE,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);host.commands->ResourceBarrier(1,&after);host.execute();
                 void* mapped{};D3D12_RANGE range{0,size_t(size)};check(readback->Map(0,&range,&mapped));
-                std::vector<std::array<int,3>> out(128*128);
-                for(unsigned y=0;y<128;++y)for(unsigned x=0;x<128;++x){const auto* p=static_cast<uint8_t*>(mapped)+layout.Offset+y*layout.Footprint.RowPitch+x*4;out[y*128+x]={p[0],p[1],p[2]};}
+                std::vector<std::array<int,3>> out(size_t(desc.Width)*desc.Height);
+                for(unsigned y=0;y<desc.Height;++y)for(unsigned x=0;x<desc.Width;++x){const auto* p=static_cast<uint8_t*>(mapped)+layout.Offset+y*layout.Footprint.RowPitch+x*4;out[y*size_t(desc.Width)+x]={p[0],p[1],p[2]};}
                 D3D12_RANGE none{};readback->Unmap(0,&none);return out;
             };
             const VrGuard::Settings guard;const VrGuardGuide::Settings look;
@@ -264,6 +265,95 @@ int main() {
                  require(image.metadata.aim_dot && *image.metadata.aim_dot==*draw,"image metadata records the drawn dot");}
                 {const auto [none,plain]=dot_shot(false);require(plain[cy*128+cx]==base && !none.metadata.aim_dot,"no dot: the eye is the scene");}
                 {const auto [menu,panel]=dot_shot(true,true);require(!menu.metadata.aim_dot,"the menu panel never carries the dot");}
+            }
+            {   // Many pose nodes share root constants, so later draws cannot overwrite earlier nodes.
+                EyeTextureCapture nodes;auto d=eye;vr_projection::build({-.2f,.2f,-.2f,.2f},.05f,100,d.projection);
+                d.render_id=d.game_token=uint32_t(++id);
+                d.pose_markers={{{-1,0,10},.3f,{1,0,0,1}},{{1,0,10},.3f,{0,1,0,1}}};
+                const auto desc=grey->GetDesc();D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};UINT64 bytes{};
+                host.device->GetCopyableFootprints(&desc,0,1,0,&footprint,nullptr,nullptr,&bytes);
+                D3D12_RESOURCE_DESC buffer{};buffer.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;buffer.Width=bytes;buffer.Height=1;buffer.DepthOrArraySize=buffer.MipLevels=1;buffer.SampleDesc.Count=1;buffer.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+                D3D12_HEAP_PROPERTIES heap{};heap.Type=D3D12_HEAP_TYPE_READBACK;heap.CreationNodeMask=heap.VisibleNodeMask=1;
+                ComPtr<ID3D12Resource> tapped;check(host.device->CreateCommittedResource(&heap,D3D12_HEAP_FLAG_NONE,&buffer,D3D12_RESOURCE_STATE_COPY_DEST,nullptr,IID_PPV_ARGS(&tapped)));
+                nodes.tap({tapped,footprint});check(nodes.capture(host.device.Get(),host.queue.Get(),grey.Get(),d,D3D12_RESOURCE_STATE_COMMON));
+                {const auto image=nodes.latest(0);wait(image->fence.Get(),image->fence_value);const auto rgb=read(*image);
+                 require(rgb[64*128+32][0]>245&&rgb[64*128+32][1]==0&&rgb[64*128+96][1]>245&&rgb[64*128+96][0]==0,"both shaded sphere colours survive multiple draws in the actual eye shader");
+                 require(image->metadata.pose_markers.size()==2,"eye metadata records actual visible nodes");}
+                const auto receipt=nodes.take_tapped();require(bool(receipt),"plain photo tap is submitted alongside pose overlays");wait(receipt->fence.Get(),receipt->value);
+                void* mapped{};D3D12_RANGE range{0,size_t(bytes)};check(tapped->Map(0,&range,&mapped));
+                for(unsigned x:std::array<unsigned,2>{32,96}){const auto* pixel=static_cast<uint8_t*>(mapped)+footprint.Offset+64*footprint.Footprint.RowPitch+x*4;require(pixel[0]==base[0]&&pixel[1]==base[1]&&pixel[2]==base[2],"saved photo source contains neither pose node");}
+                D3D12_RANGE no_writes{};tapped->Unmap(0,&no_writes);
+                d.screen_menu=true;d.menu_panel.width_degrees=60;d.render_id=d.game_token=uint32_t(++id);check(nodes.capture(host.device.Get(),host.queue.Get(),grey.Get(),d,D3D12_RESOURCE_STATE_COMMON));
+                const auto menu=nodes.latest(0);wait(menu->fence.Get(),menu->fence_value);require(menu->metadata.pose_markers.empty(),"menus exclude pose overlays");
+                auto marker=d.pose_markers[0];marker.radius=NAN;require(!vr_pose::clip(marker,d.world,d.projection),"invalid marker rejected");
+            }
+            {   // Repro: skeleton order used to let a far node cover a nearer
+                // node in either eye. Correct sphere overlap is independent of
+                // list order, even with alpha, asymmetric FOV and intersecting balls.
+                EyeTextureCapture nodes;auto d=eye;
+                for(int eye_index=0;eye_index<2;++eye_index){
+                    d.eye=eye_index;d.world=vr_camera::IDENTITY;d.world[12]=eye_index?.032f:-.032f;
+                    vr_projection::build(eye_index?vr_projection::Tangents{-.8f,1.2f,-1,1}:vr_projection::Tangents{-1.2f,.8f,-1,1},.05f,100,d.projection);
+                    for(int overlap=0;overlap<3;++overlap){
+                        const bool intersect=overlap==1,coincident=overlap==2;
+                        d.pose_markers={{{-.025f,0,.6f},.11f,{1,0,0,.65f}},{{coincident?-.025f:.025f,0,coincident?.6f:intersect?.7f:1.1f},.11f,{0,1,0,.65f}}};
+                        std::vector<std::array<int,3>> first;
+                        for(int order=0;order<2;++order){
+                            if(order)std::reverse(d.pose_markers.begin(),d.pose_markers.end());
+                            d.render_id=d.game_token=uint32_t(++id);check(nodes.capture(host.device.Get(),host.queue.Get(),grey.Get(),d,D3D12_RESOURCE_STATE_COMMON));
+                            const auto image=nodes.latest(eye_index);wait(image->fence.Get(),image->fence_value);const auto rgb=read(*image);
+                            if(!order)first=rgb;else require(first==rgb,"overlapping translucent spheres are pixel-exact under reversed skeleton order in each eye");
+                            const auto centre=VrAimDot::pixel({{-.025f,0,.6f},1,{1,0,0,1}},d.world,d.projection,128,128);
+                            const auto pixel=rgb[unsigned((*centre)[1])*128+unsigned((*centre)[0])];
+                            if(!coincident)require(pixel[0]>pixel[1]+100,"near red sphere occludes far green sphere at the actual binocular grab point");
+                            if(argc==2&&intersect&&!order){
+                                const std::filesystem::path directory{argv[1]};require(directory.is_absolute(),"review output path is absolute");std::filesystem::create_directories(directory);
+                                std::ofstream out{directory/(eye_index?"right.ppm":"left.ppm"),std::ios::binary};out<<"P6\n128 128\n255\n";
+                                for(const auto& p:rgb)for(int channel:p)out.put(char(channel));require(bool(out),"sphere review pixels saved");
+                            }
+                        }
+                    }
+                    // A colour gradient at the edge gives the node volume.
+                    d.pose_markers={{{0,0,.6f},.12f,{1,1,1,1}}};d.render_id=d.game_token=uint32_t(++id);
+                    check(nodes.capture(host.device.Get(),host.queue.Get(),grey.Get(),d,D3D12_RESOURCE_STATE_COMMON));
+                    const auto image=nodes.latest(eye_index);wait(image->fence.Get(),image->fence_value);const auto rgb=read(*image);
+                    const auto centre=VrAimDot::pixel({{0,0,.6f},1,{1,1,1,1}},d.world,d.projection,128,128);
+                    const auto cx=unsigned((*centre)[0]);require(rgb[64*128+cx][0]>240&&rgb[64*128+cx+10][0]<220&&rgb[64*128+cx+10][0]>80,"sphere has a bright front and shaded curved edge");
+                }
+                d.pose_markers.clear();d.render_id=d.game_token=uint32_t(++id);
+                check(nodes.capture(host.device.Get(),host.queue.Get(),grey.Get(),d,D3D12_RESOURCE_STATE_COMMON));
+                const auto hidden=nodes.latest(d.eye);wait(hidden->fence.Get(),hidden->fence_value);const auto plain=read(*hidden);
+                require(hidden->metadata.pose_markers.empty()&&std::ranges::all_of(plain,[&](const auto& pixel){return pixel==base;}),"proximity-hidden batch leaves no stale nodes or hand pointers over the eye image");
+            }
+            {   // Recover depth from rendered pixels and physical eye rays, rather
+                // than checking two copies of the same world-to-eye calculation.
+                auto black=host.color(0,0,0,512,DXGI_FORMAT_R8G8B8A8_UNORM,512);EyeTextureCapture nodes;
+                for(float units:std::array{.3f,1.45f,3.5f})for(float yaw:std::array{0.f,.8f})for(float radius:std::array{.022f,.004f})for(float face_offset:std::array{0.f,.15f}){
+                    std::array<vr_arm::Vector,2> origins,rays;const vr_arm::Vector bone{2,4,9};
+                    const float c=std::cos(yaw),s=std::sin(yaw);
+                    const vr_arm::Vector head{bone[0]-.6f*units*s,bone[1],bone[2]-.6f*units*c};
+                    const auto target=vr_pose::headward_point(bone,head,face_offset*units);
+                    for(int index=0;index<2;++index){auto d=eye;d.eye=index;d.world=vr_camera::IDENTITY;
+                        d.world[0]=d.world[10]=c;d.world[2]=-s;d.world[8]=s;
+                        const float ipd=index?.032f:-.032f;
+                        origins[index]={head[0]+units*ipd*c,head[1],head[2]-units*ipd*s};
+                        vr_arm::position(d.world,origins[index]);
+                        vr_projection::build(index?vr_projection::Tangents{-.18f,.22f,-.2f,.2f}:vr_projection::Tangents{-.22f,.18f,-.2f,.2f},.005f,100,d.projection);
+                        d.pose_markers={{target,radius*units,{1,1,1,1}}};d.render_id=d.game_token=uint32_t(++id);
+                        check(nodes.capture(host.device.Get(),host.queue.Get(),black.Get(),d,D3D12_RESOURCE_STATE_COMMON));
+                        const auto image=nodes.latest(index);wait(image->fence.Get(),image->fence_value);const auto rgb=read(*image);
+                        int peak{};for(const auto& pixel:rgb)peak=std::max(peak,pixel[0]);require(peak>240,"rendered node/pointer has a measurable shading peak");
+                        double x{},y{},count{};for(size_t pixel=0;pixel<rgb.size();++pixel)if(rgb[pixel][0]==peak){x+=double(pixel%512)+.5;y+=double(pixel/512)+.5;++count;}
+                        const float rx=float((2*x/count/512-1-d.projection[8])/d.projection[0]);
+                        const float ry=float((1-2*y/count/512-d.projection[9])/d.projection[5]);
+                        rays[index]={rx*c+s,ry,-rx*s+c};rays[index]=vr_arm::scale(rays[index],1/vr_arm::length(rays[index]));
+                    }
+                    const auto w=vr_arm::sub(origins[0],origins[1]);const float b=vr_arm::dot(rays[0],rays[1]),d=vr_arm::dot(rays[0],w),e=vr_arm::dot(rays[1],w);
+                    const float t=(b*e-d)/(1-b*b),u=(e-b*d)/(1-b*b);
+                    const auto point=vr_arm::scale(vr_arm::add(vr_arm::add(origins[0],vr_arm::scale(rays[0],t)),vr_arm::add(origins[1],vr_arm::scale(rays[1],u))),.5f);
+                    require(vr_arm::length(vr_arm::sub(point,target))/units<.006f,"rendered binocular node and pointer depths reconstruct the physical target within 6mm at each scale and viewing angle");
+                    require(std::abs(vr_arm::length(vr_arm::sub(point,head))/units-(.6f-face_offset))<.006f,"actual rendered binocular disparity places the shifted node 15 player centimetres closer without moving the eyes");
+                }
             }
             // Comfort vignette (riding along with the jump pack): black at the edge of the eye, the
             // centre of view untouched, every pixel as vr_vignette::alpha says, in an asymmetric eye.

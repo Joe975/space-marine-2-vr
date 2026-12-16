@@ -19,7 +19,7 @@ $Sm2ShippedCalibrations = 'index.calibration', 'index_camera_modes.calibration',
     'openxr_index_grip.calibration', 'index_hands_accepted.calibration', 'index_weapon.calibration', 'index_gaze_camera.calibration',
     'index_guard_guide.calibration', 'index_swing.calibration', 'index_holster.calibration', 'index_support.calibration',
     'index_hud.calibration', 'index_native_hud.calibration', 'index_native_prompt.calibration', 'index_native_hud_corners.calibration', 'index_aim_dot.calibration', 'index_hud_reticle.calibration',
-    'index_menu.calibration', 'index_viewer_play.calibration'
+    'index_menu.calibration', 'index_viewer_play.calibration', 'index_pose_editor.calibration'
 
 $Sm2AppParts = 'Sm2VrApp', 'sm2-game', 'sm2-profile', 'sm2-preflight', 'sm2-install', 'sm2-launch', 'sm2-update', 'sm2-report', 'sm2-view'
 $Sm2Builders = 'build_first_person.py', 'build_vr_diagnostics.py', 'build_vr_menus.py', 'build_vr_controls.py', 'build_chase_cam.py', 'inspect_grenade_equipment_layout.py'

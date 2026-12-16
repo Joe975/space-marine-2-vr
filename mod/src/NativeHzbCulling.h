@@ -35,17 +35,19 @@ inline Result apply(uint32_t timestamp,bool keep_native,const std::function<bool
 // loses right-eye props. left_only: slot 0 culls, slot 1 is frustum-only. shared: left_only, and an
 // object the left eye could see but found hidden is skipped by the right eye too, and rocks and
 // foliage test the left eye's HZB in both eyes. shared_objects: the same without rocks and foliage.
-enum class Mode { off,native,left_only,shared_objects,shared };
-constexpr Mode DEFAULT_MODE=Mode::shared;
-inline const char* name(Mode m){switch(m){case Mode::off:return "off";case Mode::native:return "native";case Mode::left_only:return "left_only";case Mode::shared_objects:return "shared_objects";default:return "shared";}}
+enum class Mode { off,native,left_only,shared_objects,shared,shared_stable };
+// shared_stable since 17 Dec (Joe: right-eye flicker continuing a mission): shared culling plus the
+// group 5 surface order that stopped the Avarax floor flashes (docs/validation/avarax-order-2026-12-14.md).
+constexpr Mode DEFAULT_MODE=Mode::shared_stable;
+inline const char* name(Mode m){switch(m){case Mode::off:return "off";case Mode::native:return "native";case Mode::left_only:return "left_only";case Mode::shared_objects:return "shared_objects";case Mode::shared_stable:return "shared_stable";default:return "shared";}}
 inline std::optional<Mode> parse_mode(std::string text){
     while(!text.empty() && (text.back()=='\r' || text.back()=='\n' || text.back()==' '))text.pop_back();
-    if(text=="off")return Mode::off;if(text=="native")return Mode::native;if(text=="left_only")return Mode::left_only;if(text=="shared")return Mode::shared;if(text=="shared_objects")return Mode::shared_objects;return {};
+    if(text=="off")return Mode::off;if(text=="native")return Mode::native;if(text=="left_only")return Mode::left_only;if(text=="shared_stable")return Mode::shared_stable;if(text=="shared")return Mode::shared;if(text=="shared_objects")return Mode::shared_objects;return {};
 }
 constexpr bool switch_value(Mode m){return m!=Mode::off;}
 constexpr bool second_eye_frustum_only(Mode m){return m!=Mode::off && m!=Mode::native;}
-constexpr bool objects_inherit(Mode m){return m==Mode::shared || m==Mode::shared_objects;}
-constexpr bool lwi_inherits(Mode m){return m==Mode::shared;}
+constexpr bool objects_inherit(Mode m){return m==Mode::shared || m==Mode::shared_stable || m==Mode::shared_objects;}
+constexpr bool lwi_inherits(Mode m){return m==Mode::shared || m==Mode::shared_stable;}
 // Camera mode and the tabletop view put the eyes far apart in world units, where what one eye can't see
 // says little about the other. Sharing needs eyes close together; anything wider drops to left_only,
 // which is always safe because the right eye draws everything in its own view. Play is about 0.09 units.
@@ -66,6 +68,21 @@ constexpr bool hzb_camera(uint32_t flags){return (flags&FLAGS_NOT_REBUILT)==0 &&
 // True only for the two ordinary eyes: main cameras in slots 0 and 1.
 constexpr bool stereo_pair(int32_t count,uint32_t left_flags,uint8_t left_slot,uint32_t right_flags,uint8_t right_slot){
     return count>=2 && count<=64 && left_slot==0 && right_slot==1 && hzb_camera(left_flags) && hzb_camera(right_flags);
+}
+// Only group 5 changed the painted floor in the Avarax ordering comparison.
+// Keep the same IDs (including duplicates) and per-eye masks. The GPU may
+// return the same set in a different order on each readback.
+constexpr size_t SURFACE_GROUP=5;
+constexpr bool order_surfaces(Mode mode,bool stereo,bool close){
+    return mode==Mode::shared_stable && stereo && close;
+}
+constexpr bool valid_surface_list(int count,int capacity){
+    return count>1 && count<=capacity && capacity<=0x50000;
+}
+inline bool order_surface_ids(uint32_t* ids,int count,int capacity){
+    if(!ids || !valid_surface_list(count,capacity))return false;
+    std::sort(ids,ids+count);
+    return true;
 }
 // Only an object the right eye would draw and the left eye won't needs the frustum test. The GPU tests a
 // tight rotated box and this one has a loose axis-aligned one, so a clear bit means hidden only for a box

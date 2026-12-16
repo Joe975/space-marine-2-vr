@@ -8,6 +8,8 @@
 #include "ComfortVignetteRenderer.h"
 #include "VrGuardGuide.h"
 #include "VrAimDot.h"
+#include "VrPoseMarkers.h"
+#include "PoseMarkerRenderer.h"
 #include "GpuTimestampSpan.h"
 #include <d3d12.h>
 #include <wrl/client.h>
@@ -55,6 +57,7 @@ public:
         // over everything else; a failure skips the dot, never the eye image. Unset after capture when
         // it was not drawn.
         std::optional<VrAimDot::Draw> aim_dot;
+        std::vector<vr_pose::Marker> pose_markers; // Frozen dispatch's world nodes, identical for both eyes. Never in a photo Tap.
         vr_camera::Matrix world{vr_camera::IDENTITY}, projection{};
         vr_camera::Matrix runtime_head{vr_camera::IDENTITY};
         vr_camera::Matrix runtime_eye_to_head{vr_camera::IDENTITY};
@@ -70,6 +73,7 @@ private:
         MenuPanelRenderer::Bindings menu_bindings;
         NativeHudRenderer::Bindings hud_bindings;
         GuardGuideRenderer::Bindings guide_bindings;
+        PoseMarkerRenderer::Bindings pose_bindings;
         ComfortVignetteRenderer::Bindings vignette_bindings;
         GpuTimestampSpan probe;
         bool probe_pending{};int probe_eye{};uint64_t probe_render{};double probe_enqueue{};
@@ -129,6 +133,7 @@ private:
     MenuPanelRenderer m_menu_renderer;
     NativeHudRenderer m_hud_renderer;
     GuardGuideRenderer m_guide_renderer;bool m_guide_failed{};
+    PoseMarkerRenderer m_pose_renderer;bool m_pose_failed{};
     ComfortVignetteRenderer m_vignette_renderer;bool m_vignette_failed{};
     std::array<std::array<std::shared_ptr<Slot>,MAX_SLOTS>,2> m_slots;size_t m_slot_count{2};
     std::array<std::optional<Image>,2> m_latest;

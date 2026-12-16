@@ -34,7 +34,22 @@ __declspec(noinline) void fixture_release(void*,uintptr_t) { released.fetch_add(
 }
 
 int main() { try {
-    Pool in_use(2,{1,5,9});require(decide(in_use.base(),0x1234)==Decision::call,"a record in the in-use list is released by the game");
+    Pool in_use(2,{1,5,9});
+    const auto reads=native_memory::calls().load();
+    require(decide(in_use.base(),0x1234)==Decision::call,"a record in the in-use list is released by the game");
+    require(native_memory::calls().load()-reads==6,"one read each for mode, header, bucket, link, list header and list");
+    Pool collision(2,{1,5,9});
+    std::array<uintptr_t,3> first{collision.head,0x4567,4};
+    collision.head=reinterpret_cast<uintptr_t>(first.data());
+    const auto chain_reads=native_memory::calls().load();
+    require(decide(collision.base(),0x1234)==Decision::call && native_memory::calls().load()-chain_reads==7,
+            "a collision costs one additional bounded read");
+    put(collision.base(),native_pool_release_guard::USED_COUNT,int32_t(1));
+    require(decide(collision.base(),0x1234)==Decision::skip,"each release sees the new list count");
+    collision.node[2]=1;
+    require(decide(collision.base(),0x1234)==Decision::call,"each release sees the new record number");
+    collision.head=0x10;
+    require(decide(collision.base(),0x1234)==Decision::call,"an unreadable link defers to the game");
     Pool missing(2,{1,9});require(decide(missing.base(),0x1234)==Decision::skip,"a record not in the in-use list (a second release) is skipped");
     Pool empty(2,{});require(decide(empty.base(),0x1234)==Decision::skip,"an empty in-use list is never decremented below zero");
     Pool broken(2,{});put(broken.base(),native_pool_release_guard::USED_COUNT,int32_t(-1));

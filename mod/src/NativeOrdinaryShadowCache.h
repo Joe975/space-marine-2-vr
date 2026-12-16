@@ -2,6 +2,7 @@
 #include "NativeOrdinaryLightVisibility.h"
 #include "GameBuild.h"
 #include "PerformanceTrace.h"
+#include "SharedShadowView.h"
 #include <string_view>
 
 // Diagnostic native refresh branch: never patch cached resources or view state.
@@ -11,7 +12,10 @@ public:
     using Native=void(*)(uintptr_t,uintptr_t,uintptr_t,int32_t,uint8_t,uint8_t);
     using Pair=NativeCameraEntries::OrdinaryPair;
     using Provider=std::function<std::optional<Pair>(uintptr_t)>;
-    enum class Refresh : uint8_t { native=0, left=1, right=2, both=3, guarded=4 };
+    enum class Refresh : uint8_t { native=0, left=1, right=2, both=3, guarded=4, shared=8 };
+    struct SharedStats {
+        uint64_t calls{},fallback{},seeds{},refits{},reused{},matched{},different{};
+    };
     enum class GuardResult : uint8_t { reuse, native_request, unreadable, static_cache, no_reference, changed, count };
     struct GuardInput {
         // Compare the native split/fit inputs, including the camera world basis and clip planes.
@@ -47,6 +51,7 @@ public:
         if(override_mode=="right")return Refresh::right;
         if(override_mode=="both")return Refresh::both;
         if(override_mode=="guarded")return Refresh::guarded;
+        if(override_mode=="shared")return Refresh::shared;
         return shading;
     }
     static GuardResult guard_decision(uint8_t native_refresh, const std::optional<GuardInput>& current,
@@ -134,7 +139,59 @@ public:
     }
     std::array<uint64_t,6> stats()const{std::lock_guard lock{m_mutex};return m_counts;}
     GuardStats guard_stats()const{std::lock_guard lock{m_mutex};return m_guard_stats;}
+    SharedStats shared_stats()const{std::lock_guard lock{m_mutex};return m_shared_stats;}
 private:
+    struct SharedPair {
+        std::optional<shared_shadow::View> view;
+        std::array<shared_shadow::Camera,2> cameras;
+        uintptr_t owner{};
+        uint64_t render{};
+        unsigned eligible_slots{},matched_slots{};
+    };
+    void prepare_shared(const Pair& pair,uintptr_t owner){
+        const bool continuous=m_shared.owner==owner && m_shared.render+1==pair.left.render_id && m_shared.view;
+        // A second sun can appear or disappear independently. Only carry over
+        // slots with two matching native results from the preceding pair.
+        m_shared.eligible_slots=continuous?m_shared.matched_slots:0;
+        m_shared.matched_slots=0;
+        m_shared.render=pair.left.render_id;
+        m_shared.owner=owner;
+        m_shared.view.reset();
+        auto& cameras=m_shared.cameras;
+        if(cameras[0].read_from(pair.left.entry) && cameras[1].read_from(pair.right.entry))
+            m_shared.view=shared_shadow::envelope(cameras[0],cameras[1]);
+    }
+    struct Fit {
+        std::array<vr_camera::Matrix,8> matrices{};
+        int32_t count{};
+        bool operator==(const Fit&)const=default;
+    };
+    struct FitPair {uint64_t pair{};unsigned eyes{};Fit first{};};
+    void check_fit(uintptr_t light,unsigned eye,uint64_t pair,size_t slot){
+        native_memory::Block<0xfb0> data;
+        Fit fit{};
+        const bool ok=data.read_from(light);
+        if(ok)fit.count=data.get<int32_t>(0xf00);
+        std::lock_guard lock{m_mutex};
+        if(pair!=m_pair)return;
+        if(fit.count<1 || fit.count>8)return;
+        for(int i=0;i<fit.count;++i){
+            const size_t sub=0x100+size_t(i)*0x1c0;
+            data.get(sub+0xd0,fit.matrices[i]);
+            for(float v:fit.matrices[i])if(!std::isfinite(v))return;
+            if(data.get<uint8_t>(sub+9))++m_shared_stats.refits;
+            else ++m_shared_stats.reused;
+        }
+        auto& record=m_fits[slot];
+        if(record.pair!=pair)record={pair,1u<<eye,fit};
+        else if(!(record.eyes&(1u<<eye))){
+            record.eyes|=1u<<eye;
+            if(record.first==fit){
+                ++m_shared_stats.matched;
+                m_shared.matched_slots|=1u<<slot;
+            }else ++m_shared_stats.different;
+        }
+    }
     static void on_call(uintptr_t light,uintptr_t view,uintptr_t count,int32_t quality,uint8_t special,uint8_t refresh){
         auto& self=get();const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());std::optional<unsigned> timed_eye;
         const uint8_t native_refresh=refresh;
@@ -142,6 +199,9 @@ private:
         uint64_t guard_pair{},guard_render{};
         size_t guard_slot{};
         bool guarded_left=false;
+        std::optional<shared_shadow::Camera> shared_camera;
+        uint64_t shared_pair{};
+        size_t shared_slot{};
         {std::lock_guard lock{self.m_mutex};++self.m_counts[0];}
         try{if(!self.m_caller || caller==self.m_caller){
             {std::lock_guard lock{self.m_mutex};++self.m_counts[1];}
@@ -153,13 +213,31 @@ private:
                     timed_eye=eye;
                     std::lock_guard lock{self.m_mutex};++self.m_counts[3];
                     const std::array<uint64_t,2> tokens{pair->left.token,pair->right.token};
-                    if(tokens!=self.m_tokens){
+                    if(tokens!=self.m_tokens || pair->left.render_id!=self.m_render){
                         const auto choice=self.m_mode();
                         if(choice!=self.m_choice)for(auto& reference:self.m_references)reference.pair=0;
                         self.m_choice=choice;self.m_tokens=tokens;++self.m_pair;
+                        self.m_render=pair->left.render_id;
+                        if(choice==Refresh::shared)self.prepare_shared(*pair,owner);
+                        else self.m_shared.view.reset();
                     }
                     if(NativeCameraEntries::get().current(*pair)){
                         bool force=(uint8_t(self.m_choice)&(1u<<*eye))!=0;
+                        if(self.m_choice==Refresh::shared){
+                            auto& state=self.m_shared;
+                            if(state.view && state.owner==owner){
+                                shared_camera=state.cameras[*eye];
+                                shared_shadow::apply(*shared_camera,*state.view);
+                                shared_pair=self.m_pair;
+                                shared_slot=(light-owner-0xa0-*eye*0x3ed0)/0xfb0;
+                                ++self.m_shared_stats.calls;
+                                force=!(state.eligible_slots&(1u<<shared_slot));
+                                if(force)++self.m_shared_stats.seeds;
+                            }else{
+                                ++self.m_shared_stats.fallback;
+                                force=true;
+                            }
+                        }
                         if(self.m_choice==Refresh::guarded){
                             force=true;
                             if(*eye==0){
@@ -173,14 +251,16 @@ private:
                             }
                         }
                         if(force){refresh=1;++self.m_counts[4+*eye];}
-                        if(native_refresh && self.m_choice==Refresh::guarded)refresh=native_refresh;
+                        if(native_refresh && (self.m_choice==Refresh::guarded || self.m_choice==Refresh::shared))refresh=native_refresh;
                     }
                 }
             }
         }}catch(...){}
         const bool detail=timed_eye && PerformanceTrace::get().probes();
         const auto start=detail?PerformanceTrace::now_ms():0;
-        self.m_native(light,view,count,quality,special,refresh);
+        const auto input=shared_camera?reinterpret_cast<uintptr_t>(shared_camera->bytes.data()):view;
+        self.m_native(light,input,count,quality,special,refresh);
+        if(shared_camera)self.check_fit(light,*timed_eye,shared_pair,shared_slot);
         if(detail)PerformanceTrace::get().record(*timed_eye?"shadow_prepare_right_cpu":"shadow_prepare_left_cpu",start,PerformanceTrace::now_ms()-start,refresh);
         if(guarded_left && guard){
             // Record what the actual builder did. Seed reuse only from a forced fit, so
@@ -207,7 +287,10 @@ private:
     }
     Native m_native{};Provider m_provider;std::function<uintptr_t()> m_owner;std::function<Refresh()> m_mode;uintptr_t m_caller{};
     mutable std::mutex m_mutex;std::array<uint64_t,6> m_counts{};std::array<uint64_t,2> m_tokens{};Refresh m_choice{Refresh::native};
-    uint64_t m_pair{};
+    uint64_t m_pair{},m_render{};
+    SharedPair m_shared{};
+    SharedStats m_shared_stats{};
+    std::array<FitPair,4> m_fits{};
     std::array<GuardReference,4> m_references{};
     GuardStats m_guard_stats{};
 };

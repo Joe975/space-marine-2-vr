@@ -197,6 +197,12 @@ class EyeParityPlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             capture.build_plan(variant_ms=3000, apply_ms=2500)
 
+    def test_shared_shadow_preserves_native_eye_source(self):
+        variants = capture.parse_variants('native/light_union_shadow_refresh/shadow=shared')
+        _, schedule = capture.build_plan(stations=(('wall', 0, 5),), variants=variants)
+        self.assertEqual(schedule[0]['source'], 'native')
+        self.assertEqual(schedule[0]['shadow'], 'shared')
+
     def test_run_applies_controls_requests_snapshots_and_restores(self):
         variants = capture.parse_variants('left/light_union,native/light_union_shadow_refresh/shadow=native,'
                                           'native/light_union_shadow_refresh/shadow=guarded,'

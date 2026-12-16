@@ -13,7 +13,7 @@ VrSession::~VrSession() {
         for (auto& pending : m_pending) { retained->push_back(std::move(pending)); }
     }
 }
-void VrSession::invalidate() { m_support_contact.reset(); m_reference.reset(); m_relative_controllers={}; m_fingers={}; m_swing_pose.reset();m_swing.reset();m_holster.reset();m_left_pose.reset();m_left_motion.reset();m_two_handed.reset();m_gun_gate.reset();m_power_trigger.reset();m_left_push.reset();m_guard.reset();m_grenade.reset();m_throw_aim.reset(); m_rig = vr_camera::IDENTITY; invalidate_eye_frames(); ++m_reference_epoch; }
+void VrSession::invalidate() { m_support_contact.reset(); m_reference.reset(); m_relative_controllers={}; m_relative_grips={}; m_fingers={}; m_swing_pose.reset();m_swing.reset();m_holster.reset();m_left_pose.reset();m_left_motion.reset();m_two_handed.reset();m_gun_gate.reset();m_power_trigger.reset();m_left_push.reset();m_guard.reset();m_grenade.reset();m_throw_aim.reset(); m_rig = vr_camera::IDENTITY; invalidate_eye_frames(); ++m_reference_epoch; }
 void VrSession::invalidate_eye_frames() {
     cancel_queued_ordinary_locked();
     m_eyes.clear();
@@ -639,14 +639,29 @@ void VrSession::poll_viewer(VrControllerInput& input,bool foreground,std::chrono
     // slide live. Accept a sample within 100 ms either side.
     const auto age=now-m_head_received;
     const bool tracked=m_reference && age<=std::chrono::milliseconds(100) && age>=-std::chrono::milliseconds(100);
+    const bool posing=m_pose_editor_input&&owned&&raw&&tracked&&m_viewer.engaged()&&m_viewer_sequence.state()==S::active&&native_flags&&VrViewerSequencer::photo(*native_flags);
     if(m_viewer.engaged() && tracked) {
         VrViewerRig::Input rig;rig.head=vr_camera::multiply(m_relative_head,m_rig);
         for(size_t hand=0;hand<2;++hand) if(m_relative_controllers[hand]) {
             const auto pose=vr_camera::multiply(*m_relative_controllers[hand],m_rig);rig.hands[hand]=vr_viewer::Vec{pose[12],pose[13],pose[14]};
         }
         if(raw) {const auto grips=vr_hand::physical_grips(raw->parry,raw->melee,m_left_handed);rig.left_grip=grips[0];rig.right_grip=grips[1];rig.move_x=raw->move_x;rig.move_y=raw->move_y;rig.turn_x=raw->turn_x;rig.turn_y=raw->turn_y;rig.preset=raw->fire;}
+        // Posing owns trigger grabs, including misses; grips and sticks still
+        // navigate the viewer so a held torso can travel through the map.
+        if(posing)rig.preset=0;
         {const auto pad=input.snapshot(now);rig.snap_degrees=pad.snap_degrees;rig.smooth_turn=pad.smooth_turn;rig.smooth_degrees_per_second=pad.smooth_degrees_per_second;}
         m_viewer.update(rig,std::chrono::duration<float>(now-m_viewer_polled).count());
+    }
+    if(m_pose_editor_input){
+        vr_pose::Input edit;edit.active=posing;edit.seconds=std::chrono::duration<double>(now.time_since_epoch()).count();
+        // Resolve hands AFTER navigation. The held node uses the placement and
+        // scale that the upcoming eye pair uses, without a frame of travel lag.
+        const auto viewer=m_viewer.snapshot();edit.units=viewer.units_per_metre;edit.viewer_anchor=viewer.anchor;edit.room_rig=m_rig;if(m_reference)edit.tracking_reference=*m_reference;
+        if(edit.active){edit.triggers=vr_hand::physical_grips(raw->aim,raw->fire,m_left_handed);edit.undo=raw->interact;
+            edit.head=vr_viewer::world(viewer.anchor,viewer.units_per_metre,vr_arm::position(vr_camera::multiply(m_relative_head,m_rig)));
+            for(size_t hand=0;hand<2;++hand)if(m_relative_grips[hand])edit.hands[hand]=vr_arm::wrist_world(viewer.anchor,vr_camera::multiply(*m_relative_grips[hand],m_rig),vr_camera::IDENTITY,viewer.units_per_metre);
+        }
+        m_pose_editor_input(edit);
     }
     m_viewer_polled=now;
     input.update(std::nullopt,0,foreground,now);
@@ -758,11 +773,15 @@ bool VrSession::update_tracking(const VrBackend::Tracking& tracking,std::chrono:
         m_reference = anchor;
     }
     if (!vr_camera::relative_eye(*m_reference,tracking.head,vr_camera::IDENTITY,m_relative_head))return false;
-    m_relative_controllers={};m_fingers={};
+    m_relative_controllers={};m_relative_grips={};m_fingers={};
     for (size_t hand=0;hand<m_relative_controllers.size();++hand) if (tracking.controllers[hand]) {
         vr_camera::Matrix relative{};
         if (vr_camera::relative_eye(*m_reference,*tracking.controllers[hand],vr_camera::IDENTITY,relative)) {
             m_relative_controllers[hand]=relative;
+            // Gameplay keeps the raw device origin its calibrations expect.
+            // Direct photo interaction uses the runtime hand grip when supplied.
+            const auto& grip=tracking.grips[hand]?*tracking.grips[hand]:*tracking.controllers[hand];
+            if(vr_camera::relative_eye(*m_reference,grip,vr_camera::IDENTITY,relative))m_relative_grips[hand]=relative;
             if (tracking.fingers[hand] && vr_finger::valid(*tracking.fingers[hand])) { m_fingers[hand]=tracking.fingers[hand]; }
         }
     }

@@ -1,8 +1,15 @@
-"""Join bridge completion, mod handoff and successful OpenXR HUD projections."""
+"""Join bridge completion, mod handoff and successful OpenXR HUD projections.
+
+With pair_submitted rows, pose_to_predicted_ms includes the age of the older
+eye at submission plus the remaining time to OpenXR's predicted display.
+Its sample count is independent of GPU fence joins. Compare it with
+successful_hud_projections to check coverage before interpreting a run.
+"""
 import argparse
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 import csv
 import json
+from math import isfinite
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -15,6 +22,7 @@ EVENTS = {
     'ordinary_bridge_begin', 'ordinary_bridge_dispatch', 'ordinary_submit_accepted_cpu',
     'bridge_left_gpu', 'bridge_right_gpu', 'ordinary_bridge_worker_ready',
     'xr_hud_projection_wait', 'xr_hud_projection_done', 'xr_hud_predicted_display', 'xr_early_worker_take',
+    'pair_submitted',
 }
 EARLY_DROPS = ('xr_early_expired', 'xr_early_invalidated', 'xr_early_replaced')
 EARLY_ADMISSION = (
@@ -23,11 +31,40 @@ EARLY_ADMISSION = (
 )
 
 
+def predicted_pose_ages(submits, completions, predictions, start, end):
+    """Estimate capture to predicted display, independent of bridge timing probes.
+
+    OpenXrBackend records pair_submitted just after the three HUD timing rows.
+    It carries pose age instead of a render ID. Accept only unique matches in
+    both directions within 1 ms on the same thread, even at window edges.
+    This is the runtime prediction, not a measurement of the panel.
+    """
+    for thread, pending in completions.items():
+        samples = sorted(submits.get(thread, ()))
+        stamps = [stamp for stamp, _ in samples]
+        done = sorted(t for t, _ in pending)
+        for t, render in pending:
+            if not start <= t <= end or render not in predictions:
+                continue
+            i = bisect_left(stamps, t)
+            if bisect_right(stamps, t+1) != i+1:
+                continue
+            stamp, age = samples[i]
+            if bisect_right(done, stamp) - bisect_left(done, stamp-1) != 1:
+                continue
+            predicted, period = predictions[render]
+            estimate = age + predicted - stamp
+            if period > 0 and age >= 0 and isfinite(estimate) and estimate >= 0:
+                yield estimate
+
+
 def analyze(rows, start, end):
     events = defaultdict(dict)
     dispatches = {}
     all_waits = defaultdict(list)
     projection_threads = {}
+    submits = defaultdict(list)
+    completions = defaultdict(list)
     admission_counts = dict.fromkeys(EARLY_DROPS+EARLY_ADMISSION,0)
     for row in rows:
         name = row['event']
@@ -43,6 +80,9 @@ def analyze(rows, start, end):
         if name=='openxr_wait_frame_cpu':
             all_waits[row['thread']].append(stamp)
             continue
+        if name=='pair_submitted':
+            submits[row['thread']].append((stamp, float(row['value'])))
+            continue
         value = int(float(row['value']))
         duration = float(row['duration_ms'])
         if name == 'ordinary_bridge_dispatch':
@@ -53,6 +93,8 @@ def analyze(rows, start, end):
         events[name][value] = stamp, duration
         if name=='xr_hud_projection_wait':
             projection_threads[value]=row['thread']
+        if name=='xr_hud_projection_done':
+            completions[row['thread']].append((stamp, value))
     for stamps in all_waits.values():
         stamps.sort()
     begins = events['ordinary_bridge_begin']
@@ -65,6 +107,9 @@ def analyze(rows, start, end):
     early_transfers = events['xr_early_worker_take']
     left, right = events['bridge_left_gpu'], events['bridge_right_gpu']
     measures = defaultdict(list)
+    ages = list(predicted_pose_ages(submits, completions, predictions, start, end))
+    if ages:
+        measures['pose_to_predicted_ms'] = ages
     counts = dict(joined=0, early_transfers=0, worker_observed=0, worker_one_period_early=0,
                   gpu_before_previous_wait_return=0, worker_before_previous_wait_return=0,
                   gpu_before_previous_wait_start=0, worker_before_previous_wait_start=0,

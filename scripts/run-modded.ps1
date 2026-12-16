@@ -156,7 +156,7 @@ try {
     if ($RenderDocCapture) { $launchOptions.CaptureTool=$captureTool;$launchOptions.CapturePrefix=Join-Path $runDir 'renderdoc_frame';$launchOptions.CaptureHelper=[ref]$captureHelper }
     $ownedGame = Start-Sm2OwnedGame @launchOptions
     "owned game: pid=$($ownedGame.Id) created=$($ownedGame.StartTime.ToUniversalTime().ToString('o'))"
-    @{pid=$ownedGame.Id;created_utc=$ownedGame.StartTime.ToUniversalTime().ToString('o');executable=(Join-Path $gameBin ($exeName+'.exe'));arguments=$gameArgList} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runDir 'owned-process.json')
+    @{pid=$ownedGame.Id;created_utc=$ownedGame.StartTime.ToUniversalTime().ToString('o');created_filetime=$ownedGame.StartTime.ToUniversalTime().ToFileTimeUtc();executable=(Join-Path $gameBin ($exeName+'.exe'));arguments=$gameArgList} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runDir 'owned-process.json')
     $deadline = $start.AddSeconds($Seconds)
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Milliseconds 500

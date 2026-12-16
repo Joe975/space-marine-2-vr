@@ -7,7 +7,8 @@ using System;
 using System.Runtime.InteropServices;
 public static class Sm2Keys {
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
-    [StructLayout(LayoutKind.Explicit, Size = 40)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public KEYBDINPUT ki; }
+    [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint data, flags, time; public IntPtr extra; }
+    [StructLayout(LayoutKind.Explicit, Size = 40)] struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public KEYBDINPUT ki; [FieldOffset(8)] public MOUSEINPUT mi; }
     [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -35,6 +36,15 @@ public static class Sm2Keys {
         }
         SendInput(1, new[] { up }, 40);
         return held;
+    }
+    // A mouse button down or up (left: fire, right: aim in the game). Down only while the game is in
+    // front, so a held button never lands in another application; up is always sent.
+    public static bool Mouse(bool right, bool down, uint gamePid) {
+        if (down && ForegroundPid() != gamePid) return false;
+        var input = new INPUT { type = 0 };
+        input.mi.flags = right ? (down ? 0x0008u : 0x0010u) : (down ? 0x0002u : 0x0004u);
+        SendInput(1, new[] { input }, 40);
+        return true;
     }
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     // Windows refuses SetForegroundWindow to a background process unless it sent the last input
@@ -79,6 +89,14 @@ function Send-Sm2Key {
     $key = $Name.ToUpper()
     if (-not $Sm2ScanCodes.ContainsKey($key)) { throw "Unknown key '$Name'. Known: $($Sm2ScanCodes.Keys -join ', ')" }
     [Sm2Keys]::Press([uint16]$Sm2ScanCodes[$key], [uint32]$GamePid, ($key -in 'UP', 'DOWN', 'LEFT', 'RIGHT'))
+}
+
+# 'L' or 'R' (drive-game.ps1's mdown/mup steps): the left (fire) or right (aim) mouse button. True for R.
+function ConvertFrom-Sm2MouseButton {
+    param([Parameter(Mandatory)][string]$Text)
+    $button = $Text.Trim().ToUpper()
+    if ($button -notin 'L', 'R') { throw "Unknown mouse button '$Text': use L (fire) or R (aim)." }
+    $button -eq 'R'
 }
 
 # Brings the game window to the front if it isn't. A game started from a background process may
