@@ -2,14 +2,14 @@
     "schema":  1,
     "channels":  {
                      "stable":  {
-                                    "version":  "1.0.3",
-                                    "url":  "https://github.com/Joe975/space-marine-2-vr/releases/download/v1.0.3/SM2VR-1.0.3.zip",
-                                    "sha256":  "66a806247673e60492bb5d49332c3c3706131e3f03c7093a08838c660cfb3a89",
-                                    "size":  18171313,
+                                    "version":  "1.0.4",
+                                    "url":  "https://github.com/Joe975/space-marine-2-vr/releases/download/v1.0.4/SM2VR-1.0.4.zip",
+                                    "sha256":  "6779ebae11d2a4536d82b0223f7dde4ebc4511503d8e48963d3f74834e5ae873",
+                                    "size":  18232595,
                                     "game_exe_timestamp":  "0x6b0f432c",
                                     "game_build_date":  "2026-12-09",
-                                    "changelog":  "Works with Space Marine 2 patch 16.1.\n\n**Faster big levels.** Both eyes now share one sun-shadow fit instead of each building its own. On a\ntest walk through Machinus Divinitus that took the headset from about 28 to about 50 frames a second.\n\n**Gamepad: right stick tilts the view (issue #18).** In the chase view, tick **Right stick tilts view\n(gamepad)** in the app and the right stick looks up and down as it does on a flat screen. Your head\nstill looks around on top. It is off by default because it can make you motion sick. The crosshair and\ncentre dot now sit where your shots land, hip fire and aimed.\n\n![The app\u0027s Right stick tilts view option](https://raw.githubusercontent.com/Joe975/space-marine-2-vr/main/media/1.0.3/launcher-stick-tilt.png)\n\n**Pose your Marine in camera mode.** Hold left B to enter camera mode and reach toward your Marine: its\njoints show as small spheres. Hold either trigger on a joint and turn your hand to bend it. The chest\nnode moves the whole body. Tap right B to undo, or hold it for a second to reset. While posing is on,\nthe right trigger no longer cycles the scale presets; grips still drag and scale the world.\n\n![A Marine posed on the Chaplain\u0027s shoulders](https://raw.githubusercontent.com/Joe975/space-marine-2-vr/main/media/1.0.3/posing-chaplain-shoulders.jpg)\n\n**Fixes.** The right eye no longer flashes the floor at the Avarax landing-pad door.\n",
-                                    "published_utc":  "2026-12-16T22:48:59.2519400Z"
+                                    "changelog":  "Works with Space Marine 2 patch 16.1.\n\n**Diagnostic logging for flatscreen fallback issues.** The mod now records the exact stereo blocker whenever the headset drops to a flat screen and summarizes those episodes in crash reports. For stubborn issues, tick **Diagnostic logging** in the launcher before clicking Play, then click **Make crash report** afterwards to zip up the logs.\n\n**Fixes for heavy scenes and weapon swaps.**\n- Keeps wrist weapon aim and crosshair steering active during heavy slowdowns instead of dropping back to head aim.\n- Prevents brief heavy frames (100-250 ms) from kicking the headset out to flatscreen fallback while keeping menus, loading screens, and tracking loss fail-closed.\n- Reduces the gun getting stuck in the left hand after hip weapon swaps during melee (intentional left-hand pistol stays intact).\n- Internal mod hot-path CPU reductions.\n\nDownload `SM2VR-1.0.4.zip`, extract it outside the game folder and run `SM2VR.cmd`. If you already use the launcher, click **Check for updates**.\n",
+                                    "published_utc":  "2026-12-20T21:13:54.3071861Z"
                                 }
                  }
 }
