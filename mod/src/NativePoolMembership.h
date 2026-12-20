@@ -49,6 +49,35 @@ inline Result once(uintptr_t pool,uintptr_t key,int32_t records){
     }
     value.known=true;value.refusal=Refusal::none;return value;
 }
+struct FastLookup { bool known{},found{};int32_t record{-1}; };
+// Hot-path equivalent of once() without allocating a diagnostic Node vector.
+inline FastLookup find_record(uintptr_t pool,uintptr_t key,int32_t records){
+    using native_texture_contract::read;FastLookup value;
+    if(!pool || pool>UINTPTR_MAX-0x22e0 || !key || records<1 || records>4096)return value;
+    Header header{};
+    if(!read(pool+0x22d0,header) || header.count<0 || header.count>1048576)return value;
+    if(header.count){
+        if(header.capacity<1 || header.capacity>1048576 || !header.buckets || header.buckets>UINTPTR_MAX-size_t(header.capacity)*8)return value;
+        const auto bucket=int32_t(hash(key)%uint32_t(header.capacity));
+        uintptr_t cursor{};
+        if(!read(header.buckets+size_t(bucket)*8,cursor))return value;
+        std::array<uintptr_t,MAX_CHAIN> seen{};size_t depth{};
+        while(cursor){
+            if(depth>=MAX_CHAIN || cursor>UINTPTR_MAX-20)return value;
+            for(size_t i=0;i<depth;++i)if(seen[i]==cursor)return value;
+            native_memory::Block<20> link;
+            if(!link.read_from(cursor))return value;
+            const auto next=link.get<uintptr_t>(0);
+            const auto node_key=link.get<uintptr_t>(8);
+            const auto record=link.get<int32_t>(16);
+            if(record<-1 || record>=records)return value;
+            seen[depth++]=cursor;
+            if(node_key==key){value.found=true;value.record=record;break;}
+            cursor=next;
+        }
+    }
+    value.known=true;return value;
+}
 inline Result lookup(uintptr_t pool,uintptr_t key,int32_t records){
     auto first=once(pool,key,records);if(!first.known)return first;
     const auto second=once(pool,key,records);

@@ -85,6 +85,14 @@ class LaunchTests(unittest.TestCase):
         self.ps('play', command, pretend=True)
         self.assertEqual((self.bin / 'probe.txt').read_text().split(), ['hand=%SM2VR_LEFT_HANDED%'])
 
+    def test_diagnostic_log_setting_reaches_the_game(self):
+        self.state.mkdir(parents=True, exist_ok=True)
+        (self.state / 'settings.json').write_text('{"diagnostic_log": true}', encoding='utf-8')
+        command = '/c echo diag=%SM2VR_DIAG_FALLBACK_LOG% >>probe.txt'
+        out = self.ps('play', command, pretend=True)
+        self.assertEqual((self.bin / 'probe.txt').read_text().split(), ['diag=1'])
+        self.assertEqual(out['result']['ExitCode'], 0)
+
     def test_chase_session_installs_the_chase_pack_without_motion_controls(self):
         pak = '..\\..\\mods\\SM2VR_FirstPerson_Test.pak'
         command = (f'/c (type {pak}>>probe.txt) & echo. >>probe.txt'

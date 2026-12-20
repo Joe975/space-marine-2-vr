@@ -18,6 +18,8 @@ class EngineArmProbe {
 public:
     using Clock = std::chrono::steady_clock;
     using TimeSource=Clock::time_point(*)();
+    // Covers slow-scene frame times (11-20 Hz / 100-220 ms) without dropping stereo readiness to flat fallback.
+    static constexpr auto FRESH = std::chrono::milliseconds(250);
     explicit EngineArmProbe(TimeSource clock=Clock::now):m_clock(clock) {}
     using Matrix = std::array<float,16>;
     static constexpr uintptr_t UPDATE_RVA=0xe46dc0, PUBLISH_RVA=0xe31800;

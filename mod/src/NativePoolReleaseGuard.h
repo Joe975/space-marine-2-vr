@@ -30,7 +30,7 @@ enum class Decision { call, skip };
 inline Decision decide(uintptr_t pool,uintptr_t key) {
     int32_t mode{};
     if(!pool || pool>UINTPTR_MAX-0x22e0 || !native_memory::read(pool+MODE,mode) || mode!=2) return Decision::call;
-    const auto entry=native_pool_membership::once(pool,key,RECORDS);
+    const auto entry=native_pool_membership::find_record(pool,key,RECORDS);
     if(!entry.known || !entry.found || entry.record<0) return Decision::call; // The game's own no-op or unreadable.
     // Snapshot the adjacent pointer and count without reading capacity or
     // retaining state between releases. The list can change on every call.
@@ -40,6 +40,12 @@ inline Decision decide(uintptr_t pool,uintptr_t key) {
     const auto count=list_header.get<int32_t>(USED_COUNT-USED);
     if(count<=0) return Decision::skip; // Nothing in use: the erase would take the count below zero.
     if(count>MAX_USED || !used) return Decision::call;
+    constexpr size_t STACK_LIST=256;
+    if(static_cast<size_t>(count)<=STACK_LIST) {
+        std::array<int32_t,STACK_LIST> list;
+        if(!native_memory::read_bytes(used,list.data(),static_cast<size_t>(count)*sizeof(int32_t))) return Decision::call;
+        return std::binary_search(list.begin(),list.begin()+count,entry.record)?Decision::call:Decision::skip;
+    }
     std::vector<int32_t> list(static_cast<size_t>(count));
     if(!native_memory::read_bytes(used,list.data(),list.size()*sizeof(int32_t))) return Decision::call;
     return std::binary_search(list.begin(),list.end(),entry.record)?Decision::call:Decision::skip;

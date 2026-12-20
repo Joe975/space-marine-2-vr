@@ -1,6 +1,7 @@
 #include "GpuExtendedWriterProbe.h"
 #include "GpuObjectIdentity.h"
 #include "GpuApiForwardScope.h"
+#include "GpuHiddenAreaMask.h"
 #include "ShadowDepthCommandProbe.h"
 #include <MinHook.h>
 #include <intrin.h>
@@ -61,6 +62,9 @@ void STDMETHODCALLTYPE GpuExtendedWriterProbe::on_depth(ID3D12GraphicsCommandLis
         ShadowDepthCommandProbe::get().depth(reinterpret_cast<uintptr_t>(c),d,ShadowDepthCommandProbe::Kind::clear,count,rects);
     }catch(...){}
     emit(reinterpret_cast<uintptr_t>(c),Kind::depth,nullptr,reinterpret_cast<uintptr_t>(_ReturnAddress()));s_depth(c,d,flags,depth,stencil,count,rects);
+    if((flags&D3D12_CLEAR_FLAG_DEPTH) && depth==0.0f && count==0 && !GpuApiForwardScope::active() && GpuHiddenAreaMask::get().enabled())try{
+        GpuHiddenAreaMask::get().on_depth_clear(c,d);
+    }catch(...){}
 }
 void STDMETHODCALLTYPE GpuExtendedWriterProbe::on_resolve(ID3D12GraphicsCommandList1* c,ID3D12Resource* dst,UINT sub,UINT x,UINT y,ID3D12Resource* src,UINT src_sub,D3D12_RECT* rect,DXGI_FORMAT format,D3D12_RESOLVE_MODE mode) {
     emit(base_key(c),Kind::resolve_region,dst,reinterpret_cast<uintptr_t>(_ReturnAddress()));s_resolve(c,dst,sub,x,y,src,src_sub,rect,format,mode);

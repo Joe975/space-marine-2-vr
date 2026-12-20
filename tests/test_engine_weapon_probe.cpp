@@ -118,10 +118,12 @@ int main() {try {
     query(alias.tracker.data(),target_world.data());require(target_world[12]==3 && target_world[13]==2,"target-sync override releases with collision source");
     // The crosshair reads this: a lone ray that misses the gun's pose must not throw it to the game's aim.
     const auto held=probe.owned_target(std::chrono::steady_clock::now());
-    require(held && held->steered && held->point==std::array<float,3>{210,20,30},"a steered hit stands over the newer unsteered ray for 100 ms");
-    std::this_thread::sleep_for(std::chrono::milliseconds(110));tick(local.control.data());
+    require(held && held->steered && held->point==std::array<float,3>{210,20,30},"a steered hit stands over the newer unsteered ray within FRESH");
+    const auto slow_scene=probe.owned_target(std::chrono::steady_clock::now()+std::chrono::milliseconds(180));
+    require(slow_scene && slow_scene->steered && slow_scene->point==std::array<float,3>{210,20,30},"18 Hz slow-scene latency (180 ms) keeps crosshair steered to hand aim");
+    std::this_thread::sleep_for(VrWeaponAim::FRESH+std::chrono::milliseconds(20));tick(local.control.data());
     const auto released=probe.owned_target(std::chrono::steady_clock::now());
-    require(released && !released->steered && released->point==std::array<float,3>{3,2,200},"after 100 ms the game's own ray is the target again");
+    require(released && !released->steered && released->point==std::array<float,3>{3,2,200},"after FRESH the game's own ray is the target again");
     driven.enable(false);
     require(probe.install_aim(reinterpret_cast<void*>(&aim)),"real CtrlAim update detour installs");
     AimObject local_aim{local.tracker.data()},npc_aim{npc.tracker.data()};

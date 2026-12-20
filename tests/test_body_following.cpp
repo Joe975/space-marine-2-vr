@@ -1624,7 +1624,7 @@ void detours() {
     }
     follow.allow(false); tick(body.data(),args.data()); require(yaw_calls==1,"focus/tracking/neutral gate must stop further native facing");
     require(native_body_calls==7,"body following must preserve every original native body update");
-    require(!probe.active_actor(std::chrono::steady_clock::now()+std::chrono::milliseconds(101)),"expired root ownership must not select an actor");
+    require(!probe.active_actor(std::chrono::steady_clock::now()+EngineBodyProbe::FRESH+std::chrono::milliseconds(1)),"expired root ownership must not select an actor");
     auto second_tracker=tracker;
     std::array<uintptr_t,1> second_owner{reinterpret_cast<uintptr_t>(other_actor.data())};
     write(second_tracker.data(),0xd0,reinterpret_cast<uintptr_t>(second_owner.data()));

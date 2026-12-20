@@ -16,7 +16,7 @@ bool copy(uintptr_t source,void* output,size_t size) {
     return source && size && source<=UINTPTR_MAX-size && ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(source),output,size,&count) && count==size;
 }
 template<class T> bool read(uintptr_t source,size_t offset,T& value) { return source && source<=UINTPTR_MAX-offset && copy(source+offset,&value,sizeof(T)); }
-bool fresh(EngineArmProbe::Clock::time_point received,EngineArmProbe::Clock::time_point now) { return now>=received && now-received<=std::chrono::milliseconds(100); }
+bool fresh(EngineArmProbe::Clock::time_point received,EngineArmProbe::Clock::time_point now) { return now>=received && now-received<=EngineArmProbe::FRESH; }
 bool same(const EngineArmProbe::Owner& a,const EngineArmProbe::Owner& b) {
     return a.actor==b.actor && a.entity==b.entity && a.controller==b.controller && a.wrapper==b.wrapper && a.network==b.network && a.definition==b.definition && a.instance==b.instance;
 }

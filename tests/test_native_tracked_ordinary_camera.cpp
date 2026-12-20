@@ -274,7 +274,7 @@ void owned_readiness_rules(){
     for(unsigned fault=0;fault<10;++fault){R readiness;auto value=owned_observation(now);
         if(fault==0)value.actor=0;if(fault==1)value.pose=false;if(fault==2)value.owner[0]=99;if(fault==3)value.current=false;
         if(fault==4)value.world=false;if(fault==5)value.received+=std::chrono::milliseconds(1);
-        if(fault==6)value.received-=std::chrono::milliseconds(101);if(fault==7)value.owner_received-=std::chrono::milliseconds(101);
+        if(fault==6)value.received-=OwnedStereoReadiness::FRESH+std::chrono::milliseconds(1);if(fault==7)value.owner_received-=OwnedStereoReadiness::FRESH+std::chrono::milliseconds(1);
         if(fault==8)value.owner_received+=std::chrono::milliseconds(1);if(fault==9)value.owner[6]=0;
         require(!readiness.observe(1,value,now) && !readiness.snapshot().consecutive,"missing/mismatched/native-invalid/world-invalid/future/stale ownership cannot earn readiness");
         value=owned_observation(now);

@@ -17,8 +17,8 @@ using namespace std::chrono_literals;
 void require(bool ok,const char* message){if(!ok)throw std::runtime_error{message};}
 
 R::Observation fresh(R::Clock::time_point now){return {11,{11,22,33,44,55,66,77},now,now,true,true,true};}
-// The player state the render job sees after a long game frame: published 150 ms ago.
-R::Observation stale(R::Clock::time_point now){auto value=fresh(now-150ms);return value;}
+// The player state the render job sees after a frame past FRESH (stale).
+R::Observation stale(R::Clock::time_point now){auto value=fresh(now-(R::FRESH+50ms));return value;}
 
 // Jobs refused before the next ready one, from job `job` on at `dt` intervals.
 struct Runner {
@@ -32,6 +32,9 @@ struct Runner {
 };
 
 void resume_rules(){
+    // Slow-scene gameplay frame (180 ms, 11-20 Hz) stays ready instead of dropping to flat fallback.
+    {Runner r;r.ready();auto slow=fresh(r.now+r.dt-180ms);
+     require(r.step(slow) && r.readiness.snapshot().reason==R::Reason::ready,"180 ms slow-scene frame keeps stereo readiness");}
     // Each refusal that only says the player state was late keeps the credit.
     for(int fault=0;fault<5;++fault){Runner r;r.ready();
         auto value=fresh(r.now+r.dt);

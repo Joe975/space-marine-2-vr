@@ -1,4 +1,5 @@
 #include "OpenXrBackend.h"
+#include "GpuHiddenAreaMask.h"
 #include "OrdinaryBridgeCompletionProbe.h"
 #include "OpenXrConversions.h"
 #include "OpenXrHands.h"
@@ -113,6 +114,25 @@ struct OpenXrBackend::State {
     PFN_xrLocateHandJointsEXT locate_hand_joints{}; std::array<XrHandTrackerEXT,2> hand_trackers{};
     // Profiling and the scripted-head optics fallback.
     PFN_xrGetDisplayRefreshRateFB display_refresh{}; std::atomic<int> user_present{-1}; // -1 unknown, else 0/1.
+    PFN_xrGetVisibilityMaskKHR get_visibility_mask{};
+    std::array<bool,2> visibility_mask_loaded{};
+    void refresh_visibility_mask(uint32_t eye,const vr_projection::Tangents& fov) {
+        if(!get_visibility_mask || !session || eye>1 || visibility_mask_loaded[eye]) return;
+        visibility_mask_loaded[eye]=true;
+        XrVisibilityMaskKHR mask{XR_TYPE_VISIBILITY_MASK_KHR};
+        if(XR_FAILED(get_visibility_mask(session,XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO,eye,XR_VISIBILITY_MASK_TYPE_HIDDEN_TRIANGLE_MESH_KHR,&mask)) ||
+           !mask.vertexCountOutput || !mask.indexCountOutput || mask.vertexCountOutput>8192 || mask.indexCountOutput>24576) return;
+        std::vector<XrVector2f> verts(mask.vertexCountOutput);
+        std::vector<uint32_t> indices(mask.indexCountOutput);
+        mask.vertexCapacityInput=uint32_t(verts.size()); mask.vertices=verts.data();
+        mask.indexCapacityInput=uint32_t(indices.size()); mask.indices=indices.data();
+        if(XR_FAILED(get_visibility_mask(session,XR_VIEW_CONFIGURATION_TYPE_PRIMARY_STEREO,eye,XR_VISIBILITY_MASK_TYPE_HIDDEN_TRIANGLE_MESH_KHR,&mask))) return;
+        std::vector<GpuHiddenAreaMask::Vertex> tverts; tverts.reserve(mask.vertexCountOutput);
+        for(uint32_t i=0;i<mask.vertexCountOutput;++i) tverts.push_back({verts[i].x,verts[i].y});
+        indices.resize(mask.indexCountOutput);
+        const auto ndc=GpuHiddenAreaMask::xr_to_ndc_triangles(tverts,indices,{fov.left,fov.right,fov.top,fov.bottom});
+        if(!ndc.empty()) GpuHiddenAreaMask::get().set_xr_mesh(eye,ndc);
+    }
     std::optional<bool> presence() const { const int v=user_present; return v<0?std::nullopt:std::optional<bool>{v!=0}; }
     std::atomic<bool> head_lost{}; std::optional<VrBackend::Tracking> optics;
     // Compact HUD: head-locked quad layer replacing the OpenVR overlay.
@@ -148,6 +168,11 @@ struct OpenXrBackend::State {
             if(buffer.type==XR_TYPE_EVENT_DATA_USER_PRESENCE_CHANGED_EXT) {
                 const auto& change=*reinterpret_cast<const XrEventDataUserPresenceChangedEXT*>(&buffer);
                 if(change.session==session) user_present=change.isUserPresent!=XR_FALSE?1:0;
+                continue;
+            }
+            if(buffer.type==XR_TYPE_EVENT_DATA_VISIBILITY_MASK_CHANGED_KHR) {
+                const auto& change=*reinterpret_cast<const XrEventDataVisibilityMaskChangedKHR*>(&buffer);
+                if(change.session==session && change.viewIndex<2) visibility_mask_loaded[change.viewIndex]=false;
                 continue;
             }
             if(buffer.type!=XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED) continue;
@@ -556,6 +581,7 @@ bool OpenXrBackend::start() {
         s.motion_range_extension=s.hand_extension && optional(XR_EXT_HAND_JOINTS_MOTION_RANGE_EXTENSION_NAME);
     }
     optional(XR_EXT_USER_PRESENCE_EXTENSION_NAME); // Presence then arrives as events.
+    const bool visibility_mask_ext=optional(XR_KHR_VISIBILITY_MASK_EXTENSION_NAME);
     const bool refresh=optional(XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME);
     XrInstanceCreateInfo create{XR_TYPE_INSTANCE_CREATE_INFO};
     std::strcpy(create.applicationInfo.applicationName,"SM2VR OpenXR"); std::strcpy(create.applicationInfo.engineName,"sm2vr");
@@ -575,6 +601,7 @@ bool OpenXrBackend::start() {
         lookup("xrCreateHandTrackerEXT",s.create_hand_tracker); lookup("xrDestroyHandTrackerEXT",s.destroy_hand_tracker); lookup("xrLocateHandJointsEXT",s.locate_hand_joints);
     }
     if(refresh) lookup("xrGetDisplayRefreshRateFB",s.display_refresh);
+    if(visibility_mask_ext) lookup("xrGetVisibilityMaskKHR",s.get_visibility_mask);
     XrGraphicsRequirementsD3D12KHR requirements{XR_TYPE_GRAPHICS_REQUIREMENTS_D3D12_KHR};
     if(!s.check(s.requirements(s.instance,s.system,&requirements),"xrGetD3D12GraphicsRequirementsKHR")) return failed();
     const auto luid=s.device->GetAdapterLuid();
@@ -644,6 +671,7 @@ std::optional<VrBackend::Tracking> OpenXrBackend::tracking() {
         const auto offset=openxr_conversion::matrix(views[eye].pose); if(!offset) return {};
         out.eyes[eye]=*offset; out.fov[eye]=openxr_conversion::tangents(views[eye].fov);
         if(!out.fov[eye].valid()) return {};
+        if(s.get_visibility_mask && !s.visibility_mask_loaded[eye]) s.refresh_visibility_mask(uint32_t(eye),out.fov[eye]);
     }
     s.views_valid=true; s.head_lost=false;
     // Rebuilt only when it changes: one heap string per frame otherwise.

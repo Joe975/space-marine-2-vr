@@ -5,6 +5,7 @@
 #include "RenderTargetProbe.h"
 #include "GpuClosedListProbe.h"
 #include "GpuApiForwardScope.h"
+#include "GpuFoveatedVrs.h"
 #include "ShadowDepthCommandProbe.h"
 #include <span>
 #include <MinHook.h>
@@ -159,6 +160,7 @@ bool GpuCompletionProbe::binding_covered(uintptr_t command) const {
 void GpuCompletionProbe::binding_state(uintptr_t command,uint32_t kind) {
     if(s_internal) return;
     if(m_inline){if(kind)m_inline->hazard(reinterpret_cast<ID3D12GraphicsCommandList*>(command),GpuStateEvidence::implicit_binding);else m_inline->bound(reinterpret_cast<ID3D12GraphicsCommandList*>(command),{},true);}
+    if(!m_has_target.load(std::memory_order_acquire)) return;
     std::lock_guard lock{m_mutex};if(!m_target) return;++m_snapshot_status.binding_calls[kind];
     const auto it=m_recordings.find(command);const bool tracked=it!=m_recordings.end() && it->second.epoch==m_epoch && !it->second.closed;
     if(tracked) {
@@ -173,6 +175,7 @@ void GpuCompletionProbe::extended_writer(uintptr_t command,GpuTargetAccess::Exte
     // No-UAV swap buffers exclude depth/compute accesses. Other extended APIs
     // remain sticky refusals in the bounded inline control.
     if(m_inline)m_inline->extended(reinterpret_cast<ID3D12GraphicsCommandList*>(command),kind,resource,callsite,std::move(allocation));
+    if(!m_has_target.load(std::memory_order_acquire)) return;
     std::lock_guard lock{m_mutex};if(!m_target) return;
     ++m_snapshot_status.extended_calls[kind];m_snapshot_status.extended_kind=kind;m_snapshot_status.extended_callsite=callsite;
     const auto it=m_recordings.find(command);const bool tracked=it!=m_recordings.end() && it->second.epoch==m_epoch && !it->second.closed;
@@ -265,7 +268,7 @@ void GpuCompletionProbe::barriers(uintptr_t command,UINT count,const D3D12_RESOU
     }
 }
 void GpuCompletionProbe::enhanced_barriers(uintptr_t command,UINT count,const D3D12_BARRIER_GROUP* groups) {
-    if(s_internal) return;
+    if(s_internal || !m_has_target.load(std::memory_order_acquire)) return;
     std::lock_guard lock{m_mutex};if(!m_target) return;
     ++m_snapshot_status.enhanced_calls;
     const auto it=m_recordings.find(command);
@@ -276,9 +279,12 @@ void GpuCompletionProbe::enhanced_barriers(uintptr_t command,UINT count,const D3
 }
 void GpuCompletionProbe::indirect(uintptr_t command,ID3D12CommandSignature* signature,UINT count,uintptr_t callsite) {
     if(s_internal) return;
+    const bool has_target=m_has_target.load(std::memory_order_acquire);
+    if(!m_inline && !has_target) return;
     const auto value=GpuAllocationProbe::read_signature(signature);
     const auto action=value?value->shape.action():GpuIndirectEvidence::unknown;
     if(m_inline)m_inline->indirect(reinterpret_cast<ID3D12GraphicsCommandList*>(command),action,count);
+    if(!has_target) return;
     uint64_t generation{},epoch{};
     {
         std::lock_guard lock{m_mutex};if(!m_target) return;
@@ -316,6 +322,7 @@ void GpuCompletionProbe::indirect(uintptr_t command,ID3D12CommandSignature* sign
 void GpuCompletionProbe::unmodeled_writer(uintptr_t command,GpuStateEvidence::Writer kind,uintptr_t callsite) {
     if(s_internal) return;
     if(m_inline && kind==GpuStateEvidence::bundle)m_inline->hazard(reinterpret_cast<ID3D12GraphicsCommandList*>(command),GpuStateEvidence::unsupported_writer);
+    if(!m_has_target.load(std::memory_order_acquire)) return;
     std::lock_guard lock{m_mutex};if(!m_target) return;
     auto& counts=s_writer_forwarding?m_snapshot_status.nested_writer_calls:m_snapshot_status.unsupported_writer_calls;
     for(size_t i=0;i<counts.size();++i) if(uint32_t(kind)==(1u<<i)) ++counts[i];
@@ -566,7 +573,7 @@ void GpuCompletionProbe::execute(ID3D12CommandQueue* queue,UINT count,ID3D12Comm
         m_snapshot=std::move(snapshot);m_snapshot_request.reset();
     }
 }
-HRESULT STDMETHODCALLTYPE GpuCompletionProbe::on_reset(ID3D12GraphicsCommandList* c,ID3D12CommandAllocator* a,ID3D12PipelineState* p) {GpuClosedListProbe::get().invalidate(c);const auto hr=s_reset(c,a,p);if(SUCCEEDED(hr) && s_probe && !s_internal) {if(s_probe->m_sdk)s_probe->m_sdk->reset(c);s_probe->reset(reinterpret_cast<uintptr_t>(c));}return hr;}
+HRESULT STDMETHODCALLTYPE GpuCompletionProbe::on_reset(ID3D12GraphicsCommandList* c,ID3D12CommandAllocator* a,ID3D12PipelineState* p) {GpuClosedListProbe::get().invalidate(c);GpuFoveatedVrs::get().on_command_list_reset(reinterpret_cast<uintptr_t>(c));const auto hr=s_reset(c,a,p);if(SUCCEEDED(hr) && s_probe && !s_internal) {if(s_probe->m_sdk)s_probe->m_sdk->reset(c);s_probe->reset(reinterpret_cast<uintptr_t>(c));}return hr;}
 HRESULT STDMETHODCALLTYPE GpuCompletionProbe::on_close(ID3D12GraphicsCommandList* c) {const auto hr=s_close(c);if(s_probe && !s_internal) {std::lock_guard lock{s_probe->m_mutex};auto it=s_probe->m_recordings.find(reinterpret_cast<uintptr_t>(c));if(it!=s_probe->m_recordings.end()) it->second.closed=SUCCEEDED(hr);}return hr;}
 void STDMETHODCALLTYPE GpuCompletionProbe::on_draw(ID3D12GraphicsCommandList* c,UINT a,UINT b,UINT d,UINT e) {const bool classify=!s_internal && !s_writer_forwarding && !GpuApiForwardScope::active();if(classify && s_probe && a && b)s_probe->draw(reinterpret_cast<uintptr_t>(c),Kind::draw,reinterpret_cast<uintptr_t>(_ReturnAddress()));{GpuApiForwardScope forwarding;s_draw(c,a,b,d,e);}if(classify && s_probe && a && b && s_probe->m_inline)s_probe->m_inline->raster(c);}
 void STDMETHODCALLTYPE GpuCompletionProbe::on_indexed(ID3D12GraphicsCommandList* c,UINT a,UINT b,UINT d,INT e,UINT f) {const bool classify=!s_internal && !s_writer_forwarding && !GpuApiForwardScope::active();if(classify && s_probe && a && b)s_probe->draw(reinterpret_cast<uintptr_t>(c),Kind::indexed,reinterpret_cast<uintptr_t>(_ReturnAddress()));{GpuApiForwardScope forwarding;s_indexed(c,a,b,d,e,f);}if(classify && s_probe && a && b && s_probe->m_inline)s_probe->m_inline->raster(c);}

@@ -145,7 +145,38 @@ class CrashReportTests(unittest.TestCase):
                                  'run/sm2vr.log', 'version.json'])
         self.assertEqual(sorted(report['skipped_files']), ['scene_fault_pod.bin', 'vrframework_crash.dmp'])
         self.assertEqual(report['dll_sha256'], hashlib.sha256(b'dll').hexdigest())
+        self.assertEqual(report['flat_fallback_summary']['episodes'], 0)
         self.assertEqual([p.name for p in state.iterdir() if p.name.startswith('report-')], [])
+
+    def test_crash_report_summarizes_flat_fallback_diagnostics(self):
+        TEMP.mkdir(parents=True, exist_ok=True)
+        work = Path(tempfile.mkdtemp(dir=TEMP))
+        package, state = work / 'pkg', work / 'state'
+        (package / 'mod').mkdir(parents=True)
+        (package / 'mod/dxgi.dll').write_bytes(b'dll')
+        (package / 'mod/launch.json').write_text('{}')
+        (package / 'version.json').write_text(json.dumps({'mod_version': '0.1.0'}))
+        run_dir = state / 'runs' / '20261220_170000_play'
+        run_dir.mkdir(parents=True)
+        (run_dir / 'sm2vr.log').write_text(
+            '[17:00:01.000] [I] FlatFallbackDiag: verbose=true (SM2VR_DIAG_FALLBACK_LOG=1)\n'
+            '[17:01:00.000] [W] VrFlatFallbackDiag: event=enter ep=1 fallback=waiting held_ms=0 frames=0 submitted=100 blockers=[foreign(slot=2),readiness:actor_missing] readiness=actor_missing(c=0,blk=3,res=0)\n'
+            '[17:01:15.000] [I] VrFlatFallbackDiag: event=exit ep=1 fallback=none held_ms=15000 frames=300 submitted=100 blockers=[none_detected] cleared=[foreign(slot=2),readiness:actor_missing]\n',
+            encoding='utf-8'
+        )
+        (state / 'install.json').write_text('{}')
+        zip_path = Path(run_ps_json(FIXTURES / 'update.ps1', '-Mode', 'report', '-PackageRoot', package,
+                                    '-StateRoot', state, '-OutDirectory', work / 'out'))
+        with zipfile.ZipFile(zip_path) as z:
+            report = json.loads(z.read('report.json').decode('utf-8'))
+        fb = report['flat_fallback_summary']
+        self.assertEqual(fb['episodes'], 1)
+        self.assertEqual(fb['diag_lines'], 2)
+        self.assertIs(fb['verbose'], True)
+        self.assertEqual(fb['max_held_ms'], 15000)
+        self.assertEqual(fb['fallback_reasons'], ['waiting'])
+        self.assertEqual(fb['blockers'], ['foreign(slot=2)', 'readiness:actor_missing'])
+        self.assertEqual(fb['cleared'], ['foreign(slot=2)', 'readiness:actor_missing'])
 
 
 if __name__ == '__main__':

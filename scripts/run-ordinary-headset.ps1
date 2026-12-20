@@ -19,7 +19,7 @@
 param([int]$Seconds=900,[string]$Tag='ordinary_headset',[switch]$DirectLaunch,[switch]$CapturePixels,[switch]$ShareVolumeFrame,[switch]$Profile,[switch]$ShadingControl,[switch]$ShadowRefreshControl,[switch]$SharedShadows,
     [switch]$PoseEditor,[switch]$Controls,[switch]$Gestures,[double]$HapticsGain=1,[switch]$NoHaptics,[switch]$Trace,[switch]$NoUprightTwist,[switch]$KeepHeadVisible,[switch]$LeftHanded,[switch]$LeftHandedKeepSticks,[switch]$PhotoNativePose,[switch]$BodyPlacementCandidate,[switch]$PlayerPartVisibilityCandidate,[switch]$EyeSourceControl,[switch]$AsyncLightingControl,[switch]$LightHoldControl,[switch]$HarvestOnceControl,[switch]$FarLightCacheControl,[switch]$SecondCameraPlainTestControl,[switch]$LightListLog,[switch]$LightClampControl,[switch]$LightCapSortControl,[switch]$LightListCopyControl,[switch]$ToneSourceControl,[switch]$FlareProbe,[switch]$FlareHideControl,[switch]$NoAdaptationMirror,[switch]$AdaptationControl,[int]$SecondCameraId=-1,[switch]$NativeHzb,[switch]$NoTrackerGuard,[int]$StereoWarmupJobs=0,[switch]$InvalidateArmPoseCandidate,[switch]$ResolveArmPoseCandidate,[switch]$TestDriver,[switch]$ScriptedHead,[switch]$EyeSnapshots,[switch]$PlayerDistanceFade,[switch]$TakeoverControl,[switch]$NoChainswordRev,[switch]$NativeShadows,[switch]$NoGrenadeAim,[switch]$GrenadeVelocityProbe,[switch]$NoGazeCamera,[switch]$GuardGuide,
     [ValidateSet('OpenVR','OpenXR')][string]$Runtime='OpenXR',[ValidateSet('shared','copy','capsort','native')][string]$StereoLights='capsort',[ValidateSet('play','photo','off')][string]$ThumbsUp='play',[ValidateSet('snap','smooth')][string]$Turn='snap',[ValidateSet('replay','animation','hand')][string]$MeleeSweep='replay',[switch]$GripFitLog,[switch]$CopyAllocationControl,[switch]$PerformanceProbes,[switch]$HandoffControl,[switch]$EarlyOpenXrHandoff,[switch]$QueryDependencies,[switch]$DrawVisibilityProbe,[switch]$WorkerVisibilityProbe,[switch]$RenderDocCapture,[int]$InjectStereoSuspendSeconds=0,[int]$InjectRecordsMoveSeconds=0,
-    [string]$Resolution='',[string]$WindowMode='',[string]$RenderResolution='',[string]$Antialiasing='',[string]$GameArgs='',[string]$DesktopWindow='',[string]$OutputSize='',[string]$OutputSizeMode='',[switch]$ExperimentalOutputSize,[switch]$PerfCampaign,[ValidateRange(0,50)][int]$PerfSampleHz=20,[switch]$QueueTimeline,[switch]$OpenXrGameQueue,[switch]$NoOpenXrSubmitThread,[switch]$ChaseCam,[switch]$PrintEnv,[switch]$AutoContinue,[string]$InGameKeys='',[string]$EnvOff='',[string]$EnvSet='',[string]$EffectsPack='',[ValidateSet('','off','native','left_only','shared_objects','shared','shared_stable')][string]$HzbControl='',[switch]$NoCompactHud,[switch]$NoUprightTorso,[switch]$NoTwoHandAim,[switch]$StickPitch,[switch]$NoSharedShadows,[switch]$NoPoseEditor)
+    [string]$Resolution='',[string]$WindowMode='',[string]$RenderResolution='',[string]$Antialiasing='',[string]$GameArgs='',[string]$DesktopWindow='',[string]$OutputSize='',[string]$OutputSizeMode='',[switch]$ExperimentalOutputSize,[switch]$PerfCampaign,[ValidateRange(0,50)][int]$PerfSampleHz=20,[switch]$QueueTimeline,[switch]$OpenXrGameQueue,[switch]$NoOpenXrSubmitThread,[switch]$ChaseCam,[switch]$PrintEnv,[switch]$AutoContinue,[string]$InGameKeys='',[string]$EnvOff='',[string]$EnvSet='',[string]$EffectsPack='',[ValidateSet('','off','native','left_only','shared_objects','shared','shared_stable')][string]$HzbControl='',[ValidateSet('','native','vr_low','vr_ultra_low','vr_extreme')][string]$VideoQualityPreset='',[ValidateSet('','off','conservative','balanced','aggressive')][string]$FoveatedVrs='',[ValidateSet('','off','xr','ellipse')][string]$HiddenAreaMask='',[switch]$NoCompactHud,[switch]$NoUprightTorso,[switch]$NoTwoHandAim,[switch]$StickPitch,[switch]$DiagnosticLog,[switch]$NoSharedShadows,[switch]$NoPoseEditor)
 # Without [CmdletBinding()] PowerShell drops unknown switches into $args; a misspelt or removed
 # switch must stop the launch instead of silently running something else (docs/FLAGS.md).
 if ($args.Count) { throw "Unknown launcher arguments: $($args -join ' ') (switches: docs/FLAGS.md)" }
@@ -28,8 +28,8 @@ if ($args.Count) { throw "Unknown launcher arguments: $($args -join ' ') (switch
 # run's launch-flags.json and its "launch flags:" line, so a log shows whether it ran what players get.
 $switchClass = [ordered]@{
     'shipped' = @('Controls','Gestures','ChaseCam')
-    'opt-out' = @('NoTwoHandAim','NoChainswordRev','NoCompactHud','NoGazeCamera','NoGrenadeAim','NoUprightTorso','NoHaptics','HapticsGain','KeepHeadVisible','LeftHanded','LeftHandedKeepSticks','PhotoNativePose','ThumbsUp','Turn','StickPitch','NoSharedShadows','NoPoseEditor','MeleeSweep','GuardGuide','NativeShadows','Trace','Runtime')
-    'diagnostic' = @('PoseEditor','HzbControl','StereoLights','CapturePixels','ShareVolumeFrame','ShadingControl','ShadowRefreshControl','SharedShadows','NoUprightTwist','BodyPlacementCandidate','PlayerPartVisibilityCandidate','EyeSourceControl','AsyncLightingControl','LightHoldControl','HarvestOnceControl','FarLightCacheControl','SecondCameraPlainTestControl','LightListLog','LightClampControl','LightCapSortControl','LightListCopyControl','ToneSourceControl','FlareProbe','NoAdaptationMirror','AdaptationControl','SecondCameraId','NativeHzb','NoTrackerGuard','StereoWarmupJobs','InvalidateArmPoseCandidate','ResolveArmPoseCandidate','PlayerDistanceFade','TakeoverControl','GrenadeVelocityProbe','CopyAllocationControl','HandoffControl','EarlyOpenXrHandoff','DrawVisibilityProbe','WorkerVisibilityProbe','InjectStereoSuspendSeconds','InjectRecordsMoveSeconds','OutputSize','OutputSizeMode','ExperimentalOutputSize','OpenXrGameQueue','NoOpenXrSubmitThread','EnvOff','EnvSet')
+    'opt-out' = @('NoTwoHandAim','NoChainswordRev','NoCompactHud','NoGazeCamera','NoGrenadeAim','NoUprightTorso','NoHaptics','HapticsGain','KeepHeadVisible','LeftHanded','LeftHandedKeepSticks','PhotoNativePose','ThumbsUp','Turn','StickPitch','DiagnosticLog','NoSharedShadows','NoPoseEditor','MeleeSweep','GuardGuide','NativeShadows','Trace','Runtime')
+    'diagnostic' = @('PoseEditor','HzbControl','VideoQualityPreset','FoveatedVrs','HiddenAreaMask','StereoLights','CapturePixels','ShareVolumeFrame','ShadingControl','ShadowRefreshControl','SharedShadows','NoUprightTwist','BodyPlacementCandidate','PlayerPartVisibilityCandidate','EyeSourceControl','AsyncLightingControl','LightHoldControl','HarvestOnceControl','FarLightCacheControl','SecondCameraPlainTestControl','LightListLog','LightClampControl','LightCapSortControl','LightListCopyControl','ToneSourceControl','FlareProbe','NoAdaptationMirror','AdaptationControl','SecondCameraId','NativeHzb','NoTrackerGuard','StereoWarmupJobs','InvalidateArmPoseCandidate','ResolveArmPoseCandidate','PlayerDistanceFade','TakeoverControl','GrenadeVelocityProbe','CopyAllocationControl','HandoffControl','EarlyOpenXrHandoff','DrawVisibilityProbe','WorkerVisibilityProbe','InjectStereoSuspendSeconds','InjectRecordsMoveSeconds','OutputSize','OutputSizeMode','ExperimentalOutputSize','OpenXrGameQueue','NoOpenXrSubmitThread','EnvOff','EnvSet')
     'dev tool' = @('Seconds','Tag','PrintEnv','DirectLaunch','Profile','PerformanceProbes','QueryDependencies','QueueTimeline','PerfCampaign','PerfSampleHz','FlareHideControl','EffectsPack','TestDriver','ScriptedHead','EyeSnapshots','RenderDocCapture','GripFitLog','Resolution','WindowMode','RenderResolution','Antialiasing','DesktopWindow','GameArgs','AutoContinue','InGameKeys')
 }
 # Run bookkeeping, not configuration; -EnvSet/-EnvOff are listed by variable instead.
@@ -193,6 +193,24 @@ try {
         $env:SM2VR_HZB_CONTROL=Join-Path $env:SM2VR_ORDINARY_DUMP_DIR 'hzb.txt'
         Set-Content -LiteralPath $env:SM2VR_HZB_CONTROL -Value $HzbControl -Encoding ascii
     }
+    # Below-Low engine VideoQuality cvar preset + live video_quality.txt (docs/DEEP_PERF_PLAN_2026-12-20.md).
+    if ($VideoQualityPreset) {
+        $env:SM2VR_VIDEO_QUALITY_PRESET=$VideoQualityPreset
+        $env:SM2VR_VIDEO_QUALITY_CONTROL=Join-Path $env:SM2VR_ORDINARY_DUMP_DIR 'video_quality.txt'
+        Set-Content -LiteralPath $env:SM2VR_VIDEO_QUALITY_CONTROL -Value $VideoQualityPreset -Encoding ascii
+    }
+    # D3D12 Tier 2 Fixed Foveated VRS + live foveated_vrs.txt (docs/DEEP_PERF_PLAN_2026-12-20.md).
+    if ($FoveatedVrs) {
+        $env:SM2VR_FOVEATED_VRS=$FoveatedVrs
+        $env:SM2VR_FOVEATED_VRS_CONTROL=Join-Path $env:SM2VR_ORDINARY_DUMP_DIR 'foveated_vrs.txt'
+        Set-Content -LiteralPath $env:SM2VR_FOVEATED_VRS_CONTROL -Value $FoveatedVrs -Encoding ascii
+    }
+    # Early-Z Hidden Area Mesh + live hidden_area_mask.txt (docs/DEEP_PERF_PLAN_2026-12-20.md).
+    if ($HiddenAreaMask) {
+        $env:SM2VR_HIDDEN_AREA_MASK=$HiddenAreaMask
+        $env:SM2VR_HIDDEN_AREA_MASK_CONTROL=Join-Path $env:SM2VR_ORDINARY_DUMP_DIR 'hidden_area_mask.txt'
+        Set-Content -LiteralPath $env:SM2VR_HIDDEN_AREA_MASK_CONTROL -Value $HiddenAreaMask -Encoding ascii
+    }
     # Stereo lights (docs/DECIDE_ONCE_STEREO.md): capsort (default) keeps each eye's nearest 240 lights, a
     # stable cut; shared and copy are the merged-list diagnostics. stereo_lights.txt beside shading.txt
     # switches it live (the mod finds it there: no variable, so the environment stays the players').
@@ -231,6 +249,8 @@ try {
     }
     # Right stick up/down tilts the shoulder and chase views (launch.json stick_pitch, docs/THIRD_PERSON.md).
     if ($StickPitch) { $env:SM2VR_STICK_PITCH='1' }
+    # Verbose flat-fallback and gate-change logging (launch.json diagnostic_log, FlatFallbackDiagnostic.h).
+    if ($DiagnosticLog) { $env:SM2VR_DIAG_FALLBACK_LOG='1' }
     if ($Controls) {
         $env:SM2VR_CONTROLLERS='1'
         $env:SM2VR_ACTION_MANIFEST=Join-Path $config 'vr_actions.json'

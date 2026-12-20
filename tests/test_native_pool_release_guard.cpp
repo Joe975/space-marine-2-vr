@@ -103,5 +103,47 @@ int main() { try {
     require(guard.release_verified(false,reinterpret_cast<void*>(&fixture_release)),"the hooked body still counts as verified");
     require(!guard.release_verified(false,&other) && guard.release_verified(true,&other),"another address needs its own digest");
     guard.uninstall();require(!guard.release_verified(false,reinterpret_cast<void*>(&fixture_release)),"after uninstall only the digest counts");
+
+    // Fault-safe user-mode read_bytes regressions: default rpm mode, plus cached+SEH mode
+    // (reprotected cached pages, PAGE_GUARD preservation, cross-page boundaries, >256-entry lists).
+    {
+        require(!native_memory::use_page_cache(),"native_memory defaults to ReadProcessMemory (rpm)");
+        native_memory::set_use_page_cache(true);
+        SYSTEM_INFO si{};GetSystemInfo(&si);
+        const size_t page=si.dwPageSize;
+        auto* pages=static_cast<uint8_t*>(VirtualAlloc(nullptr,page*3,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));
+        require(pages!=nullptr,"VirtualAlloc test pages");
+        pages[0]=0x5a;pages[page-1]=0xa5;pages[page]=0x3c;
+        uint8_t byte{};
+        require(native_memory::read(reinterpret_cast<uintptr_t>(pages),byte) && byte==0x5a,"cached valid page reads");
+        const auto faults_before=native_memory::seh_faults().load();
+        DWORD old{};
+        require(VirtualProtect(pages,page,PAGE_NOACCESS,&old),"reprotect cached page to PAGE_NOACCESS");
+        require(!native_memory::read(reinterpret_cast<uintptr_t>(pages),byte),"reprotected cached page faults cleanly via SEH and returns false");
+        require(native_memory::seh_faults().load()==faults_before+1,"SEH fault is counted");
+        require(VirtualProtect(pages,page,PAGE_READWRITE,&old),"restore page to PAGE_READWRITE");
+        require(native_memory::read(reinterpret_cast<uintptr_t>(pages),byte) && byte==0x5a,"restored page reads again");
+        require(VirtualProtect(pages+page,page,PAGE_NOACCESS,&old),"protect second page to PAGE_NOACCESS");
+        std::array<uint8_t,4> span{};
+        require(!native_memory::read_bytes(reinterpret_cast<uintptr_t>(pages+page-2),span.data(),span.size()),"cross-page read into PAGE_NOACCESS fails");
+        require(VirtualProtect(pages+page*2,page,PAGE_READWRITE|PAGE_GUARD,&old),"protect third page with PAGE_GUARD");
+        require(!native_memory::read(reinterpret_cast<uintptr_t>(pages+page*2),byte),"PAGE_GUARD page is rejected");
+        MEMORY_BASIC_INFORMATION mbi{};
+        require(VirtualQuery(pages+page*2,&mbi,sizeof(mbi))==sizeof(mbi) && (mbi.Protect&PAGE_GUARD)!=0,"PAGE_GUARD bit stays intact");
+        VirtualFree(pages,0,MEM_RELEASE);
+        native_memory::set_use_page_cache(false);
+    }
+    {
+        Pool large(2,{});
+        std::vector<int32_t> big(300);
+        for(int32_t i=0;i<300;++i) big[size_t(i)]=i*2;
+        put(large.base(),native_pool_release_guard::USED,reinterpret_cast<uintptr_t>(big.data()));
+        put(large.base(),native_pool_release_guard::USED_COUNT,int32_t(big.size()));
+        large.node[2]=100;
+        require(decide(large.base(),0x1234)==Decision::call,"large in-use list finds present record");
+        large.node[2]=101;
+        require(decide(large.base(),0x1234)==Decision::skip,"large in-use list skips absent record");
+    }
+
     std::cout<<"native pool release guard: in-use records released, second releases and empty lists skipped, the rest unchanged PASS\n";return 0;
 } catch(const std::exception& error) { std::cerr<<error.what()<<'\n';return 1; } }

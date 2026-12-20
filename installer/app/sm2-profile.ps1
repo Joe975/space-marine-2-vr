@@ -57,6 +57,15 @@ function Set-Sm2StickPitch($Profile, $StickPitch) {
     return $Profile
 }
 
+# Verbose flat-fallback and readiness-gate logging (FlatFallbackDiagnostic.h, issue #4), from the
+# app's "Diagnostic logging" box (settings.json). Off unless chosen.
+function Set-Sm2DiagnosticLog($Profile, $DiagnosticLog) {
+    if ($null -eq $DiagnosticLog -or "$DiagnosticLog" -eq '') { return $Profile }
+    if ($DiagnosticLog -isnot [bool]) { throw "settings.json diagnostic_log must be true or false (got '$DiagnosticLog')." }
+    $Profile | Add-Member -Force NoteProperty diagnostic_log $DiagnosticLog
+    return $Profile
+}
+
 # The player's main hand, from the app's Main hand box (settings.json). The app's settings stay
 # when an update replaces the package, launch.json with it. Nothing chosen leaves the profile as it is.
 $Sm2MainHands = [ordered]@{ right = 'Right'; left = 'Left'; left_sticks = 'Left, walk on left stick' }
@@ -159,6 +168,7 @@ function ConvertTo-Sm2Launch {
     }
     # Shoulder (F8) and chase follow the right stick's pitch instead of staying level (docs/THIRD_PERSON.md).
     if ($Profile.stick_pitch -and ($Chase -or $Profile.controls)) { $e['SM2VR_STICK_PITCH'] = '1' }
+    if ($Profile.diagnostic_log) { $e['SM2VR_DIAG_FALLBACK_LOG'] = '1' }
     if ($Profile.trace) { $e['SM2VR_TRACE'] = '1' }
     return @{ Env = $e; Files = $files }
 }

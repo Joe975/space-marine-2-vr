@@ -79,7 +79,9 @@ int main() {
             "production rev request callback consumes each source's locked current read exactly once");
         read_time=received-std::chrono::milliseconds(1);
         require(!probe.active_actor_current(read_clock),"genuinely future owner stays unavailable");
-        read_time=received+std::chrono::milliseconds(101);
+        read_time=received+std::chrono::milliseconds(180);
+        require(probe.active_actor_current(read_clock)==123,"180 ms slow-scene owner remains active");
+        read_time=received+EngineBodyProbe::FRESH+std::chrono::milliseconds(1);
         require(!probe.active_actor_current(read_clock),"stale owner stays unavailable");
         read_time=received+std::chrono::milliseconds(1);input.update(rev_sample,0,false,received);
         require(!read_chainsword_rev_request(probe,input).force,"production rev request releases immediately on focus loss");

@@ -14,6 +14,8 @@
 class EngineBodyProbe {
 public:
     using TimeSource=std::chrono::steady_clock::time_point(*)();
+    // Matches EngineArmProbe::FRESH so slow gameplay frames (100-220 ms) do not drop active_actor to actor_missing.
+    static constexpr auto FRESH = std::chrono::milliseconds(250);
     explicit EngineBodyProbe(TimeSource clock=std::chrono::steady_clock::now):m_clock(clock) {}
     static constexpr uint32_t BUILD_TIMESTAMP = 0x6ac3e716;
     static constexpr uintptr_t BODY_UPDATE_RVA = 0x5623d0, TRACKER_WORLD_RVA = 0x171d2f0;

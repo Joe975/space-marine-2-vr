@@ -112,11 +112,11 @@ int main(int argc,char** argv) {try {
         vr_weapon::GripSwitch sw;
         require(!sw.update(std::nullopt,t0),"nothing read, nothing held");
         require(sw.update(Grip::left,t0)==Grip::left,"the first reading is taken at once");
-        require(sw.update(Grip::right,t0+10ms)==Grip::left && sw.update(Grip::right,t0+200ms)==Grip::left,"a different reading under HOLD changes nothing");
-        require(sw.update(Grip::left,t0+210ms)==Grip::left && sw.update(Grip::right,t0+220ms)==Grip::left && sw.update(Grip::right,t0+460ms)==Grip::left,
+        require(sw.update(Grip::right,t0+10ms)==Grip::left && sw.update(Grip::right,t0+100ms)==Grip::left,"a different reading under PRIMARY_HOLD changes nothing");
+        require(sw.update(Grip::left,t0+110ms)==Grip::left && sw.update(Grip::right,t0+120ms)==Grip::left && sw.update(Grip::right,t0+230ms)==Grip::left,
             "the current reading cancels a pending change: the hold starts again");
-        require(sw.update(std::nullopt,t0+300ms)==Grip::left && sw.update(Grip::right,t0+470ms)==Grip::right,
-            "between-socket polls neither confirm nor cancel; HOLD of the new reading switches");
+        require(sw.update(std::nullopt,t0+170ms)==Grip::left && sw.update(Grip::right,t0+245ms)==Grip::right,
+            "between-socket polls neither confirm nor cancel; PRIMARY_HOLD of the new reading switches");
         require(sw.switches()==1,"one settled change counted");
         // Through retarget: a reading flicker never moves the gun to the other hand.
         vr_weapon::GripSwitch held;
@@ -184,19 +184,42 @@ int main(int argc,char** argv) {try {
             draw.update(Grip::left,t0+2s)==Grip::left,"a press that leaves GUN_L for 0.2 s draws nothing: still the pistol");
         draw.weapon_switch(t0+3s);
         require(draw.update(Grip::left,t0+3s+20ms)==Grip::left && draw.update(none,t0+3s+60ms)==Grip::left &&
-            draw.update(none,t0+3s+500ms)==Grip::left,"the gun off both sockets under DRAW_HOLD: not yet");
-        require(draw.update(none,t0+3s+560ms)==Grip::right && draw.draws()==1,"off both sockets for DRAW_HOLD after the press: the bolter is drawn, right hand");
+            draw.update(none,t0+3s+60ms+vr_weapon::GripSwitch::DRAW_HOLD-10ms)==Grip::left,"the gun off both sockets under DRAW_HOLD: not yet");
+        require(draw.update(none,t0+3s+60ms+vr_weapon::GripSwitch::DRAW_HOLD)==Grip::right && draw.draws()==1,"off both sockets for DRAW_HOLD after the press: the bolter is drawn, right hand");
         require(draw.update(Grip::left,t0+4s+660ms)==Grip::right && draw.update(Grip::left,t0+5s)==Grip::right && draw.refused()==2,
             "the parry's one-handed carry on GUN_L, inside the same press's window, is refused: the press is spent");
         require(draw.update(Grip::left,t0+60s)==Grip::right,"and stays refused after it");
-        // Without the draw rule the gun stayed with the pistol for 150 s (to 20:39:41): every left reading
-        // confirmed the pistol and cancelled the rare right ones (a reload's 0.17 s on GUN_R at 20:39:24).
+        // 20 Dec playtest regressions:
+        // (1) Melee-queued hip draw: gun leaves GUN_L 800 ms after press (within DRAW_START=1200 ms)
+        //     and stays off for 360 ms (>= DRAW_HOLD=350 ms) -> lands right hand instead of sticking left.
+        vr_weapon::GripSwitch melee_draw;melee_draw.update(Grip::left,t0);melee_draw.weapon_switch(t0+1s);
+        require(melee_draw.update(Grip::left,t0+1s+700ms)==Grip::left && melee_draw.update(none,t0+1s+800ms)==Grip::left &&
+            melee_draw.update(none,t0+1s+1160ms)==Grip::right && melee_draw.draws()==1,
+            "a melee-delayed draw leaving GUN_L within DRAW_START and held for DRAW_HOLD unsticks to right hand");
+        // (2) Brief 170 ms GUN_R sighting (reload/aim) while stuck in left hand snaps back to right hand
+        //     instead of being cancelled by the next melee GUN_L frame.
+        vr_weapon::GripSwitch brief_right;brief_right.update(Grip::left,t0);
+        require(brief_right.update(Grip::right,t0+1s)==Grip::left && brief_right.update(Grip::right,t0+1s+170ms)==Grip::right,
+            "a 170 ms GUN_R sighting returns a stuck primary to the right hand");
+        // (3) While switching from left, GUN_R settles after SWITCH_PRIMARY_HOLD (80 ms).
+        vr_weapon::GripSwitch fast_back;fast_back.update(Grip::left,t0);fast_back.weapon_switch(t0+1s);
+        require(fast_back.update(Grip::right,t0+1s+20ms)==Grip::left && fast_back.update(Grip::right,t0+1s+105ms)==Grip::right,
+            "during a switch from left, GUN_R settles after SWITCH_PRIMARY_HOLD");
+        // (4) Slow-scene VrWeaponAim freshness: 200 ms pose age (18 Hz combat) stays fresh; FRESH+1 ms expires.
+        {
+            VrWeaponAim aim;aim.enable(true);aim.allow(true,1);
+            aim.publish({1,1,1,t0,vr_camera::IDENTITY,1});
+            require(aim.ray_pose(1,t0+200ms).has_value(),"18 Hz slow-scene weapon pose (200 ms) must stay steered");
+            require(!aim.ray_pose(1,t0+VrWeaponAim::FRESH+1ms).has_value(),"weapon pose past FRESH expires cleanly");
+        }
         vr_weapon::GripSwitch ignored;ignored.update(Grip::left,t0);ignored.weapon_switch(t0+1s);
         require(ignored.update(Grip::left,t0+1s+100ms)==Grip::left && ignored.update(Grip::left,t0+3s)==Grip::left && ignored.draws()==0,
             "a press the game ignored (20:42:03: the pistol never left GUN_L) keeps the pistol");
         vr_weapon::GripSwitch late_off;late_off.update(Grip::left,t0);late_off.weapon_switch(t0+1s);
-        require(late_off.update(Grip::left,t0+1s+600ms)==Grip::left && late_off.update(none,t0+1s+700ms)==Grip::left &&
-            late_off.update(none,t0+2s+500ms)==Grip::left,"the gun leaving GUN_L later than DRAW_START after the press is not the draw");
+        const auto after_start=vr_weapon::GripSwitch::DRAW_START+200ms;
+        require(late_off.update(Grip::left,t0+1s+vr_weapon::GripSwitch::DRAW_START+100ms)==Grip::left &&
+            late_off.update(none,t0+1s+after_start)==Grip::left &&
+            late_off.update(none,t0+1s+after_start+1s)==Grip::left,"the gun leaving GUN_L later than DRAW_START after the press is not the draw");
         vr_weapon::GripSwitch no_press;no_press.update(Grip::left,t0);
         require(no_press.update(none,t0+1s)==Grip::left && no_press.update(none,t0+5s)==Grip::left,"without a press the pistol off both sockets (recoil, sprint) stays the pistol");
         vr_weapon::GripSwitch held_primary;held_primary.update(Grip::right,t0);held_primary.weapon_switch(t0+1s);
@@ -368,7 +391,8 @@ int main(int argc,char** argv) {try {
         "real weapon aim requires a live tracking epoch");
     driver.allow(true,2);driver.publish(pose);require(!driver.pose(42,now),"disabled driver cannot publish a ray");
     driver.enable(true);driver.allow(true,2);driver.publish(pose);require(driver.pose(42,now).has_value() && !driver.pose(99,now),"only exact owner gets committed pose");
-    require(!driver.pose(42,now-std::chrono::milliseconds(1)) && !driver.pose(42,now+std::chrono::milliseconds(101)),"future and stale pose fail closed");
+    require(driver.pose(42,now+std::chrono::milliseconds(220)).has_value(),"slow-scene 18 Hz pose stays fresh for arm aim");
+    require(!driver.pose(42,now-std::chrono::milliseconds(1)) && !driver.pose(42,now+VrWeaponAim::FRESH+std::chrono::milliseconds(1)),"future and stale pose fail closed");
     require(driver.hit(pose,{1,2,3},now) && driver.hit(42,now).has_value(),"native collision result retains the exact source pose");
     auto newer=pose;newer.sequence=2;driver.publish(newer);require(!driver.hit(pose,{4,5,6},now),"late collision cannot attach to a newer pose sequence");
     driver.allow(true,3);require(!driver.pose(42,now) && !driver.hit(42,now),"snap or recenter epoch discards pose and hit");

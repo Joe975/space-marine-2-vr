@@ -25,6 +25,7 @@ CASES = {
     'thumbs_up_off': ({'thumbs_up': 'off'}, ['-ThumbsUp', 'off']),
     'smooth_turn': ({'turn': 'smooth'}, ['-Turn', 'smooth']),
     'stick_pitch': ({'stick_pitch': True}, ['-StickPitch']),
+    'diagnostic_log': ({'diagnostic_log': True}, ['-DiagnosticLog']),
     'per_eye_shadows': ({'shared_shadows': False}, ['-NoSharedShadows']),
     'no_photo_posing': ({'photo_posing': False}, ['-NoPoseEditor']),
     'opt_outs': ({'chainsword_rev': False, 'gaze_camera': False, 'grenade_aim': False,
@@ -83,7 +84,8 @@ class ProfileParityTests(unittest.TestCase):
                                        'openvr': ({'runtime': 'OpenVR'}, ['-Runtime', 'OpenVR']),
                                        'trace': ({'trace': True}, ['-Trace']),
                                        'no_hud': ({'compact_hud': False}, ['-NoCompactHud']),
-                                       'stick_pitch': ({'stick_pitch': True}, ['-StickPitch'])}.items():
+                                       'stick_pitch': ({'stick_pitch': True}, ['-StickPitch']),
+                                       'diagnostic_log': ({'diagnostic_log': True}, ['-DiagnosticLog'])}.items():
             with self.subTest(name), tempfile.TemporaryDirectory(dir=TEMP) as work:
                 dev = run_ps_json(REPO / 'scripts' / 'run-ordinary-headset.ps1', '-ChaseCam', *extra,
                                   '-Tag', 'installer_parity', '-PrintEnv')
@@ -165,6 +167,31 @@ class ProfileParityTests(unittest.TestCase):
             self.assertNotIn('SM2VR_STICK_PITCH', off['env'], 'the box wins over the profile')
             self.assertNotEqual(run_ps(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', work, '-StickPitch', 'yes').returncode, 0)
         self.assertNotEqual(run_ps(script, '-StickPitch', '-PrintEnv').returncode, 0, 'needs -Controls or -ChaseCam')
+
+    def test_diagnostic_log_from_the_app_sets_what_the_launcher_switch_sets(self):
+        # Issue #4: the app's "Diagnostic logging" box (settings.json) over the packaged profile, off by default.
+        TEMP.mkdir(parents=True, exist_ok=True)
+        script = REPO / 'scripts' / 'run-ordinary-headset.ps1'
+        self.assertIs(BASE['diagnostic_log'], False, 'shipped off')
+        dev = run_ps_json(script, *dev_switches(['-DiagnosticLog']), '-Tag', 'diaglog', '-PrintEnv')
+        app = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config',
+                          dev['SM2VR_ORDINARY_DUMP_DIR'], '-DiagnosticLog', 'true')
+        self.assertEqual(dict(sorted(app['env'].items())), dev)
+        self.assertEqual(dev['SM2VR_DIAG_FALLBACK_LOG'], '1')
+        chase = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config',
+                            dev['SM2VR_ORDINARY_DUMP_DIR'], '-DiagnosticLog', 'true', '-Chase')
+        self.assertEqual(chase['env']['SM2VR_DIAG_FALLBACK_LOG'], '1')
+        for unchosen in ([], ['-DiagnosticLog', 'false']):
+            with self.subTest(unchosen):
+                plain = run_ps_json(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config',
+                                    dev['SM2VR_ORDINARY_DUMP_DIR'], *unchosen)
+                self.assertNotIn('SM2VR_DIAG_FALLBACK_LOG', plain['env'])
+        with tempfile.TemporaryDirectory(dir=TEMP) as work:
+            profile = Path(work) / 'launch.json'
+            profile.write_text(json.dumps({**BASE, 'diagnostic_log': True}), encoding='utf-8')
+            off = run_ps_json(FIXTURES / 'profile_env.ps1', profile, REPO / 'config', work, '-DiagnosticLog', 'false')
+            self.assertNotIn('SM2VR_DIAG_FALLBACK_LOG', off['env'], 'the box wins over the profile')
+            self.assertNotEqual(run_ps(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', work, '-DiagnosticLog', 'yes').returncode, 0)
 
     def test_main_hand_right_wins_over_the_profile_and_none_leaves_it(self):
         TEMP.mkdir(parents=True, exist_ok=True)

@@ -42,6 +42,7 @@ public:
     struct Binding {UINT count{};std::array<D3D12_CPU_DESCRIPTOR_HANDLE,8> handles{};std::optional<D3D12_CPU_DESCRIPTOR_HANDLE> depth;};
     using BindingTransform=std::function<std::optional<Binding>(ID3D12GraphicsCommandList*,const Binding&,std::span<const View>)>;
     BindingTransform transform_binding; // Startup-only opt-in; empty leaves exact native ABI untouched.
+    std::function<bool()> transform_active; // Optional lock-free precheck; when set and false, skips view lookup.
     // Restore a binding captured from an actual callback; bypass the transform,
     // but keep the normal observation and original native call exactly once.
     void restore_binding(ID3D12GraphicsCommandList*,const Binding&);
@@ -150,19 +151,21 @@ private:
         }
     }
     using Create=void(STDMETHODCALLTYPE*)(ID3D12Device*,ID3D12Resource*,const D3D12_RENDER_TARGET_VIEW_DESC*,D3D12_CPU_DESCRIPTOR_HANDLE);
+    using CreateDsv=void(STDMETHODCALLTYPE*)(ID3D12Device*,ID3D12Resource*,const D3D12_DEPTH_STENCIL_VIEW_DESC*,D3D12_CPU_DESCRIPTOR_HANDLE);
     using Bind=void(STDMETHODCALLTYPE*)(ID3D12GraphicsCommandList*,UINT,const D3D12_CPU_DESCRIPTOR_HANDLE*,BOOL,const D3D12_CPU_DESCRIPTOR_HANDLE*);
     using Copy=void(STDMETHODCALLTYPE*)(ID3D12Device*,UINT,const D3D12_CPU_DESCRIPTOR_HANDLE*,const UINT*,UINT,const D3D12_CPU_DESCRIPTOR_HANDLE*,const UINT*,D3D12_DESCRIPTOR_HEAP_TYPE);
     using Simple=void(STDMETHODCALLTYPE*)(ID3D12Device*,UINT,D3D12_CPU_DESCRIPTOR_HANDLE,D3D12_CPU_DESCRIPTOR_HANDLE,D3D12_DESCRIPTOR_HEAP_TYPE);
     static void STDMETHODCALLTYPE on_create(ID3D12Device*,ID3D12Resource*,const D3D12_RENDER_TARGET_VIEW_DESC*,D3D12_CPU_DESCRIPTOR_HANDLE);
+    static void STDMETHODCALLTYPE on_create_dsv(ID3D12Device*,ID3D12Resource*,const D3D12_DEPTH_STENCIL_VIEW_DESC*,D3D12_CPU_DESCRIPTOR_HANDLE);
     static void STDMETHODCALLTYPE on_bind(ID3D12GraphicsCommandList*,UINT,const D3D12_CPU_DESCRIPTOR_HANDLE*,BOOL,const D3D12_CPU_DESCRIPTOR_HANDLE*);
     std::optional<Binding> transformed(ID3D12GraphicsCommandList*,UINT,const D3D12_CPU_DESCRIPTOR_HANDLE*,BOOL,const D3D12_CPU_DESCRIPTOR_HANDLE*);
     static void STDMETHODCALLTYPE on_copy(ID3D12Device*,UINT,const D3D12_CPU_DESCRIPTOR_HANDLE*,const UINT*,UINT,const D3D12_CPU_DESCRIPTOR_HANDLE*,const UINT*,D3D12_DESCRIPTOR_HEAP_TYPE);
     static void STDMETHODCALLTYPE on_simple(ID3D12Device*,UINT,D3D12_CPU_DESCRIPTOR_HANDLE,D3D12_CPU_DESCRIPTOR_HANDLE,D3D12_DESCRIPTOR_HEAP_TYPE);
     inline static Copy s_copy{};inline static Simple s_simple{};
     inline static std::atomic<RenderTargetProbe*> s_probe{};
-    inline static std::atomic<Create> s_create{};inline static std::atomic<Bind> s_bind{};
+    inline static std::atomic<Create> s_create{};inline static std::atomic<CreateDsv> s_create_dsv{};inline static std::atomic<Bind> s_bind{};
     std::atomic<UINT> m_stride{};
-    std::mutex m_install;std::array<void*,3> m_creation_addresses{};bool m_creation_installed{};
+    std::mutex m_install;std::array<void*,4> m_creation_addresses{};bool m_creation_installed{};
     uint64_t m_evictions{},m_missing_bindings{},m_missing_copy_sources{};std::atomic<uint64_t> m_errors{};
     void* m_bind_address{}; // Immutable installed implementation; read only while actual command argument is live.
     mutable std::mutex m_mutex;std::vector<View> m_views;std::unordered_map<uintptr_t,size_t> m_index;uint64_t m_serial{},m_epoch{1};

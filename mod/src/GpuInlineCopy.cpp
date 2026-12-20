@@ -36,7 +36,9 @@ bool GpuInlineCopy::configure(ID3D12Device* device,ID3D12CommandQueue* queue,std
     }
     wchar_t control[32768]{};const auto length=GetEnvironmentVariableW(L"SM2VR_INLINE_COPY_ALLOCATION_CONTROL",control,32768);
     if(length>=32768 || !m_allocation.control(length?std::filesystem::path{control}:std::filesystem::path{}))return false;
-    m_device=device;m_queue=queue;m_sources=std::move(identities);m_slots.reserve(CAPACITY);return true;
+    m_device=device;m_queue=queue;m_sources=std::move(identities);m_slots.reserve(CAPACITY);m_recordings.reserve(256);
+    uint32_t idx{};for(const auto& [identity,_]:m_sources)if(idx<m_source_ids.size())m_source_ids[idx++].store(identity,std::memory_order_relaxed);
+    m_source_count.store(idx,std::memory_order_release);return true;
 }
 void GpuInlineCopy::recording(ID3D12GraphicsCommandList* command,uint64_t generation,bool covered) {
     if(!command) return;std::lock_guard lock{m_mutex};const auto id=reinterpret_cast<uintptr_t>(command);
@@ -52,20 +54,48 @@ void GpuInlineCopy::recording(ID3D12GraphicsCommandList* command,uint64_t genera
         std::erase_if(m_recordings,[&](const auto& entry){
             if(!entry.second.closed || (m_active && m_active->writers.contains(entry.first)))return false;
             return std::none_of(m_slots.begin(),m_slots.end(),[&](const Slot& slot){return reinterpret_cast<uintptr_t>(slot.commands.Get())==entry.first;});});
-        if(m_recordings.size()>=m_recording_capacity) {m_recordings.clear();changed(2);}
+        if(m_recordings.size()>=m_recording_capacity) {m_recordings.clear();m_interesting_recordings.store(0,std::memory_order_release);changed(2);}
     }
+    const auto existing=m_recordings.find(id);
+    const bool was_interesting=existing!=m_recordings.end() && existing->second.interesting();
+    const bool now_interesting=record.interesting();
     m_recordings[id]=std::move(record);
+    adjust_interesting(was_interesting,now_interesting);
 }
-void GpuInlineCopy::closed(ID3D12GraphicsCommandList* command,bool ok) {std::lock_guard lock{m_mutex};auto it=m_recordings.find(reinterpret_cast<uintptr_t>(command));if(it!=m_recordings.end()){it->second.closed=ok;if(!ok)it->second.covered=false;}}
+void GpuInlineCopy::closed(ID3D12GraphicsCommandList* command,bool ok) {
+    std::lock_guard lock{m_mutex};auto it=m_recordings.find(reinterpret_cast<uintptr_t>(command));
+    if(it!=m_recordings.end()){
+        const bool was=it->second.interesting();
+        it->second.closed=ok;if(!ok)it->second.covered=false;
+        adjust_interesting(was,it->second.interesting());
+    }
+}
 void GpuInlineCopy::bound(ID3D12GraphicsCommandList* command,std::span<const uintptr_t> targets,bool known) {
     std::lock_guard lock{m_mutex};auto it=m_recordings.find(reinterpret_cast<uintptr_t>(command));if(it==m_recordings.end())return;
-    it->second.binding_known=known;it->second.bound.assign(targets.begin(),targets.end());
+    auto& record=it->second;const bool was=record.interesting();
+    record.binding_known=known;record.binding_invalidated=false;
+    record.bound_count=static_cast<uint8_t>(std::min<size_t>(targets.size(),record.bound.size()));
+    bool any_source=false;
+    for(uint8_t i=0;i<record.bound_count;++i){
+        record.bound[i]=targets[i];
+        if(m_sources.contains(targets[i]))any_source=true;
+    }
+    record.any_source_bound=any_source;
+    adjust_interesting(was,record.interesting());
 }
 void GpuInlineCopy::raster(ID3D12GraphicsCommandList* command,uintptr_t explicit_target) {
+    if(!explicit_target && !m_has_active.load(std::memory_order_acquire) && m_interesting_recordings.load(std::memory_order_acquire)==0)return;
     std::lock_guard lock{m_mutex};const auto id=reinterpret_cast<uintptr_t>(command);auto it=m_recordings.find(id);if(it==m_recordings.end()){if(!foreign())changed(3);return;}
     auto& record=it->second;
-    if(!explicit_target && !record.binding_known) {for(auto& [target,state]:record.states)state.evidence.invalidate(GpuStateEvidence::implicit_binding);return;}
-    for(auto& [target,state]:record.states) if(explicit_target?explicit_target==target:std::ranges::find(record.bound,target)!=record.bound.end()) {
+    if(!explicit_target && !record.binding_known) {
+        const bool was=record.interesting();
+        for(auto& [target,state]:record.states)state.evidence.invalidate(GpuStateEvidence::implicit_binding);
+        record.binding_invalidated=true;
+        adjust_interesting(was,record.interesting());
+        return;
+    }
+    if(!explicit_target && !record.any_source_bound)return;
+    for(auto& [target,state]:record.states) if(explicit_target?explicit_target==target:record.is_bound(target)) {
         state.evidence.raster_write(true);++state.writes;
         if(m_active && target==m_active->identity) {
             if(GetCurrentThreadId()!=m_active->thread)m_active->refusal=Refusal::thread;
@@ -77,6 +107,24 @@ void GpuInlineCopy::raster(ID3D12GraphicsCommandList* command,uintptr_t explicit
     }
 }
 void GpuInlineCopy::barriers(ID3D12GraphicsCommandList* command,UINT count,const D3D12_RESOURCE_BARRIER* values) {
+    if(!m_has_active.load(std::memory_order_acquire)) {
+        if(!count)return;
+        if(count<=4096 && values) {
+            const auto source_count=m_source_count.load(std::memory_order_acquire);
+            if(!source_count)return;
+            std::array<uintptr_t,8> ids{};
+            for(uint32_t s=0;s<source_count;++s)ids[s]=m_source_ids[s].load(std::memory_order_relaxed);
+            bool relevant=false;
+            for(UINT i=0;i<count;++i) {
+                const auto& v=values[i];
+                if(v.Type!=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION || !v.Transition.pResource) {relevant=true;break;}
+                const auto res_id=GpuObjectIdentity::get(v.Transition.pResource);
+                for(uint32_t s=0;s<source_count;++s)if(ids[s]==res_id){relevant=true;break;}
+                if(relevant)break;
+            }
+            if(!relevant)return;
+        }
+    }
     std::lock_guard lock{m_mutex};auto it=m_recordings.find(reinterpret_cast<uintptr_t>(command));if(it==m_recordings.end()){if(!foreign() || names(count,values))changed(4);return;}
     for(auto& [identity,state]:it->second.states){const auto source=m_sources.find(identity);
         const auto counts=GpuStateEvidence::legacy(&state.evidence,nullptr,true,count,values,[&](const D3D12_RESOURCE_BARRIER& value){
@@ -98,10 +146,11 @@ void GpuInlineCopy::hazard(ID3D12GraphicsCommandList* command,uint32_t reason) {
 }
 void GpuInlineCopy::indirect(ID3D12GraphicsCommandList* command,uint32_t action,UINT count) {
     if(!count || action==GpuIndirectEvidence::dispatch || action==GpuIndirectEvidence::rays)return; // Configured sources have no UAV flag; aliases remain sticky refusals.
+    const bool raster=action==GpuIndirectEvidence::draw || action==GpuIndirectEvidence::indexed || action==GpuIndirectEvidence::mesh;
+    if(raster && !m_has_active.load(std::memory_order_acquire) && m_interesting_recordings.load(std::memory_order_acquire)==0)return;
     std::lock_guard lock{m_mutex};auto it=m_recordings.find(reinterpret_cast<uintptr_t>(command));if(it==m_recordings.end()){if(!foreign())changed(6);return;}
     for(auto& [identity,state]:it->second.states) {
-        const bool raster=action==GpuIndirectEvidence::draw || action==GpuIndirectEvidence::indexed || action==GpuIndirectEvidence::mesh;
-        if(raster && it->second.binding_known && std::ranges::find(it->second.bound,identity)==it->second.bound.end())continue;
+        if(raster && it->second.binding_known && !it->second.is_bound(identity))continue;
         state.evidence.invalidate(GpuStateEvidence::unsupported_writer);
     }
 }
@@ -110,7 +159,7 @@ void GpuInlineCopy::extended(ID3D12GraphicsCommandList* command,GpuTargetAccess:
     std::lock_guard lock{m_mutex};auto it=m_recordings.find(reinterpret_cast<uintptr_t>(command));if(it==m_recordings.end()){if(!foreign() || (m_active && resource==m_active->identity))changed(7);return;}
     for(auto& [identity,state]:it->second.states){const auto source=m_sources.find(identity);const auto& record=it->second;auto& access=state.access;++access.extended_calls[kind];
         if(source!=m_sources.end() && source->second.private_display && resource && resource!=identity && (kind==GpuTargetAccess::discard || kind==GpuTargetAccess::resolve_region || kind==GpuTargetAccess::copy_tiles))continue;
-        if(kind==GpuTargetAccess::dispatch_mesh && record.covered && record.binding_known && std::ranges::find(record.bound,identity)==record.bound.end())continue;
+        if(kind==GpuTargetAccess::dispatch_mesh && record.covered && record.binding_known && !record.is_bound(identity))continue;
         if(!std::ranges::any_of(access.extended_blocked,[](auto count){return count!=0;})){access.first_extended=kind;access.extended_resource=resource;access.extended_callsite=callsite;access.extended_allocation=allocation;}
         ++access.extended_blocked[kind];state.evidence.invalidate(GpuStateEvidence::extended_writer);
     }
@@ -119,13 +168,14 @@ bool GpuInlineCopy::begin(uint64_t tag,ID3D12Resource* source) {
     std::lock_guard lock{m_mutex};if(!m_device || !tag || !source || m_active || m_slots.size()>=CAPACITY)return false;
     const auto identity=GpuObjectIdentity::get(source);if(!m_sources.contains(identity) || !source_desc(source->GetDesc()))return false;
     for(const auto& slot:m_slots)if(slot.sample.tag==tag)return false;
-    Active active;active.tag=tag;active.source=source;active.identity=identity;active.thread=GetCurrentThreadId();m_active=std::move(active);return true;
+    Active active;active.tag=tag;active.source=source;active.identity=identity;active.thread=GetCurrentThreadId();m_active=std::move(active);
+    m_has_active.store(true,std::memory_order_release);return true;
 }
 void GpuInlineCopy::invalidate_active(Refusal reason){std::lock_guard lock{m_mutex};if(m_active)m_active->refusal=reason;}
 GpuInlineCopy::Sample GpuInlineCopy::finish(uint64_t tag) {
     PerformanceTrace::Scope timing{"inline_copy_finish_cpu"};
     std::lock_guard lock{m_mutex};Sample sample;sample.tag=tag;if(!m_active || m_active->tag!=tag){sample.refusal=Refusal::configuration;return sample;}
-    auto active=std::move(*m_active);m_active.reset();Slot slot;slot.source=active.source;sample.source=reinterpret_cast<uintptr_t>(active.source.Get());sample.identity=active.identity;sample.thread=active.thread;
+    auto active=std::move(*m_active);m_active.reset();m_has_active.store(false,std::memory_order_release);Slot slot;slot.source=active.source;sample.source=reinterpret_cast<uintptr_t>(active.source.Get());sample.identity=active.identity;sample.thread=active.thread;
     const auto desc=active.source->GetDesc();sample.width=uint32_t(desc.Width);sample.height=desc.Height;sample.format=desc.Format;sample.source_flags=desc.Flags;
     sample.dimension=desc.Dimension;sample.array=desc.DepthOrArraySize;sample.mips=desc.MipLevels;sample.samples=desc.SampleDesc.Count;sample.quality=desc.SampleDesc.Quality;sample.layout=desc.Layout;sample.alignment=desc.Alignment;
     const auto backing=m_sources.find(active.identity);if(backing!=m_sources.end()){const auto& b=backing->second;sample.heap_known=b.known;sample.private_display=b.private_display;sample.heap_flags=b.flags;sample.heap_type=b.heap.Type;sample.heap_cpu=b.heap.CPUPageProperty;sample.heap_pool=b.heap.MemoryPoolPreference;sample.creation_node=b.heap.CreationNodeMask;sample.visible_node=b.heap.VisibleNodeMask;}
@@ -204,7 +254,7 @@ bool GpuInlineCopy::retire(uint64_t tag){
     if(slot==m_slots.end() || (slot->sample.appended && !slot->sample.completed))return false;
     m_slots.erase(slot);return true;
 }
-bool GpuInlineCopy::reset(){std::lock_guard lock{m_mutex};poll();for(const auto& slot:m_slots)if(slot.sample.appended && !slot.sample.completed)return false;if(m_active)return false;m_slots.clear();m_recordings.clear();m_sources.clear();m_image_heaps.reset();m_queue.Reset();m_device.Reset();return true;}
+bool GpuInlineCopy::reset(){std::lock_guard lock{m_mutex};poll();for(const auto& slot:m_slots)if(slot.sample.appended && !slot.sample.completed)return false;if(m_active)return false;m_slots.clear();m_recordings.clear();m_sources.clear();m_source_count.store(0,std::memory_order_release);m_interesting_recordings.store(0,std::memory_order_release);m_has_active.store(false,std::memory_order_release);m_image_heaps.reset();m_queue.Reset();m_device.Reset();return true;}
 GpuInlineCopy::~GpuInlineCopy(){if(!reset()){struct Retired{decltype(m_slots) slots;decltype(m_active) active;decltype(m_device) device;decltype(m_queue) queue;};new Retired{std::move(m_slots),std::move(m_active),std::move(m_device),std::move(m_queue)};}}
 void GpuInlineCopy::write_sample(std::ostream& out,const Sample& s){out<<"{\"tag\":"<<s.tag<<",\"generation\":"<<s.generation<<",\"writes\":"<<s.writes<<",\"submission\":"<<s.submission<<",\"fence_value\":"<<s.fence_value
     <<",\"source\":"<<s.source<<",\"identity\":"<<s.identity<<",\"commands\":"<<s.commands<<",\"queue\":"<<s.queue<<",\"width\":"<<s.width<<",\"height\":"<<s.height<<",\"format\":"<<s.format

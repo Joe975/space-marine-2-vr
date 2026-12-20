@@ -204,7 +204,8 @@ int main() {
             require(!probe.snapshot(before_read).pose,"explicit pre-publication timestamp still rejects a future pose");
             require(probe.snapshot_current(arm_clock).pose && clock_reads==2,"explicit current API uses the same real locked source read");
             read_time=published-std::chrono::milliseconds(1);require(!probe.snapshot().pose,"genuinely future publication remains unavailable on the current API");
-            read_time=published+std::chrono::milliseconds(101);require(!probe.snapshot_current(arm_clock).pose,"stale publication remains unavailable on the current API");
+            read_time=published+std::chrono::milliseconds(180);require(probe.snapshot_current(arm_clock).pose.has_value(),"180 ms slow-scene pose remains fresh on the current API");
+            read_time=published+EngineArmProbe::FRESH+std::chrono::milliseconds(1);require(!probe.snapshot_current(arm_clock).pose,"stale publication remains unavailable on the current API");
             VrFreshnessTestAccess::clock(probe,EngineArmProbe::Clock::now);clock_probe=nullptr;
         }
         {
@@ -231,7 +232,7 @@ int main() {
             const auto before_explicit=explicit_reads,before_current=current_reads;
             require(probe.snapshot().pose && probe.snapshot_current(arm_clock).pose && probe.current(pose) && probe.current_current(pose,arm_clock),"both current APIs use independently current native actor ownership");
             require(explicit_reads==before_explicit && current_reads==before_current+4,"current snapshot/pose validation cannot invoke the explicit-time resolver");
-            body_time=received+std::chrono::milliseconds(101);
+            body_time=received+EngineBodyProbe::FRESH+std::chrono::milliseconds(1);
             require(!probe.snapshot_current(arm_clock).pose && !probe.current_current(pose,arm_clock),"genuinely stale current Body owner remains unavailable");
             require(probe.snapshot(received).pose && explicit_time==received && probe.current(pose,received),"explicit reads keep their valid requested time even when the current Body clock is stale");
             body_time=received-std::chrono::milliseconds(1);
@@ -246,7 +247,8 @@ int main() {
         const auto t=EngineArmProbe::Clock::now();
         probe.observe_controller(npc.controller.data(),t); probe.observe_publication(npc.wrapper.data(),1,t);
         require(probe.snapshot(t).pose && probe.snapshot(t).pose->owner.actor==actor,"NPC publication/update cannot replace player");
-        require(!probe.snapshot(t+std::chrono::milliseconds(101)).pose && !probe.snapshot(t-std::chrono::seconds(1)).pose,"stale and future poses are unavailable");
+        require(probe.snapshot(t+std::chrono::milliseconds(180)).pose.has_value(),"180 ms slow-scene pose stays available");
+        require(!probe.snapshot(t+EngineArmProbe::FRESH+std::chrono::milliseconds(1)).pose && !probe.snapshot(t-std::chrono::seconds(1)).pose,"stale and future poses are unavailable");
         probe.observe_publication(player.wrapper.data(),0,t);
         require(!probe.snapshot(t).pose,"failed native publication releases output");
         probe.observe_controller(player.controller.data(),t); probe.observe_publication(player.wrapper.data(),1,t);
@@ -272,7 +274,7 @@ int main() {
         auto duplicate=player.controller;
         probe.observe_controller(duplicate.data(),t); probe.observe_controller(player.controller.data(),t); probe.observe_publication(player.wrapper.data(),1,t);
         require(!probe.snapshot(t).pose,"ambiguous live controllers remain excluded after the next update");
-        auto later=t+std::chrono::milliseconds(200);
+        auto later=t+EngineArmProbe::FRESH+std::chrono::milliseconds(50);
         probe.observe_controller(player.controller.data(),later); probe.observe_publication(player.wrapper.data(),1,later);
         require(probe.snapshot(later).pose.has_value(),"unambiguous fresh owner recovers");
         player.indices[0]=4096; probe.observe_publication(player.wrapper.data(),1,later);

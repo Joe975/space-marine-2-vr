@@ -126,6 +126,7 @@ public:
         if(!m_outputs[output_index].begin(*id,source.Get())){m_copy->invalidate_active(GpuInlineCopy::Refusal::configuration);try{eye.copy=m_finish(*id);}catch(...){fail(pair,Refusal::exception);return false;}fail(pair,Refusal::redirect);return false;}
         eye.begun=true;m_active=Active{pair_index,s.slot,output_index};s_active=this;return true;
     }
+    bool transform_active()const noexcept{return s_active==this;}
     std::optional<RenderTargetProbe::Binding> transform(ID3D12GraphicsCommandList* command,const RenderTargetProbe::Binding& binding,std::span<const RenderTargetProbe::View> views){
         if(s_active!=this)return {};std::lock_guard lock{m_mutex};if(!m_active)return {};return m_outputs[m_active->output].transform(command,binding,views);
     }

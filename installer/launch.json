@@ -24,5 +24,6 @@
   "snap_degrees": 30,
   "turn": "snap",
   "smooth_turn_speed": 120,
-  "stick_pitch": false
+  "stick_pitch": false,
+  "diagnostic_log": false
 }

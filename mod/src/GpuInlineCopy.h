@@ -6,10 +6,13 @@
 #include "InlineCopyAllocation.h"
 #include "GpuImageHeapPool.h"
 #include <wrl/client.h>
+#include <array>
+#include <atomic>
 #include <map>
 #include <mutex>
 #include <optional>
 #include <span>
+#include <unordered_map>
 #include <vector>
 #include <ostream>
 
@@ -70,7 +73,22 @@ private:
     using Resource=Microsoft::WRL::ComPtr<ID3D12Resource>;
     struct Source {D3D12_RESOURCE_DESC desc{};D3D12_HEAP_PROPERTIES heap{};D3D12_HEAP_FLAGS flags{};bool known{},private_display{};};
     struct State {GpuStateEvidence evidence;uint64_t writes{},excluded_aliases{},excluded_uavs{};Access access;};
-    struct Recording {uint64_t generation{};bool covered{},closed{},binding_known{};std::vector<uintptr_t> bound;std::map<uintptr_t,State> states;};
+    struct Recording {
+        uint64_t generation{};bool covered{},closed{},binding_known{},any_source_bound{},binding_invalidated{};
+        std::array<uintptr_t,8> bound{};uint8_t bound_count{};
+        std::map<uintptr_t,State> states;
+        bool interesting()const{return !closed && (any_source_bound || (!binding_known && !binding_invalidated));}
+        bool is_bound(uintptr_t id)const{for(uint8_t i=0;i<bound_count;++i)if(bound[i]==id)return true;return false;}
+    };
+    void adjust_interesting(bool before,bool after){
+        if(before==after)return;
+        m_interesting_recordings.fetch_add(after?1u:static_cast<uint32_t>(-1),std::memory_order_release);
+    }
+    bool is_configured_source(uintptr_t id)const{
+        const auto n=m_source_count.load(std::memory_order_acquire);
+        for(uint32_t i=0;i<n;++i)if(m_source_ids[i].load(std::memory_order_relaxed)==id)return true;
+        return false;
+    }
     struct Slot {
         Sample sample;Resource source;
         Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> commands;
@@ -100,7 +118,9 @@ private:
     void poll();
     Microsoft::WRL::ComPtr<ID3D12Device> m_device;
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> m_queue;
-    std::map<uintptr_t,Source> m_sources;std::map<uintptr_t,Recording> m_recordings;size_t m_recording_capacity{2048};
+    std::map<uintptr_t,Source> m_sources;std::unordered_map<uintptr_t,Recording> m_recordings;size_t m_recording_capacity{2048};
+    std::array<std::atomic<uintptr_t>,8> m_source_ids{};std::atomic<uint32_t> m_source_count{};
+    std::atomic<bool> m_has_active{};std::atomic<uint32_t> m_interesting_recordings{};
     std::optional<Active> m_active;std::vector<Slot> m_slots;
     uint64_t m_submission{};std::mutex m_mutex;
     InlineCopyAllocation m_allocation;

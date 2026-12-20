@@ -77,7 +77,7 @@ uintptr_t EngineBodyProbe::active_actor_locked(std::chrono::steady_clock::time_p
     uintptr_t actor{};
     for (const auto& tracker:m_snapshot.trackers) {
         if (tracker.caller_rva != game_build::rva(0x13a4476) || !tracker.valid || !tracker.owner_actor || now < tracker.received ||
-            now-tracker.received > std::chrono::milliseconds(100)) { continue; }
+            now-tracker.received > FRESH) { continue; }
         if (actor && actor != tracker.owner_actor) { return 0; }
         actor = tracker.owner_actor;
     }

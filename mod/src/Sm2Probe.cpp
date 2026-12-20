@@ -61,6 +61,7 @@
 #include "GpuQueueTimeline.h"
 #include "NativeHzbCulling.h"
 #include "NativeHzbControl.h"
+#include "OptInControl.h"
 #include "VrGazeCamera.h"
 #include "VrTestBackend.h"
 #include "NativeFaultEvidence.h"
@@ -183,6 +184,54 @@ std::optional<std::string> Sm2Probe::on_initialize()
         if(text_length && text_length<sizeof text)if(const auto parsed=stereo_light_list::parse(text))mode=*parsed;
         NativeOrdinaryLightVisibility::get().set_stereo_mode(mode);
         if(m_ordinary_headset)spdlog::info("StereoLights: mode={} control={}",stereo_light_list::name(mode),path_text(m_stereo_lights_path));
+    }
+    {   // Opt-in below-Low VideoQuality cvar control (NativeVideoQualityControl.h).
+        const auto vq_path=opt_in_control::path(L"SM2VR_VIDEO_QUALITY_CONTROL");
+        char vq_preset[32]{};const auto vq_len=GetEnvironmentVariableA("SM2VR_VIDEO_QUALITY_PRESET",vq_preset,sizeof vq_preset);
+        std::optional<native_video_quality::Preset> initial;
+        if(vq_len && vq_len<sizeof vq_preset)initial=native_video_quality::parse_preset({vq_preset,vq_len});
+        if(initial || !vq_path.empty()){
+            m_video_quality.configure(vq_path,initial);
+            spdlog::info("VideoQualityControl: configured={} preset={} control={}",m_video_quality.configured(),native_video_quality::preset_name(m_video_quality.config().preset),path_text(vq_path));
+        }
+    }
+    {   // Opt-in D3D12 Tier 2 Fixed Foveated VRS and Early-Z Hidden Area Mesh (GpuFoveatedVrs.h, GpuHiddenAreaMask.h).
+        const auto vrs_path=opt_in_control::path(L"SM2VR_FOVEATED_VRS_CONTROL");
+        char vrs_text[32]{};const auto vrs_len=GetEnvironmentVariableA("SM2VR_FOVEATED_VRS",vrs_text,sizeof vrs_text);
+        auto vrs_mode=GpuFoveatedVrs::Mode::off;
+        if(vrs_len && vrs_len<sizeof vrs_text)if(const auto p=GpuFoveatedVrs::parse({vrs_text,vrs_len}))vrs_mode=*p;
+        if(vrs_mode!=GpuFoveatedVrs::Mode::off || !vrs_path.empty()){
+            m_foveated_vrs_configured=GpuFoveatedVrs::get().configure(vrs_path,vrs_mode);
+            spdlog::info("FoveatedVrs: configured={} mode={} control={}",m_foveated_vrs_configured,GpuFoveatedVrs::name(vrs_mode),path_text(vrs_path));
+        }
+        const auto ham_path=opt_in_control::path(L"SM2VR_HIDDEN_AREA_MASK_CONTROL");
+        char ham_text[32]{};const auto ham_len=GetEnvironmentVariableA("SM2VR_HIDDEN_AREA_MASK",ham_text,sizeof ham_text);
+        auto ham_mode=GpuHiddenAreaMask::Mode::off;
+        if(ham_len && ham_len<sizeof ham_text)if(const auto p=GpuHiddenAreaMask::parse({ham_text,ham_len}))ham_mode=*p;
+        if(ham_mode!=GpuHiddenAreaMask::Mode::off || !ham_path.empty()){
+            m_hidden_area_mask_configured=GpuHiddenAreaMask::get().configure(ham_path,ham_mode);
+            spdlog::info("HiddenAreaMask: configured={} mode={} control={}",m_hidden_area_mask_configured,GpuHiddenAreaMask::name(ham_mode),path_text(ham_path));
+        }
+    }
+    {   // Live NativeMemory rpm/cached bisect control (NativeMemory.h). Default: rpm (master behavior).
+        const auto nm_path=opt_in_control::path(L"SM2VR_NATIVE_MEMORY_CONTROL");
+        char nm_mode[32]{};const auto nm_len=GetEnvironmentVariableA("SM2VR_NATIVE_MEMORY_MODE",nm_mode,sizeof nm_mode);
+        if(nm_len && nm_len<sizeof nm_mode){
+            const std::string_view m{nm_mode,nm_len};
+            if(m=="cached" || m=="1") native_memory::set_use_page_cache(true);
+            else if(m=="rpm" || m=="0") native_memory::set_use_page_cache(false);
+        }
+        if(!nm_path.empty()){
+            m_native_memory_path=nm_path;
+            spdlog::info("NativeMemory: mode={} control={}",native_memory::use_page_cache()?"cached":"rpm",path_text(nm_path));
+        }
+    }
+    {   // Flat-fallback diagnostic verbosity (FlatFallbackDiagnostic.h; launcher "Diagnostic logging" checkbox).
+        char fb_diag[16]{};const auto fb_len=GetEnvironmentVariableA("SM2VR_DIAG_FALLBACK_LOG",fb_diag,sizeof fb_diag);
+        if(fb_len && fb_len<sizeof fb_diag && std::string_view{fb_diag,fb_len}=="1"){
+            m_flat_fallback_diag.set_verbose(true);
+            spdlog::info("FlatFallbackDiag: verbose=true (SM2VR_DIAG_FALLBACK_LOG=1)");
+        }
     }
     std::wstring cap_sort(32768,L'\0');  // heap, not stack: on_initialize's frame is near the init thread's stack size; candidate fix: docs/RIGHT_EYE_FLICKER_2026-10-28.md
     const auto cap_sort_length=GetEnvironmentVariableW(L"SM2VR_DIAG_LIGHT_CAP_SORT_CONTROL",cap_sort.data(),32768);
@@ -616,7 +665,10 @@ std::optional<std::string> Sm2Probe::on_initialize_d3d_thread()
     if(m_ordinary_diagnostics) {
         const auto& hook=g_framework->get_d3d12_hook();
         if(m_ordinary_inline_requested || m_ordinary_pair_requested)m_render_targets.observe_binding=[this](uintptr_t command,std::span<const uintptr_t> resources,bool known){m_pip_completion.bound(command,resources,known);};
-        if(m_ordinary_pair_requested)m_render_targets.transform_binding=[this](auto* command,const auto& binding,auto views){return m_ordinary_pair_retention.transform(command,binding,views);};
+        if(m_ordinary_pair_requested){
+            m_render_targets.transform_active=[this]{return m_ordinary_pair_retention.transform_active();};
+            m_render_targets.transform_binding=[this](auto* command,const auto& binding,auto views){return m_ordinary_pair_retention.transform(command,binding,views);};
+        }
         if(m_ordinary_private_requested)m_render_targets.transform_binding=[this](auto* command,const auto& binding,auto views){return m_ordinary_private_output.transform(command,binding,views);};
         const bool rtv=hook && m_render_targets.install(hook->get_device());
         spdlog::info("OrdinaryRtvProbe: installed={} early={}",rtv,m_render_targets.status().early_creation);
@@ -676,7 +728,8 @@ std::optional<std::string> Sm2Probe::on_initialize_d3d_thread()
                 if(m_ordinary_headset && bloom_record && bloom_record->recovered && log_episode)
                     spdlog::info("OrdinaryHeadsetRecovered: dispatch={} previous={} episode={} transition_episodes={} cutscene_holds={} settle_breaks={} held_ms={} attempts={} refused_attempts={} recoveries={} suspended_records={} dropped_pairs={}",snapshot.sequence,bloom_record->previous_dispatch,
                         recovery.policy.episodes,recovery.policy.transition_episodes,recovery.policy.cutscene_holds,recovery.policy.settle_breaks,std::chrono::duration_cast<std::chrono::milliseconds>(OrdinaryStereoRecovery::Clock::now()-recovery.policy.since).count(),recovery.policy.attempts,recovery.policy.refused_attempts,recovery.policy.recoveries,recovery.suspended_records,m_ordinary_suspended_pairs);
-                const bool dump=m_ordinary_headset && ((snapshot.ordinary_pair && m_ordinary_headset_dumps<4) || failed || (bloom_record && bloom_record->resumed && m_ordinary_headset_dumps<8) || (suspended_first && m_ordinary_headset_dumps<16));
+                const unsigned dump_cap=m_flat_fallback_diag.verbose()?32u:16u;
+                const bool dump=m_ordinary_headset && ((snapshot.ordinary_pair && m_ordinary_headset_dumps<4) || failed || (bloom_record && bloom_record->resumed && m_ordinary_headset_dumps<8) || (suspended_first && m_ordinary_headset_dumps<dump_cap));
                 if(failed){m_ordinary_headset_failure_dumped=true;spdlog::error("OrdinaryHeadsetStopped: dispatch={} packet_refusal={} bloom_refusal={} scene_calls={} scene_refused={} scene_dropped={}",snapshot.sequence,packet?packet->refusal:999,bloom_record?uint32_t(bloom_record->refusal):999,snapshot.scene_calls,snapshot.scene_refused,snapshot.scene_dropped);}
                 if(dump){
                     std::ofstream out{m_ordinary_dump_directory/("headset_packet_"+std::to_string(m_ordinary_headset_dumps++)+".json")};
@@ -852,6 +905,9 @@ void Sm2Probe::on_device_reset()
     if(!inline_clean)spdlog::error("OrdinaryInlineCopy: reset refused pending GPU leases; control disabled");
     m_pip_completion.clear_target();
     m_render_targets.device_reset();
+    GpuFoveatedVrs::get().reset_device();
+    GpuHiddenAreaMask::get().reset_device();
+    m_gpu_perf_initialized=false;
     const bool eyes_clean=m_eye_capture.reset(true);
     if (!eyes_clean) { spdlog::error("EyeCapture: reset could not drain pending copies"); }
     const bool runtime_clean=m_ordinary_runtime_images.reset(true);
@@ -1092,6 +1148,66 @@ void Sm2Probe::on_present()
                 spdlog::info("AsyncLighting: mode={} result={} tiled={} async={} changed={} device_flag0={} gate_byte={}",al::name(m_async_lighting.mode()),al::name(result),tiled,async,changed.has_value(),
                     device_flags==0xffffffff?-1:int(device_flags&1),int(gate));
             if(now>=m_async_lighting_next)m_async_lighting_next=now+5000;
+        }
+    }
+    if(!m_gpu_perf_initialized && (m_foveated_vrs_configured || m_hidden_area_mask_configured)){
+        const auto& hook=g_framework->get_d3d12_hook();
+        if(hook && hook->get_device() && hook->get_command_queue()){
+            m_gpu_perf_initialized=true;
+            auto eye_slot=[]()->std::optional<uint32_t>{
+                const auto s=NativeRenderProbe::current_scene();
+                if(!s || s->slot>1 || !NativeRenderProbe::current_ordinary_pair())return std::nullopt;
+                return s->slot;
+            };
+            if(m_foveated_vrs_configured){
+                GpuFoveatedVrs::get().set_eye_slot_provider(eye_slot);
+                const bool ok=GpuFoveatedVrs::get().initialize(hook->get_device(),hook->get_command_queue());
+                const auto st=GpuFoveatedVrs::get().status();
+                spdlog::info("FoveatedVrs: initialized={} supported={} tier={} tile_size={} mode={} enabled={}",ok,st.supported,st.tier,st.tile_size,GpuFoveatedVrs::name(st.mode),st.enabled);
+            }
+            if(m_hidden_area_mask_configured){
+                GpuHiddenAreaMask::get().set_eye_slot_provider(eye_slot);
+                const bool ok=GpuHiddenAreaMask::get().initialize(hook->get_device());
+                const auto st=GpuHiddenAreaMask::get().status();
+                spdlog::info("HiddenAreaMask: initialized={} ready={} mode={} enabled={} xr_tris={}/{}",ok,st.ready,GpuHiddenAreaMask::name(st.mode),st.enabled,st.xr_triangles[0],st.xr_triangles[1]);
+            }
+        }
+    }
+    if(m_foveated_vrs_configured && GpuFoveatedVrs::get().poll_file(PerformanceTrace::now_ms())){
+        const auto st=GpuFoveatedVrs::get().status();
+        spdlog::info("FoveatedVrs: mode={} enabled={} applied={} resets={} images={}",GpuFoveatedVrs::name(st.mode),st.enabled,st.applied,st.resets,st.images_built);
+    }
+    if(m_hidden_area_mask_configured && GpuHiddenAreaMask::get().poll_file(PerformanceTrace::now_ms())){
+        const auto st=GpuHiddenAreaMask::get().status();
+        spdlog::info("HiddenAreaMask: mode={} enabled={} stamps={} skipped={} xr_tris={}/{}",GpuHiddenAreaMask::name(st.mode),st.enabled,st.stamps,st.skipped,st.xr_triangles[0],st.xr_triangles[1]);
+    }
+    if(m_video_quality.configured()){
+        const auto now=PerformanceTrace::now_ms();
+        const bool changed=m_video_quality.poll_file(now);
+        if(changed || now>=m_video_quality_next_ms){
+            const auto owner=native_video_quality::Controller::read_owner_in_game(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)));
+            const auto st=m_video_quality.apply(owner);
+            if(changed || st.writes>0)spdlog::info("VideoQualityControl: preset={} owner={:#x} discovered={} applied={} writes={} errors={}",
+                native_video_quality::preset_name(st.preset),st.owner,st.discovered,st.applied,st.writes,st.errors);
+            m_video_quality_next_ms=now+2000.0;
+        }
+    }
+    if(!m_native_memory_path.empty()){
+        const auto now=PerformanceTrace::now_ms();
+        if(now>=m_native_memory_next_ms){
+            m_native_memory_next_ms=now+1000.0;
+            if(m_native_memory_stamp.changed(m_native_memory_path)){
+                std::ifstream f{m_native_memory_path}; std::string line;
+                if(std::getline(f,line) && line.size()<=32){
+                    while(!line.empty() && (line.back()=='\r'||line.back()=='\n'||line.back()==' '||line.back()=='\t'))line.pop_back();
+                    if(line=="cached" || line=="1"){ native_memory::clear_page_cache(); native_memory::set_use_page_cache(true); }
+                    else if(line=="rpm" || line=="0"){ native_memory::set_use_page_cache(false); }
+                    spdlog::info("NativeMemory: mode={} calls={} rpm={} hits={} vq_misses={} seh_faults={}",
+                        native_memory::use_page_cache()?"cached":"rpm", native_memory::calls().load(),
+                        native_memory::rpm_calls().load(), native_memory::cache_hits().load(),
+                        native_memory::vq_misses().load(), native_memory::seh_faults().load());
+                }
+            }
         }
     }
     PerformanceTrace::Scope present_scope{performance,"present_hook"};
@@ -2140,6 +2256,54 @@ void Sm2Probe::present_menu_only(ID3D12CommandQueue* queue)
         if(fallback==OrdinaryStereoRecovery::Fallback::waiting)OrdinaryStereoRecovery::increment(m_flat_waiting_episodes);
         const bool waiting_line=fallback==OrdinaryStereoRecovery::Fallback::waiting && OrdinaryStereoRecovery::log_episode(m_flat_waiting_episodes);
         if(fallback==OrdinaryStereoRecovery::Fallback::stopped || waiting_line || OrdinaryStereoRecovery::log_episode(NativeOrdinaryBloom::get().recovery_status().policy.episodes))spdlog::info("VrFlatFallback: active={} reason={} submitted={} frames={}",fallback!=OrdinaryStereoRecovery::Fallback::none,OrdinaryStereoRecovery::name(fallback),m_ordinary_submitted,m_flat_fallback_frames);}
+    if(fallback!=OrdinaryStereoRecovery::Fallback::none || m_flat_fallback_diag.in_fallback() || m_flat_fallback_diag.verbose()){
+        flat_fallback_diag::Snapshot snap;
+        snap.fallback=fallback;
+        snap.menu_active=active;
+        snap.submitted_pairs=m_ordinary_submitted;
+        snap.fallback_frames=m_flat_fallback_frames;
+        const auto readiness=producer.readiness();
+        snap.readiness=readiness.reason;
+        snap.readiness_consecutive=readiness.consecutive;
+        snap.readiness_blocked=readiness.blocked;
+        snap.readiness_resumes=readiness.resumes;
+        snap.dlss_held=OrdinaryDlssPresence::get().held();
+        const auto& fh=ForeignViewHold::get();
+        snap.foreign_held=fh.held(now);
+        const auto fstats=fh.stats();
+        snap.foreign_slot=fstats.slot;
+        snap.foreign_holds=fstats.holds;
+        const auto brec=NativeOrdinaryBloom::get().recovery_status();
+        snap.bloom_suspended=brec.policy.suspended;
+        snap.bloom_stopped=brec.stopped;
+        snap.bloom_transition=brec.policy.transition;
+        snap.bloom_cutscene=brec.policy.cutscene;
+        snap.bloom_renewing=brec.renewing;
+        snap.bloom_episodes=brec.policy.episodes;
+        snap.bloom_refused_attempts=brec.policy.refused_attempts;
+        snap.bloom_probe_diff=brec.probe_difference;
+        const auto& creation=NativeOrdinaryTextureCreation::get();
+        snap.pair_generation=creation.generation();
+        snap.pair_cap=NativeOrdinaryTextureCreation::GENERATIONS;
+        const auto sc=scene_mode::classify({menu_state.available,menu_state.published,menu_state.requested,menu_state.scripted,m_screen_menu.active(now)});
+        snap.cinematic_available=menu_state.available;
+        snap.cinematic_scripted=menu_state.scripted;
+        snap.cinematic_paused=menu_state.paused;
+        snap.scene_mode=sc.mode;
+        snap.scene_mask=sc.mask;
+        snap.scene_unknown_bits=sc.unknown_bits;
+        snap.rearm_pending=m_ordinary_rearm_pending;
+        snap.rearms=m_ordinary_rearms;
+        snap.cold_restarts=m_cold_restart.total();
+        snap.producer_armed=producer.armed();
+        snap.producer_stopped=producer.stopped();
+        snap.producer_suspended=producer.suspended();
+        snap.xr_summary=flat_fallback_diag::summarize_xr_status(m_vr_session->status());
+        if(const auto line=m_flat_fallback_diag.observe(snap,now)){
+            if(line->find("event=exit")!=std::string::npos || line->find("event=gate")!=std::string::npos)spdlog::info("{}",*line);
+            else spdlog::warn("{}",*line);
+        }
+    }
     if((!active && fallback==OrdinaryStereoRecovery::Fallback::none) || m_handoff.isolated() || !hook->get_swap_chain() || now-m_last_ordinary_submit<std::chrono::milliseconds(150))return;
     // Submit the pair captured on the previous present once both copies have completed.
     const auto left=m_menu_copies[0].latest(0),right=m_menu_copies[1].latest(1);

@@ -40,6 +40,7 @@ public:
     // Only freshness refusals (actor, pose, owner check, stale) and clock skips keep that credit;
     // a menu, loading, viewer, cutscene, invalid world, future timestamp, older job, owner change
     // or any other gap() clears it. resume(0) restores the old rule (SM2VR_STEREO_RESUME_MS=0).
+    static constexpr auto FRESH=std::chrono::milliseconds(250);
     static constexpr auto RESUME=std::chrono::milliseconds(1000),MAX_RESUME=std::chrono::milliseconds(10000);
     void resume(std::chrono::milliseconds value){m_resume=value<std::chrono::milliseconds::zero()?RESUME:std::min(value,MAX_RESUME);}
     std::chrono::milliseconds resume()const{return m_resume;}
@@ -70,7 +71,7 @@ public:
         if(!complete || value.owner[0]!=value.actor || !value.current)return reject(Reason::owner_invalid);
         if(!value.world)return reject(Reason::world_invalid);
         if(value.received>now || value.owner_received>now)return reject(Reason::future);
-        if(now-value.received>std::chrono::milliseconds(100) || now-value.owner_received>std::chrono::milliseconds(100))return reject(Reason::stale);
+        if(now-value.received>FRESH || now-value.owner_received>FRESH)return reject(Reason::stale);
         const bool changed=m_state.consecutive && m_state.owner!=value.owner;
         if(changed){++m_state.owner_changes;m_state.consecutive=0;m_credit={};}
         m_state.owner=value.owner;

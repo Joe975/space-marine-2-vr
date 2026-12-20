@@ -9,7 +9,7 @@
 #include <iomanip>
 namespace {
 bool read(uintptr_t p,vr_arm::Matrix& m) { SIZE_T size{}; return p && ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(p),m.data(),sizeof(m),&size) && size==sizeof(m); }
-bool fresh(EngineArmDriver::Clock::time_point received,EngineArmDriver::Clock::time_point now) { return received!=EngineArmDriver::Clock::time_point{} && now>=received && now-received<=std::chrono::milliseconds(100); }
+bool fresh(EngineArmDriver::Clock::time_point received,EngineArmDriver::Clock::time_point now) { return received!=EngineArmDriver::Clock::time_point{} && now>=received && now-received<=EngineArmDriver::FRESH; }
 std::optional<vr_arm::Vector> bone(const std::vector<vr_arm::Matrix>& world,std::span<const std::string> names,const char* name) {
     const auto found=std::find(names.begin(),names.end(),name);
     if(found==names.end() || static_cast<size_t>(found-names.begin())>=world.size()) return std::nullopt;
@@ -621,7 +621,9 @@ void EngineArmDriver::apply_publication(const EngineArmProbe::Pose& pose,Clock::
         m_weapon_relative=attachment->relative;
         m_weapon_grip=attachment->grip;
         m_weapon_seated=attachment->seated;
-        weapon={pose.owner.actor,m_targets->epoch,++m_weapon_sequence,m_targets->captured,attachment->world,attachment->hand};
+        // Stamp solve/publish time (now), not upstream XR capture time, so slow scenes do not
+        // double-penalise weapon aim freshness before ray_hook and reticle read it.
+        weapon={pose.owner.actor,m_targets->epoch,++m_weapon_sequence,now,attachment->world,attachment->hand};
     }
     if(m_sword_observer) {
         const auto& names=pose.layout->names;const auto found=std::find(names.begin(),names.end(),"GUN_R");

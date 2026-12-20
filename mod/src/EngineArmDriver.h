@@ -17,6 +17,8 @@
 class EngineArmDriver {
 public:
     using Clock=EngineArmProbe::Clock;
+    // 250 ms survives 15-20 Hz heavy scenes between Present tracking poll and animation apply.
+    static constexpr auto FRESH=std::chrono::milliseconds(250);
     using Matrix=vr_arm::Matrix;
     struct Grip { vr_arm::Vector metres{},degrees{}; bool operator==(const Grip&) const = default; };
     struct Settings {

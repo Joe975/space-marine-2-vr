@@ -1,11 +1,15 @@
 #pragma once
 #include "OwnedStereoReadiness.h"
 #include "OrdinaryStereoRecovery.h"
+#include "FlatFallbackDiagnostic.h"
 #include "SceneMode.h"
 #include "NativeCallCensus.h"
 #include <Mod.hpp>
 #include "EyeTextureCapture.h"
 #include "DesktopWindow.h"
+#include "NativeVideoQualityControl.h"
+#include "GpuFoveatedVrs.h"
+#include "GpuHiddenAreaMask.h"
 #include "VrSession.h"
 #include "EyeDumpRequest.h"
 #include "RenderTargetProbe.h"
@@ -83,6 +87,7 @@ private:
     bool m_ordinary_headset_failure_dumped{};
     // Recoverable stereo suspension: logged episode, dropped pairs, flat-panel fallback state.
     uint64_t m_ordinary_suspension_logged{},m_ordinary_rebases_logged{},m_ordinary_renewals_logged{},m_ordinary_suspended_pairs{},m_flat_fallback_frames{},m_flat_waiting_episodes{};uint32_t m_flat_fallback{},m_ordinary_recovery_flags{};std::string m_ordinary_recovery_signature;std::chrono::steady_clock::time_point m_ordinary_recovery_logged{};
+    flat_fallback_diag::Tracker m_flat_fallback_diag;
     bool m_ordinary_perf{};
     std::filesystem::path m_ordinary_perf_control;
     std::chrono::steady_clock::time_point m_ordinary_perf_poll{};
@@ -279,4 +284,9 @@ private:
     bool m_temporal_reset{};
     VrControllerInput m_controller_input;
     std::chrono::steady_clock::time_point m_next_controller_hook_poll{};
+    native_video_quality::Controller m_video_quality;
+    double m_video_quality_next_ms{};
+    bool m_foveated_vrs_configured{}, m_hidden_area_mask_configured{};
+    bool m_gpu_perf_initialized{};
+    std::filesystem::path m_native_memory_path; FileStamp m_native_memory_stamp; double m_native_memory_next_ms{};
 };

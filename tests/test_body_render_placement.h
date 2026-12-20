@@ -196,7 +196,7 @@ inline void run() {
               driver.snapshot().body_placement_refusals[static_cast<size_t>(vr_body_placement::Refusal::Hierarchy)]==1 &&
               driver.snapshot().body_placement_refusals[static_cast<size_t>(vr_body_placement::Refusal::Topology)]==1,"native refusal counters preserve precise bounded stage reasons");
         current=false;driver.apply(pose,now);check(buffer==native && writes==0,"lost native ownership refuses candidate");current=true;
-        driver.apply(pose,now+std::chrono::milliseconds{101});check(buffer==native && writes==0,"stale target refuses candidate");
+        driver.apply(pose,now+EngineArmDriver::FRESH+std::chrono::milliseconds{1});check(buffer==native && writes==0,"stale target refuses candidate");
         driver.allow(false,3);driver.apply(pose,now);check(buffer==native && writes==0,"focus loss refuses candidate");driver.allow(true,3);driver.targets(tracked);
         fail_write=2;driver.apply(pose,now);check(buffer==native && driver.snapshot().failures==1 && driver.snapshot().body_placement_updates==1 && !published.actor,"failed mapped batch rolls back body and arms, publishes no shot");
         fail_write=0;writes=0;driver.follow_weapon(false);driver.apply(gun_unknown,now);

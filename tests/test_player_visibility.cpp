@@ -303,7 +303,7 @@ int main() {
         require(buffer[map[3]][0]==0.001f && buffer[map[4]][0]==0.001f,"actual writer includes helmet and facial descendants");
         buffer=native;driver.hide_head(false);driver.apply(pose,now);require(buffer==native,"head toggle off retains native republished head");
         driver.hide_head(true);driver.targets(targets);current=false;driver.apply(pose,now);require(buffer==native,"head ownership loss excludes writes");current=true;
-        driver.apply(pose,now+std::chrono::milliseconds(101));require(buffer==native,"stale head/native sample excludes writes");
+        driver.apply(pose,now+EngineArmDriver::FRESH+std::chrono::milliseconds(1));require(buffer==native,"stale head/native sample excludes writes");
         driver.allow(false,5);driver.apply(pose,now);require(buffer==native,"VR/focus off releases head");
         driver.allow(true,6);driver.targets(targets);driver.apply(pose,now);require(buffer==native,"old recenter epoch excludes head writes");
         driver.allow(true,5);driver.targets(targets);pose.bones[2].skin_index=-1;driver.apply(pose,now);require(buffer==native,"unmapped head excludes all writes");pose.bones[2].skin_index=map[2];

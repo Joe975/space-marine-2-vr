@@ -59,7 +59,11 @@ public:
         if((m_hit->pose.sequence&(uint64_t{1}<<63)) && (!ray_locked(actor,now) || ray_locked(actor,now)->sequence!=m_hit->pose.sequence))return {};
         return m_hit;
     }
-    static bool fresh(Clock::time_point captured,Clock::time_point now) { return captured!=Clock::time_point{} && now>=captured && now-captured<=std::chrono::milliseconds(100); }
+    // 350 ms survives 15-20 Hz heavy combat scenes (50-67 ms/frame + queue depth) without
+    // dropping arm aim/crosshair back to native camera aim; focus/tracking loss still releases
+    // immediately via allow(false).
+    static constexpr auto FRESH=std::chrono::milliseconds(350);
+    static bool fresh(Clock::time_point captured,Clock::time_point now) { return captured!=Clock::time_point{} && now>=captured && now-captured<=FRESH; }
 private:
     std::optional<Pose> ray_locked(uintptr_t actor,Clock::time_point now) const {
         if(!valid(actor,now)) return {};
@@ -196,8 +200,14 @@ class GripSwitch {
 public:
     using Clock=std::chrono::steady_clock;
     static constexpr auto HOLD=std::chrono::milliseconds(250);
+    // Returning from left (pistol) to a primary needs less hold than leaving a primary: read_grip
+    // already checks <= 5 cm and <= 45 deg on GUN_R, so a brief reload/aim sighting (e.g. 170 ms)
+    // unsticks a primary carried on GUN_L after melee instead of being cancelled by the next GUN_L frame.
+    static constexpr auto PRIMARY_HOLD=std::chrono::milliseconds(120);
+    static constexpr auto SWITCH_PRIMARY_HOLD=std::chrono::milliseconds(80);
     static constexpr auto SWITCH_WINDOW=std::chrono::seconds(3); // The live draws settled 0.6 and 1.5 s after the press.
-    static constexpr auto DRAW_START=std::chrono::milliseconds(500),DRAW_HOLD=std::chrono::milliseconds(500);
+    // DRAW_START 1200 ms covers melee-queued hip draws (20 Dec playtest); DRAW_HOLD 350 ms stays above 200 ms non-draw blips.
+    static constexpr auto DRAW_START=std::chrono::milliseconds(1200),DRAW_HOLD=std::chrono::milliseconds(350);
     static constexpr auto PRESS_GAP=std::chrono::milliseconds(100); // weapon_switch() is polled while D-pad down is held.
     std::optional<Grip> update(std::optional<Grip> reading,Clock::time_point now) {
         const auto held=settled(reading,now);
@@ -236,7 +246,9 @@ private:
         if(!reading) return m_current;
         if(!m_current || *reading==*m_current) {m_current=reading;m_candidate.reset();return m_current;}
         if(m_candidate!=reading) {m_candidate=reading;m_since=now;}
-        if(now>=m_since && now-m_since>=HOLD) settle(*reading);
+        const auto required=(!primary(*m_current) && primary(*reading))
+            ?(switching(now)?SWITCH_PRIMARY_HOLD:PRIMARY_HOLD):HOLD;
+        if(now>=m_since && now-m_since>=required) settle(*reading);
         return m_current;
     }
     bool drawing(Clock::time_point now) const {

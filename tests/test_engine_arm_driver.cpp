@@ -501,7 +501,8 @@ int main(int argc,char** argv) {
         require(vr_arm::length(vr_arm::sub(vr_arm::position(final_world[3]),vr_arm::position(*targets.wrists[0])))<0.0001f && vr_arm::length(vr_arm::sub(vr_arm::position(final_world[6]),vr_arm::position(*targets.wrists[1])))<0.0001f,"actual written wrist positions track targets");
         require(buffer[map[0]]==baseline[map[0]] && buffer[map[9]]==baseline[map[9]] && buffer[map[10]]==baseline[map[10]],"root, helper locals and unrelated body bone never overwritten");
         buffer=baseline;current=false;driver.apply(pose,now);require(buffer==baseline,"lost/NPC ownership excludes all writes");current=true;
-        driver.apply(pose,now+std::chrono::milliseconds(101));require(buffer==baseline,"stale native/controller data releases");driver.apply(pose,now-std::chrono::milliseconds(1));require(buffer==baseline,"future samples release");
+        driver.apply(pose,now+std::chrono::milliseconds(180));require(buffer!=baseline,"18 Hz slow-scene frame (180 ms) keeps arm tracking");
+        buffer=baseline;driver.apply(pose,now+EngineArmDriver::FRESH+std::chrono::milliseconds(1));require(buffer==baseline,"stale native/controller data releases");driver.apply(pose,now-std::chrono::milliseconds(1));require(buffer==baseline,"future samples release");
         driver.allow(false,5);driver.apply(pose,now);require(buffer==baseline,"focus loss clears targets");driver.allow(true,6);driver.targets(targets);driver.apply(pose,now);require(buffer==baseline,"reference/snap epoch changes reject old targets");
         driver.allow(true,5);targets.wrists[0].reset();driver.targets(targets);driver.apply(pose,now);
         require(buffer[map[1]]==baseline[map[1]] && buffer[map[2]]==baseline[map[2]] && buffer[map[3]]==baseline[map[3]] && buffer[map[5]]!=baseline[map[5]],"lost left hand restores native left while valid right keeps tracking");
