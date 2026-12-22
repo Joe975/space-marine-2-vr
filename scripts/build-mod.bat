@@ -49,8 +49,8 @@ cmake --build "%B%" --target view_mode_tests || exit /b 1
 ctest --test-dir "%B%" --output-on-failure -R "^view_mode$" || exit /b 1
 cmake --build "%B%" --target desktop_window_tests || exit /b 1
 ctest --test-dir "%B%" --output-on-failure -R "^desktop_window$" || exit /b 1
-cmake --build "%B%" --target engine_output_size_tests || exit /b 1
-ctest --test-dir "%B%" --output-on-failure -R "^engine_output_size$" || exit /b 1
+cmake --build "%B%" --target engine_output_size_tests vr_frame_generation_tests || exit /b 1
+ctest --test-dir "%B%" --output-on-failure -R "^(engine_output_size|vr_frame_generation)$" || exit /b 1
 cmake --build "%B%" --target openxr_backend_tests openxr_input_tests || exit /b 1
 ctest --test-dir "%B%" --output-on-failure -R "^openxr_(backend|input)$" || exit /b 1
 cmake --build "%B%" --target performance_trace_tests || exit /b 1

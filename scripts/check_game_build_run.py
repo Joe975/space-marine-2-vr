@@ -35,6 +35,8 @@ CONTROLS = [
 STEREO = [
     ("stereo pairs delivered", r"OrdinaryHeadsetRetention: ready=true .*pairs=[1-9]", "any"),
     ("stereo pairs submitted (100+)", r"OrdinaryHeadset: consumed=\d+ submitted=[1-9]\d{2,} ", "last:OrdinaryHeadset: consumed="),
+    # Optional at install, so a refusal costs about 10% in light-heavy places and shows nowhere else.
+    ("right-eye light cull", r"RightEyeLightCull: installed=true", "optional:RightEyeLightCull: installed="),
 ]
 FORBIDDEN = [
     ("a hook refused the build", r"not hooking|prologue mismatch|unsupported executable"),

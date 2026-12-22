@@ -147,8 +147,13 @@ __declspec(noinline)uintptr_t query_collect(uintptr_t owner){require(owner==103 
 __declspec(noinline)uintptr_t invoke_query_collect(NativeQueryDependencyProbe::Native volatile fn){auto result=fn(103);volatile auto used=query_collect_calls;(void)used;return result;}
 __declspec(noinline)uint32_t native_wait(uintptr_t object,uint32_t timeout){require(object==101 && timeout==0xffffffff,"native wait arguments unchanged");++wait_calls;return wait_result;}
 __declspec(noinline)uint32_t invoke_wait(NativeSceneWaitTiming::Native volatile fn){const auto result=fn(101,0xffffffff);volatile auto used=wait_calls;(void)used;return result;}
+uintptr_t cull_object{100};unsigned light_prepares{},cull_share_calls{};bool cull_shares{true};uint8_t cull_visibility_off{};uintptr_t cull_table{};
+__declspec(noinline)void light_prepare(uintptr_t owner,uintptr_t light,uint32_t camera,uintptr_t){require(owner==11 && light && camera<2,"native light test arguments preserved");++light_prepares;}
+__declspec(noinline)void invoke_light_prepare(NativeOrdinaryLightCull::Prepare volatile fn,uintptr_t light,uint32_t camera){fn(11,light,camera,0);volatile auto used=light_prepares;(void)used;}
+__declspec(noinline)uintptr_t cull_resolve(uintptr_t proxy){volatile auto used=proxy;(void)used;return cull_table;}
+bool cull_share(){++cull_share_calls;return cull_shares;}
 std::array<int32_t,2> light_native{-1,-1};
-__declspec(noinline)int32_t light_query(uintptr_t manager,uintptr_t object,int8_t eye){++light_queries;require(object==100,"native light object preserved");return manager==33 && eye>=0 && eye<2?light_native[eye]:-1;}
+__declspec(noinline)int32_t light_query(uintptr_t manager,uintptr_t object,int8_t eye){++light_queries;require(object==cull_object,"native light object preserved");return manager==33 && eye>=0 && eye<2?light_native[eye]:-1;}
 __declspec(noinline)int32_t invoke_light_query(NativeOrdinaryLightVisibility::Query volatile fn,uintptr_t manager,int8_t eye){const auto r=fn(manager,100,eye);volatile auto used=light_queries;(void)used;return r;}
 __declspec(noinline)void light_job(uintptr_t owner,uintptr_t list){require(owner==11 && list==22,"native light job arguments preserved");++light_jobs;light_results[0]=invoke_light_query(light_query,33,0);if(light_between)light_between();light_results[1]=invoke_light_query(light_query,33,1);light_results[2]=invoke_light_query(light_query,33,2);light_results[3]=invoke_light_query(light_query,44,0);}
 __declspec(noinline)void invoke_light_job(NativeOrdinaryLightVisibility::Job volatile fn){fn(11,22);volatile auto used=light_jobs;(void)used;}
@@ -658,6 +663,39 @@ int main(int argc,char** argv){try{
         }
         light_native={-1,4};scoped=false;invoke_light_job(light_job);require(light_results[0]==-1 && light_results[1]==4,"union outside owned job preserves asymmetric native values");scoped=true;
         light_native={-1,-1};enabled=Light::Mode::native;
+        {   // The right eye skips the test of a light its left bit says is hidden (NativeOrdinaryLightCull.h).
+            using Cull=NativeOrdinaryLightCull;auto& cull=Cull::get();
+            struct alignas(16) Light0 {std::array<uint8_t,0xb0> bytes{};} object;std::array<uint8_t,0x210> desc{};std::array<uint64_t,8> bank{};std::array<uintptr_t,32> table{};
+            std::vector<uint8_t> views(0x2a000);const auto lit=reinterpret_cast<uintptr_t>(object.bytes.data()),about=reinterpret_cast<uintptr_t>(desc.data()),view=reinterpret_cast<uintptr_t>(views.data());
+            put(lit,0x18,about);put(lit,0x84,int32_t(1));put(lit,0x8c,int8_t(1));put(lit,0x8e,uint8_t(1));put(about,0x204,int32_t(-1));put(about,0x30,std::array<float,3>{0,0,50});put(about,0x58,4.f);put(about,0x5c,2.f);
+            table[5*4]=reinterpret_cast<uintptr_t>(bank.data());cull_table=reinterpret_cast<uintptr_t>(table.data());const auto see=[&](uint64_t mask){bank[4]=mask;};
+            put(view+8,0x190,int32_t(4));const std::array<std::array<float,4>,4> planes{{{1,0,0,-10},{-1,0,0,-10},{0,1,0,-10},{0,-1,0,-10}}};for(size_t i=0;i<4;++i)put(view+8,0x194+i*20,planes[i]);
+            see(2);invoke_light_prepare(light_prepare,lit,1);
+            require(cull.install(reinterpret_cast<void*>(light_prepare),cull_resolve,cull_share,&cull_visibility_off) && !cull.install(reinterpret_cast<void*>(light_prepare),cull_resolve,cull_share,&cull_visibility_off),"light cull hook installs once");
+            invoke_light_prepare(light_prepare,lit,1);require(light_prepares==2,"outside a stereo light job every test is queued");
+            const auto run=[&](bool authenticated){const auto before=light_prepares;Cull::Job job{view,authenticated};invoke_light_prepare(light_prepare,lit,1);return light_prepares-before;};
+            {unsigned tests{};for(int i=0;i<16;++i)tests+=run(true);require(tests==2,"a light hidden from the left eye is tested for the right every eighth frame");}
+            while(run(true)==0);  // the next seven jobs skip it
+            {Cull::Job job{view,true};const auto before=light_queries;light_prepares=2;cull_object=lit;light_native={-1,5};
+                invoke_light_prepare(light_prepare,lit,1);require(light_prepares==2,"not its turn");
+                Light::Query volatile query=light_query;require(query(33,lit,1)==5 && light_queries==before+1,"its query asks once, for the right eye only, because an earlier test may just have finished");
+                light_native={-1,-1};cull_object=100;light_prepares=2;
+                invoke_light_prepare(light_prepare,lit,0);require(light_prepares==3,"the left eye's own test always runs");
+                see(3);invoke_light_prepare(light_prepare,lit,1);require(light_prepares==4 && !Cull::answer(lit,1,[]{return 4;}),"a light both eyes see is tested");
+                see(2);put(about,0x30,std::array<float,3>{30,0,50});invoke_light_prepare(light_prepare,lit,1);require(light_prepares==5,"a light off the left eye's screen is tested");
+                put(about,0x30,std::array<float,3>{0,0,50});put(about,0x204,int32_t(7));invoke_light_prepare(light_prepare,lit,1);require(light_prepares==6,"a child light follows its parent, not the table");put(about,0x204,int32_t(-1));
+                put(lit,0x8e,uint8_t(0));invoke_light_prepare(light_prepare,lit,1);require(light_prepares==7,"a light missing from the visibility table is tested");put(lit,0x8e,uint8_t(1));
+                cull_table=0;invoke_light_prepare(light_prepare,lit,1);require(light_prepares==8,"no visibility table: tested");cull_table=reinterpret_cast<uintptr_t>(table.data());}
+            {const auto s=cull.stats();require(s[0]==s[1]+5 && s[2]<s[1] && s[3]==1,"seen, hidden from the left eye, skipped, visible only to the right");}
+            {unsigned tests{};for(int i=0;i<8;++i)tests+=run(true);require(tests==8,"a light the right eye does see is tested every frame");}
+            for(int i=0;i<40;++i)run(true);
+            const auto runs=[&](bool authenticated){unsigned tests{};for(int i=0;i<8;++i)tests+=run(authenticated);return tests==1?0:tests==8?1:2;};
+            require(runs(true)==0 && runs(false)==1,"only an authenticated stereo job skips");
+            cull_shares=false;require(runs(true)==1,"eyes far apart or sharing off: tested");cull_shares=true;
+            cull_visibility_off=1;require(runs(true)==1,"the engine ignores the table, so does this");cull_visibility_off=0;
+            const auto asked=cull_share_calls;invoke_light_job(light_job);require(cull_share_calls==asked+1,"the light job opens the scope");
+            scoped=false;invoke_light_job(light_job);require(cull_share_calls==asked+1,"an unscoped light job doesn't");scoped=true;
+        }
         auto left=vr_camera::IDENTITY,right=left;right[12]=.064f;
         put(fixture.base,0x4faf810,uintptr_t(11));put(fixture.base,0x4f7c6c8,fixture.lp());put(fixture.lp()+0x160,0x29b14,int32_t(2));
         put(fixture.scope.pair.left.entry,0x34,left);put(fixture.scope.pair.right.entry,0x34,right);

@@ -12,6 +12,7 @@
 #include "LightVisibilityHold.h"
 #include "LightListProbe.h"
 #include "StereoLightList.h"
+#include "NativeOrdinaryLightCull.h"
 
 // Share delayed light occlusion results inside the authenticated two-eye job.
 // Native light selection, distance tests and shadows still run. The broader
@@ -140,7 +141,8 @@ private:
         struct Restore{std::optional<Active> value;~Restore(){s_active=value;}} restore{previous};
         const bool logged=self.m_list_log && s_active.has_value();
         if(logged){std::lock_guard lock{self.m_mutex};self.m_job_facts.clear();}
-        self.m_job(owner,list);
+        // Before the job reads its views: which right-eye lights to test this frame (NativeOrdinaryLightCull.h).
+        {NativeOrdinaryLightCull::Job cull{list,s_active.has_value()};self.m_job(owner,list);}
         if(s_active.has_value())try{self.share_lists(owner,list);}catch(...){}
         if(s_active.has_value())try{self.copy_list(owner);}catch(...){}
         if(logged)try{self.log_lists(owner,list);}catch(...){}
@@ -257,6 +259,7 @@ public:
     std::vector<std::string> take_list_lines(){std::lock_guard lock{m_mutex};auto out=std::move(m_list_lines);m_list_lines.clear();return out;}
 private:
     static int32_t on_query(uintptr_t manager,uintptr_t object,int8_t eye){
+        if(const auto own=NativeOrdinaryLightCull::answer(object,eye,[&]{return get().m_query(manager,object,eye);}))return *own;
         const auto caller=reinterpret_cast<uintptr_t>(_ReturnAddress());auto& self=get();
         // Construct restoration before fallible pre-query state, so destruction
         // of that state is covered as well as all post-query observers.

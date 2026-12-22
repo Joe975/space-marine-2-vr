@@ -104,11 +104,10 @@ int main() { try {
     require(!guard.release_verified(false,&other) && guard.release_verified(true,&other),"another address needs its own digest");
     guard.uninstall();require(!guard.release_verified(false,reinterpret_cast<void*>(&fixture_release)),"after uninstall only the digest counts");
 
-    // Fault-safe user-mode read_bytes regressions: default rpm mode, plus cached+SEH mode
+    // Fault-safe user-mode read_bytes regressions: default cached+SEH mode, then opt-out rpm mode
     // (reprotected cached pages, PAGE_GUARD preservation, cross-page boundaries, >256-entry lists).
     {
-        require(!native_memory::use_page_cache(),"native_memory defaults to ReadProcessMemory (rpm)");
-        native_memory::set_use_page_cache(true);
+        require(native_memory::use_page_cache(),"native_memory defaults to cached reads");
         SYSTEM_INFO si{};GetSystemInfo(&si);
         const size_t page=si.dwPageSize;
         auto* pages=static_cast<uint8_t*>(VirtualAlloc(nullptr,page*3,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));
@@ -116,6 +115,9 @@ int main() { try {
         pages[0]=0x5a;pages[page-1]=0xa5;pages[page]=0x3c;
         uint8_t byte{};
         require(native_memory::read(reinterpret_cast<uintptr_t>(pages),byte) && byte==0x5a,"cached valid page reads");
+        const auto probes=native_memory::page_probes().load(),calls=native_memory::rpm_calls().load();
+        for(size_t i=0;i<100;++i) require(native_memory::read(reinterpret_cast<uintptr_t>(pages)+i,byte),"cached page reads again");
+        require(native_memory::page_probes().load()==probes && native_memory::rpm_calls().load()==calls,"repeat reads of a page make no system call");
         const auto faults_before=native_memory::seh_faults().load();
         DWORD old{};
         require(VirtualProtect(pages,page,PAGE_NOACCESS,&old),"reprotect cached page to PAGE_NOACCESS");
@@ -130,8 +132,10 @@ int main() { try {
         require(!native_memory::read(reinterpret_cast<uintptr_t>(pages+page*2),byte),"PAGE_GUARD page is rejected");
         MEMORY_BASIC_INFORMATION mbi{};
         require(VirtualQuery(pages+page*2,&mbi,sizeof(mbi))==sizeof(mbi) && (mbi.Protect&PAGE_GUARD)!=0,"PAGE_GUARD bit stays intact");
-        VirtualFree(pages,0,MEM_RELEASE);
         native_memory::set_use_page_cache(false);
+        require(native_memory::read(reinterpret_cast<uintptr_t>(pages),byte) && byte==0x5a && native_memory::rpm_calls().load()==calls+1,"rpm mode still reads through the system");
+        native_memory::set_use_page_cache(true);
+        VirtualFree(pages,0,MEM_RELEASE);
     }
     {
         Pool large(2,{});

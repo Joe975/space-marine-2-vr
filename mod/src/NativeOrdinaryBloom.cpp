@@ -52,6 +52,13 @@ bool NativeOrdinaryBloom::install_in_game(HMODULE module){
     if(shading_size && (shading_size>=32768 || !NativeOrdinaryShadingControl::get().install_in_game(base,shading)))return false;
     if(shading_size && !NativeOrdinaryLightVisibility::get().install_in_game(base,shading))return false;
     if(shading_size && !NativeOrdinaryLightVisibility::get().install_scene_sites_in_game(base,shading))return false;
+    // Right-eye light tests follow the left eye's culling. "native" leaves the engine alone; a path is a
+    // live control file (native or shared). Before the reflection hook, which detours the resolver this
+    // checks; not with the plain-test diagnostic, which needs the same function. Optional: a refused
+    // install logs RightEyeLightCull: installed=false.
+    std::wstring light_cull(32768,0);const auto cull_size=GetEnvironmentVariableW(L"SM2VR_LIGHT_CULL",light_cull.data(),32768);light_cull.resize(cull_size<32768?cull_size:0);
+    if(shading_size && light_cull!=L"native" && !GetEnvironmentVariableW(L"SM2VR_DIAG_SECOND_CAMERA_PLAIN_TEST_CONTROL",nullptr,0))
+        NativeOrdinaryLightCull::get().install_in_game(base,&NativeHzbControl::right_inherits,light_cull);
     wchar_t reflections[8]{};
     if(!(GetEnvironmentVariableW(L"SM2VR_ORDINARY_STEREO_REFLECTIONS",reflections,8)==1 && reflections[0]==L'0') &&
        !NativeOrdinaryReflectionSelection::get().install_in_game(base,shading_size?std::filesystem::path{shading}:std::filesystem::path{}))return false;

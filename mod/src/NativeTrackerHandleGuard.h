@@ -1,5 +1,6 @@
 #pragma once
 #include "GameBuild.h"
+#include "NativeMemory.h"
 #include <Windows.h>
 #include <array>
 #include <atomic>
@@ -8,24 +9,24 @@
 #include <span>
 #include <string>
 
-// Readable-memory test with a lock-free 64 KiB chunk cache, so a hot native hook can
-// ask "would this read fault?" without a system call on every call. A chunk is cached
-// only when one committed, readable region covers all of it. Stale entries (memory
-// released later) fall back to native behaviour, never to a new failure.
+// Readable-memory test with a lock-free 4 KiB page cache, so a hot native hook can ask "would this
+// read fault?" without a system call on every call. An unknown page is probed with a one-byte read;
+// never VirtualQuery, which takes milliseconds in a large heap region (NativeMemory.h). Refusals are
+// not cached. Stale entries (memory released later) fall back to native behaviour, never to a new
+// failure.
 class ReadablePages {
 public:
-    using Query=SIZE_T(WINAPI*)(LPCVOID,PMEMORY_BASIC_INFORMATION,SIZE_T);
-    explicit ReadablePages(Query query=&VirtualQuery);
+    using Probe=bool(*)(uintptr_t page_address) noexcept;
+    explicit ReadablePages(Probe probe=&native_memory::detail::probe_page);
     bool readable(uintptr_t address,size_t size) noexcept;
     uint64_t queries() const noexcept {return m_queries.load(std::memory_order_relaxed);}
     void clear() noexcept;
-    static bool readable_protection(const MEMORY_BASIC_INFORMATION&) noexcept;
-    static constexpr unsigned CHUNK_SHIFT=16;
+    static constexpr unsigned PAGE_SHIFT=12;
     static constexpr size_t SLOTS=size_t{1}<<17;
 private:
-    static size_t slot(uint64_t chunk) noexcept {return size_t((chunk^(chunk>>17))&(SLOTS-1));}
+    static size_t slot(uint64_t page) noexcept {return size_t((page^(page>>17))&(SLOTS-1));}
     std::unique_ptr<std::atomic<uint64_t>[]> m_slots;
-    Query m_query;
+    Probe m_probe;
     std::atomic<uint64_t> m_queries{};
 };
 

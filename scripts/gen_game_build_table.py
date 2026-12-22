@@ -37,7 +37,10 @@ from port_rvas import BuildMap  # noqa: E402
 
 WINDOW = 96
 # Modules that compare more than WINDOW bytes of code: reference RVA -> bytes to verify.
-WINDOWS = {0x2079230: 544}  # NativePoolReleaseBytes.h: the whole 535-byte pool release function
+WINDOWS = {
+    0x2079230: 544,  # NativePoolReleaseBytes.h: the whole 535-byte pool release function
+    0x208D790: 205,  # VrFrameGeneration.h: full Video.UseFrameGeneration getter
+}
 SIGNATURE_MAX = 64
 
 # Literals that are Retail.dll RVAs (everything else in mod/src is a Retail.exe RVA).

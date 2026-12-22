@@ -193,7 +193,8 @@ doesn't change them.
 - **Quality:** high preset, DLSS Quality. It'll probably be a slideshow anyway, so it may as well
   be a pretty one. The game is CPU-bound: dropping to Low only took a mission from about 26 to 29
   fps on my 4090.
-- **Frame Generation:** off.
+- **Frame Generation:** leave it however you like. The mod keeps it off in VR (since 1.0.5) and doesn't
+  touch your saved setting.
 - **Smaller monitor:** each eye renders at your monitor's resolution, so 1080p looks soft. Turn on
   DSR (NVIDIA) or VSR (AMD) and set the Windows desktop to 3840x2160, no higher.
 

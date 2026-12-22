@@ -10,6 +10,7 @@ static void dxgi_capture_route_log(const char* name,unsigned depth,uintptr_t cal
 #include "ModLog.h"
 #include "GpuSignatureProbe.h"
 #include "EngineOutputSize.h"
+#include "VrFrameGeneration.h"
 
 namespace
 {
@@ -69,6 +70,10 @@ namespace
         }
 
         // Must precede the game's device: the swap chain is created a few seconds after start.
+        if (vr_frame_generation::requested(environment("SM2VR_ORDINARY_HEADSET"),
+                                           environment("SM2VR_OPENXR"), environment("SM2VR_OPENVR"))) {
+            vr_frame_generation::install();
+        }
         engine_output_size::Hook::get().install_from_environment();
 
         // Let the game create its own device and swap chain before the framework probes D3D12.

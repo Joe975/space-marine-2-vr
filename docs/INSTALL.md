@@ -27,8 +27,9 @@ problems. Developers building from source: [DEVELOPING.md](DEVELOPING.md).
   NVIDIA cards can try TAA. That's new, and it has only been tested on the 4090, so nobody knows yet
   how it runs on those cards. FSR doesn't work: the headset shows the flat game until you pick DLSS
   or TAA, and then 3D returns without a restart.
-  The mod doesn't change your graphics settings, so set them before you play. Turn Frame Generation
-  off. Each eye renders at your monitor's resolution, so a 1080p monitor gives 1080 rows per eye
+  The mod doesn't change your graphics settings, so set them before you play. Frame
+  Generation is the exception: since 1.0.5 the mod keeps it off in VR, whatever the menu says, and
+  leaves your saved setting alone. Each eye renders at your monitor's resolution, so a 1080p monitor gives 1080 rows per eye
   against the 2240 an Index shows at SteamVR's 100%: soft, whichever DLSS mode you pick. For a
   sharper image on a smaller monitor, turn on DSR (NVIDIA) or VSR (AMD) in your graphics driver and
   set your Windows desktop to 3840x2160 before you start. Go no higher: above 4096x2160 the headset

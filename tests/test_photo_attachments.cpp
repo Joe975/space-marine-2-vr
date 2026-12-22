@@ -1,4 +1,6 @@
 #include "NativePhotoAttachments.h"
+#include <chrono>
+#include <future>
 #include <iostream>
 #include <map>
 #include <stdexcept>
@@ -22,12 +24,14 @@ int main(){try{
     auto identity=vr_camera::IDENTITY;put(entity+0x98,identity);put(instance+0x340,identity);
     pointer(entity+0x20,tracker);pointer(tracker,table);pointer(table+0x48,0x71000);put(tracker+0xd8,uint64_t(owner.instance)|(uint64_t(2)<<48));
     put(owner.instance+0xa8,int32_t(3));pointer(owner.instance+0xc0,worlds);put(worlds+2*sizeof(Matrix),identity);
-    const auto identify_actor=[&]{return identify(owner,actor,0x70000,0x71000,read);};
-    const auto binding=identify_actor();require(binding&&binding->bone==2&&binding->instance==instance&&reads<64,"actual bone tracker proves a separate visual instance belongs to the exact Marine");
+    // Every identify() below also checks the lock-free prefilter: it must pass whatever identify() accepts.
+    const auto attached=[&]{return maybe_attached(owner,actor,0x70000,0x71000,read);};
+    const auto identify_actor=[&]{const auto result=identify(owner,actor,0x70000,0x71000,read);require(!result||attached(),"the prefilter passes every actor identify accepts");return result;};
+    const auto binding=identify_actor();require(binding&&binding->bone==2&&binding->instance==instance&&reads<72,"actual bone tracker proves a separate visual instance belongs to the exact Marine");
     bool switched{};const Read replaced=[&](uintptr_t address,void* out,size_t size){const bool ok=read(address,out,size);if(address==instance+0x340&&!switched){switched=true;pointer(actor+0x38,0x1b000);}return ok;};
     require(!identify(owner,actor,0x70000,0x71000,replaced),"mid-read actor replacement rejects an otherwise valid attachment snapshot");pointer(actor+0x38,entity);
     require(!identify(owner,owner.actor,0x70000,0x71000,read),"the Marine itself is not an attachment");
-    put(tracker+0xd8,uint64_t(0x1b000)|(uint64_t(2)<<48));require(!identify_actor(),"a neighbouring NPC's attachment never qualifies");put(tracker+0xd8,uint64_t(owner.instance)|(uint64_t(2)<<48));
+    put(tracker+0xd8,uint64_t(0x1b000)|(uint64_t(2)<<48));require(!identify_actor(),"a neighbouring NPC's attachment never qualifies");require(!attached(),"the prefilter turns away a neighbour's attachment");put(tracker+0xd8,uint64_t(owner.instance)|(uint64_t(2)<<48));
     put(owner.instance+0xa8,int32_t(2));require(!identify_actor(),"bone outside native capacity refuses");put(owner.instance+0xa8,int32_t(3));
     pointer(instance+0x58,0x1b000);require(!identify_actor(),"recycled child geometry refuses");pointer(instance+0x58,props);
     pointer(owner.actor+0xd8,0x1b000);require(!identify_actor(),"replaced Marine refuses");pointer(owner.actor+0xd8,owner.instance);
@@ -35,8 +39,28 @@ int main(){try{
     // One SceneTransform parent before the bone tracker, as weapon helpers use.
     pointer(entity+0x20,0x1b000);pointer(0x1b000,0x1c000);pointer(0x1c000+0x48,0x70000);pointer(0x1b000+0xd0,0x1c100);pointer(0x1c100,0x1b200);pointer(0x1b200+0x20,tracker);
     require(identify_actor()&&identify_actor()->links.size()==2,"verified scene parent chains reach the owned bone");
-    pointer(0x1c100,entity);require(!identify_actor(),"cycles refuse within the fixed parent walk bound");
+    pointer(0x1c100,entity);require(!identify_actor(),"cycles refuse within the fixed parent walk bound");require(!attached(),"the prefilter's parent walk is bounded too");
     pointer(0x1c100,0x1b200);pointer(0x1c000+0x48,0x72000);require(!identify_actor(),"unknown tracker methods do not establish ownership");
+    {   // The hook runs on every job worker for every actor: one that isn't attached must cost no exact
+        // (system call) read and must not wait for a worker that is identifying another actor.
+        Candidates candidates;unsigned exact_reads{};
+        const Read exact=[&](uintptr_t address,void* out,size_t size){++exact_reads;return read(address,out,size);};
+        candidates.observe(actor,0x70000,0x71000,read,exact);require(exact_reads==0,"without an owner nothing is read exactly");
+        candidates.owner(owner);candidates.observe(actor,0x70000,0x71000,read,exact);
+        require(exact_reads==0&&candidates.actors(owner).empty(),"an unattached actor makes no exact read and is not kept");
+        pointer(0x1c000+0x48,0x70000);std::future<void> other;bool waited=true;
+        const auto absent=[](uintptr_t,void*,size_t){return false;};
+        const Read during=[&](uintptr_t address,void* out,size_t size){
+            if(!other.valid()){other=std::async(std::launch::async,[&]{candidates.observe(0x90000,0x70000,0x71000,absent,exact);});waited=other.wait_for(std::chrono::seconds(5))!=std::future_status::ready;}
+            return read(address,out,size);};
+        candidates.observe(actor,0x70000,0x71000,read,during);
+        require(other.valid()&&!waited,"another worker's unattached actor does not wait for an identification");
+        require(candidates.actors(owner)==std::vector<uintptr_t>{actor},"an attached actor is kept");
+        candidates.observe(actor,0x70000,0x71000,read,exact);require(exact_reads==0&&candidates.actors(owner).size()==1,"a kept actor is not identified again");
+        auto next=owner;next.instance+=0x10;require(candidates.actors(next).empty(),"another owner sees no candidates");
+        candidates.owner(next);require(candidates.actors(owner).empty()&&candidates.actors(next).empty(),"a new owner starts empty");
+        pointer(0x1c000+0x48,0x72000);
+    }
     for(const std::string mode:{"commit","stale","partial","throw","poison"}){
         std::vector<Binding> bindings{*binding,*binding};bindings[1].instance+=0x100;bindings[1].bone=1;
         std::map<uintptr_t,Matrix> roots{{bindings[0].instance,identity},{bindings[1].instance,identity}};

@@ -6,6 +6,7 @@ and exploring its scale. Large battles are slow even on an RTX 4090.
 Version 1.0.0 includes two-hand firearm grabs, left-handed controls and a higher parry floor.
 Version 1.0.1 supports the game's patch 16.0 (27 November 2026) and changes nothing else.
 Version 1.0.2 supports patch 16.1 (9 December 2026). Play is unchanged.
+Version 1.0.5 is faster in some heavy scenes and keeps Frame Generation off in VR.
 It remains a rough alpha: the version number starts
 the release sequence and does not mean the campaign or every control has been tested.
 

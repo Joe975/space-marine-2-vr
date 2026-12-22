@@ -31,7 +31,8 @@ You need
   driver and set your Windows desktop to 3840x2160 before you start. Go no higher: above
   4096x2160 the headset shows the flat game. Changing resolution during a session also
   flattens the headset until you restart the game.
-  Turn Frame Generation off. Native render resolution costs about a fifth of the frame rate. The DLSS mode you pick hardly matters (the game is CPU-bound); Quality
+  Frame Generation stays off in VR, whatever the menu says; your saved setting isn't changed.
+  Native render resolution costs about a fifth of the frame rate. The DLSS mode you pick hardly matters (the game is CPU-bound); Quality
   looks best for the same frame rate. High graphics settings are worth it: going up from
   Low cost about a tenth of the frame rate in a mission on the 4090.
 

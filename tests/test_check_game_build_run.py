@@ -56,6 +56,12 @@ class CheckRunTest(unittest.TestCase):
                      "no a hook refused the build"):
             self.assertIn(name, failed)
 
+    def test_refused_light_cull_is_reported(self):
+        line = "[13:16:16.244] [I] [tid:3] RightEyeLightCull: installed={} mode=shared right_eye_lights=0"
+        for installed, expected in (("true", True), ("false", False)):
+            results = dict(c.check(GOOD + [line.format(installed)], stereo=True))
+            self.assertEqual(results["right-eye light cull"], expected)
+
     def test_flat_fallback_is_not_stereo(self):
         lines = [l for l in GOOD if "OrdinaryHeadset" not in l] + FLAT_FALLBACK
         failed = {n for n, ok in c.check(lines, stereo=True) if not ok}

@@ -2,8 +2,10 @@
 #include "VrPoseEditor.h"
 #include "GameBuild.h"
 #include "NativeArmPoseInvalidation.h"
+#include "NativeMemory.h"
 #include <Windows.h>
 #include <MinHook.h>
+#include <atomic>
 #include <mutex>
 
 // Frozen visual children are separate native instances. Ownership comes from
@@ -57,6 +59,45 @@ inline std::optional<Binding> identify(const Owner& owner,uintptr_t actor,uintpt
     }
     return {};
 }
+// The part of identify() that turns away nearly every actor in a level: does its scene parent chain
+// end at a bone of the owner's instance? True for everything identify() accepts; a true answer still
+// needs identify(). No lock and no allocation, so the actor-update hook can ask it on every worker.
+template<class Reader> bool maybe_attached(const Owner& owner,uintptr_t actor,uintptr_t scene_method,uintptr_t bone_method,const Reader& read){
+    const auto get=[&](uintptr_t p,auto& value){return p>=0x10000&&p<0x800000000000&&read(p,&value,sizeof(value));};
+    uintptr_t scene{};if(!owner.actor||actor==owner.actor||!get(actor+0x38,scene)||!scene)return false;
+    for(size_t depth=0;depth<12;++depth){
+        uintptr_t tracker{},table{},method{},wrapper{};
+        if(scene==owner.entity||!get(scene+0x20,tracker)||!tracker||!get(tracker,table)||!table||!get(table+0x48,method))return false;
+        if(method==bone_method){uint64_t handle{};return get(tracker+0xd8,handle)&&(handle&0xffffffffffffULL)==owner.instance&&int16_t(handle>>48)>=0;}
+        if(method!=scene_method||!get(tracker+0xd0,wrapper)||!wrapper||!get(wrapper,scene)||!scene)return false;
+    }
+    return false;
+}
+// Actors seen attached to the owner. The engine updates actors in parallel on every job worker, so
+// observe() must not make them queue: only an actor that passes maybe_attached() takes the lock.
+// Until 22 Dec 2026 every update ran identify() under it (docs/PERF_WORKER_HOOKS_2026-12-22.md).
+class Candidates {
+public:
+    static constexpr size_t LIMIT=64;
+    void owner(const Owner& value){
+        std::lock_guard lock{m_mutex};if(value==m_owner)return;
+        m_owner=value;m_actors.clear();
+        m_actor.store(value.actor,std::memory_order_relaxed);m_entity.store(value.entity,std::memory_order_relaxed);m_instance.store(value.instance,std::memory_order_relaxed);
+    }
+    template<class Fast> void observe(uintptr_t actor,uintptr_t scene_method,uintptr_t bone_method,const Fast& fast,const Read& exact){
+        // A torn owner (replaced between these loads) can only cost this one update; the check under
+        // the lock uses the real owner, and the actor is seen again on its next update.
+        const Owner now{m_actor.load(std::memory_order_relaxed),m_entity.load(std::memory_order_relaxed),m_instance.load(std::memory_order_relaxed)};
+        if(!maybe_attached(now,actor,scene_method,bone_method,fast))return;
+        std::lock_guard lock{m_mutex};
+        if(m_actors.size()>=LIMIT||std::ranges::find(m_actors,actor)!=m_actors.end())return;
+        if(identify(m_owner,actor,scene_method,bone_method,exact))m_actors.push_back(actor);
+    }
+    std::vector<uintptr_t> actors(const Owner& value){std::lock_guard lock{m_mutex};return value==m_owner?m_actors:std::vector<uintptr_t>{};}
+private:
+    std::mutex m_mutex;Owner m_owner;std::vector<uintptr_t> m_actors;
+    std::atomic<uintptr_t> m_actor{},m_entity{},m_instance{};
+};
 inline bool same(const Binding& a,const Binding& b){return a.owner==b.owner&&a.actor==b.actor&&a.entity==b.entity&&a.instance==b.instance&&a.properties==b.properties&&
     a.bone==b.bone&&a.links==b.links&&a.entity_world==b.entity_world;}
 struct Result {bool committed{},poisoned{};size_t changed{};};
@@ -90,7 +131,9 @@ public:
     struct Failure {uintptr_t actor{};vr_camera::Matrix desired{},copied{},evaluated{},entity{},entity_guard{};std::string status;};
     static NativePhotoAttachments& get(){static auto* value=new NativePhotoAttachments;return *value;}
     static bool read(uintptr_t p,void* out,size_t size){SIZE_T n{};return ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(p),out,size,&n)&&n==size;}
-    void owner(const Owner& owner){std::lock_guard lock{m_mutex};if(owner!=m_owner){m_owner=owner;m_candidates.clear();}}
+    // No system call once a page is known readable; a fault answers false.
+    static bool fast_read(uintptr_t p,void* out,size_t size){return native_memory::detail::ensure_readable(p,size)&&native_memory::detail::seh_memcpy(p,out,size);}
+    void owner(const Owner& owner){m_candidates.owner(owner);}
     bool configure(HMODULE game){
         auto* base=reinterpret_cast<uint8_t*>(game);if(!base)return false;
         const auto* dos=reinterpret_cast<IMAGE_DOS_HEADER*>(base);const auto* nt=reinterpret_cast<IMAGE_NT_HEADERS64*>(base+dos->e_lfanew);const auto stamp=nt->FileHeader.TimeDateStamp;
@@ -109,9 +152,8 @@ public:
         if(MH_EnableHook(base+site)==MH_OK)return true;MH_RemoveHook(base+site);m_update=nullptr;return false;
     }
     std::vector<Binding> capture(const Owner& owner){
-        std::lock_guard lock{m_mutex};std::vector<Binding> result;
-        if(owner!=m_owner)return result;
-        for(const auto actor:m_candidates)if(auto b=vr_photo_attachment::identify(owner,actor,m_scene_method,m_bone_method,read))result.push_back(*b);
+        std::vector<Binding> result;
+        for(const auto actor:m_candidates.actors(owner))if(auto b=vr_photo_attachment::identify(owner,actor,m_scene_method,m_bone_method,read))result.push_back(*b);
         return result;
     }
     bool current(const Binding& binding,const vr_camera::Matrix& expected){
@@ -145,14 +187,15 @@ public:
     }
 private:
     void observe(uintptr_t actor){
-        std::lock_guard lock{m_mutex};if(!m_owner.actor||actor==m_owner.actor||std::ranges::find(m_candidates,actor)!=m_candidates.end())return;
-        if(vr_photo_attachment::identify(m_owner,actor,m_scene_method,m_bone_method,read)&&std::ranges::find(m_candidates,actor)==m_candidates.end()&&m_candidates.size()<64)m_candidates.push_back(actor);
+        static const vr_photo_attachment::Read exact=&read;
+        m_candidates.observe(actor,m_scene_method,m_bone_method,&fast_read,exact);
     }
     static void hook(void* actor,void* arguments){auto& self=get();self.m_update(actor,arguments);const auto error=GetLastError();try{self.observe(reinterpret_cast<uintptr_t>(actor));}catch(...){}SetLastError(error);}
     using Update=void(*)(void*,void*);Update m_update{};
     using SetWorld=void(*)(uintptr_t,const float*,uint32_t);SetWorld m_set_world{};
     std::function<vr_arm_cache::Receipt(uintptr_t)> m_evaluate;
-    std::mutex m_mutex;Owner m_owner;std::vector<uintptr_t> m_candidates;uintptr_t m_scene_method{},m_bone_method{};
+    vr_photo_attachment::Candidates m_candidates;
+    std::mutex m_mutex;uintptr_t m_scene_method{},m_bone_method{};
     std::string m_status;
     std::optional<Failure> m_failure;
 };

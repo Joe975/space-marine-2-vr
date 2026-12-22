@@ -213,7 +213,7 @@ std::optional<std::string> Sm2Probe::on_initialize()
             spdlog::info("HiddenAreaMask: configured={} mode={} control={}",m_hidden_area_mask_configured,GpuHiddenAreaMask::name(ham_mode),path_text(ham_path));
         }
     }
-    {   // Live NativeMemory rpm/cached bisect control (NativeMemory.h). Default: rpm (master behavior).
+    {   // Live NativeMemory rpm/cached control (NativeMemory.h). Default: cached.
         const auto nm_path=opt_in_control::path(L"SM2VR_NATIVE_MEMORY_CONTROL");
         char nm_mode[32]{};const auto nm_len=GetEnvironmentVariableA("SM2VR_NATIVE_MEMORY_MODE",nm_mode,sizeof nm_mode);
         if(nm_len && nm_len<sizeof nm_mode){
@@ -1202,10 +1202,10 @@ void Sm2Probe::on_present()
                     while(!line.empty() && (line.back()=='\r'||line.back()=='\n'||line.back()==' '||line.back()=='\t'))line.pop_back();
                     if(line=="cached" || line=="1"){ native_memory::clear_page_cache(); native_memory::set_use_page_cache(true); }
                     else if(line=="rpm" || line=="0"){ native_memory::set_use_page_cache(false); }
-                    spdlog::info("NativeMemory: mode={} calls={} rpm={} hits={} vq_misses={} seh_faults={}",
+                    spdlog::info("NativeMemory: mode={} calls={} rpm={} hits={} page_probes={} seh_faults={}",
                         native_memory::use_page_cache()?"cached":"rpm", native_memory::calls().load(),
                         native_memory::rpm_calls().load(), native_memory::cache_hits().load(),
-                        native_memory::vq_misses().load(), native_memory::seh_faults().load());
+                        native_memory::page_probes().load(), native_memory::seh_faults().load());
                 }
             }
         }
@@ -2503,6 +2503,8 @@ void Sm2Probe::capture_ordinary_pair(bool after_dispatch)
                 m_ordinary_recovery_flags=flags;}
             const auto shading=NativeOrdinaryShadingControl::get().stats();spdlog::info("OrdinaryShading: mask={} ssr={} ssao={} screen_shadows={}",shading[0],shading[1],shading[2],shading[3]);
             const auto light=NativeOrdinaryLightVisibility::get().stats();spdlog::info("OrdinaryLightVisibility: jobs={} left={} right={}",light[0],light[1],light[2]);
+            {const auto& cull=NativeOrdinaryLightCull::get();const auto c=cull.stats();
+                spdlog::info("RightEyeLightCull: installed={} mode={} right_eye_lights={} hidden_from_left={} skipped={} right_only_visible={}",cull.installed(),cull.enabled()?"shared":"native",c[0],c[1],c[2],c[3]);}
             {const auto& ls=NativeOrdinaryLightSection::get();const auto c=ls.stats();
                 spdlog::info("LightSection: installed={} mode={} calls={} site_calls={} slot0={} slot1={} swapped={}",ls.installed(),ls.mode()==NativeOrdinaryLightSection::Mode::slot?"slot":"native",c[0],c[1],c[2],c[3],c[4]);}
             if(NativeOcclusionHarvestOnce::get().installed()){const auto h=NativeOcclusionHarvestOnce::get().stats();

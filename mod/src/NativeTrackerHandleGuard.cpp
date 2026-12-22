@@ -4,15 +4,10 @@
 #include <algorithm>
 #include <cstring>
 
-ReadablePages::ReadablePages(Query query):m_slots(std::make_unique<std::atomic<uint64_t>[]>(SLOTS)),m_query(query) {}
+ReadablePages::ReadablePages(Probe probe):m_slots(std::make_unique<std::atomic<uint64_t>[]>(SLOTS)),m_probe(probe) {}
 
 void ReadablePages::clear() noexcept {
     for(size_t i=0;i<SLOTS;++i) m_slots[i].store(0,std::memory_order_relaxed);
-}
-
-bool ReadablePages::readable_protection(const MEMORY_BASIC_INFORMATION& memory) noexcept {
-    constexpr DWORD READ=PAGE_READONLY|PAGE_READWRITE|PAGE_WRITECOPY|PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY;
-    return memory.State==MEM_COMMIT && (memory.Protect&READ) && !(memory.Protect&(PAGE_GUARD|PAGE_NOACCESS));
 }
 
 bool ReadablePages::readable(uintptr_t address,size_t size) noexcept {
@@ -20,21 +15,13 @@ bool ReadablePages::readable(uintptr_t address,size_t size) noexcept {
     // User-mode x64 addresses stay below 2^47; anything else (including wrap) faults.
     constexpr uintptr_t LIMIT=uintptr_t{1}<<47;
     if(!address || address>=LIMIT || size>LIMIT-address) return false;
-    const uintptr_t end=address+size;
-    uintptr_t current=address;
-    while(current<end) {
-        const uint64_t chunk=current>>CHUNK_SHIFT;
-        const uintptr_t chunk_end=uintptr_t(chunk+1)<<CHUNK_SHIFT;
-        auto& entry=m_slots[slot(chunk)];
-        if(entry.load(std::memory_order_relaxed)==chunk+1) {current=chunk_end;continue;}
-        MEMORY_BASIC_INFORMATION memory{};
+    const uint64_t last=(address+size-1)>>PAGE_SHIFT;
+    for(uint64_t page=address>>PAGE_SHIFT;page<=last;++page) {
+        auto& entry=m_slots[slot(page)];
+        if(entry.load(std::memory_order_relaxed)==page+1) continue;
         m_queries.fetch_add(1,std::memory_order_relaxed);
-        if(m_query(reinterpret_cast<LPCVOID>(current),&memory,sizeof(memory))!=sizeof(memory) || !readable_protection(memory)) return false;
-        const auto base=reinterpret_cast<uintptr_t>(memory.BaseAddress);
-        const auto region_end=base+memory.RegionSize;
-        if(region_end<=current) return false;
-        if(base<=(uintptr_t(chunk)<<CHUNK_SHIFT) && region_end>=chunk_end) entry.store(chunk+1,std::memory_order_relaxed);
-        current=region_end; // All of [current, region_end) is readable; continue past it.
+        if(!m_probe(uintptr_t(page)<<PAGE_SHIFT)) return false;
+        entry.store(page+1,std::memory_order_relaxed);
     }
     return true;
 }

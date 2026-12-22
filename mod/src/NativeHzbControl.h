@@ -50,6 +50,8 @@ public:
         MH_RemoveHook(reinterpret_cast<void*>(base+target));m_native=nullptr;return false;
     }
     Stats stats()const{return {m_calls.load(),m_second_eye.load(),m_checked.load(),m_inherited.load(),m_lwi_changes.load(),m_wide_gap.load(),m_mode.load(),m_lwi_on,m_edge.load()};}
+    // The right eye may skip what the left eye found hidden: a sharing mode, and the eyes close together.
+    static bool right_inherits(){auto& self=get();return self.m_native && native_hzb_culling::objects_inherit(self.m_mode.load(std::memory_order_relaxed)) && self.m_share.load(std::memory_order_relaxed);}
 private:
     static void on_call(uintptr_t manager,uintptr_t views,uintptr_t cameras,char pass){
         using namespace native_hzb_culling;

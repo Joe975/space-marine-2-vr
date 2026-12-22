@@ -16,12 +16,16 @@ void require(bool value,const char* message) {if(!value) throw std::runtime_erro
 template<class T> void put(void* object,size_t offset,const T& value) {std::memcpy(static_cast<uint8_t*>(object)+offset,&value,sizeof(T));}
 template<class T> T get(const void* object,size_t offset) {T value{};std::memcpy(&value,static_cast<const uint8_t*>(object)+offset,sizeof(T));return value;}
 constexpr uint64_t SENTINEL=0xffff000000000000ull;
-constexpr size_t CHUNK=size_t{1}<<ReadablePages::CHUNK_SHIFT;
+constexpr size_t CHUNK=0x10000; // VirtualAlloc granularity.
 uint64_t g_sentinel=SENTINEL;
 
+bool readable_protection(const MEMORY_BASIC_INFORMATION& m) {
+    constexpr DWORD READ=PAGE_READONLY|PAGE_READWRITE|PAGE_WRITECOPY|PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY;
+    return m.State==MEM_COMMIT && (m.Protect&READ) && !(m.Protect&(PAGE_GUARD|PAGE_NOACCESS));
+}
 bool would_fault(uintptr_t address,size_t size) {
     MEMORY_BASIC_INFORMATION m{};
-    return !VirtualQuery(reinterpret_cast<LPCVOID>(address),&m,sizeof(m)) || !ReadablePages::readable_protection(m) ||
+    return !VirtualQuery(reinterpret_cast<LPCVOID>(address),&m,sizeof(m)) || !readable_protection(m) ||
         reinterpret_cast<uintptr_t>(m.BaseAddress)+m.RegionSize<address+size;
 }
 
@@ -67,7 +71,7 @@ void pages() {
     ReadablePages cache;
     require(cache.readable(region.address(CHUNK),8),"committed read/write memory is readable");
     const auto first=cache.queries();
-    require(cache.readable(region.address(CHUNK+0x100),0x40) && cache.queries()==first,"a cached chunk answers without a system call");
+    require(cache.readable(region.address(CHUNK+0x100),0x40) && cache.queries()==first,"a cached page answers without a system call");
     require(!cache.readable(region.address(0),8),"reserved, uncommitted memory is not readable");
     require(!cache.readable(region.address(2*CHUNK-4),8),"a range running from committed into reserved memory is not readable");
     require(!cache.readable(0,8) && !cache.readable(uintptr_t{1}<<47,8) && !cache.readable(UINTPTR_MAX-3,8),"null, kernel-half and wrapping ranges are not readable");
@@ -79,8 +83,23 @@ void pages() {
     require(VirtualProtect(split.base+CHUNK,0x1000,PAGE_READONLY|PAGE_GUARD,&old),"guard page");
     ReadablePages fresh;
     require(!fresh.readable(split.address(CHUNK),8),"guard pages are not readable (reading them would raise)");
+    MEMORY_BASIC_INFORMATION guarded{};
+    require(VirtualQuery(split.base+CHUNK,&guarded,sizeof(guarded)) && (guarded.Protect&PAGE_GUARD),"asking about a guard page leaves the guard in place");
     require(VirtualProtect(split.base+CHUNK,0x1000,PAGE_NOACCESS,&old) && !fresh.readable(split.address(CHUNK),1),"no-access pages are not readable");
     require(fresh.readable(split.address(0),8),"the unprotected first half stays readable");
+    // Pages are cached one by one, whatever region they lie in; their neighbours are not.
+    Memory partial(CHUNK,MEM_RESERVE,PAGE_NOACCESS);require(partial.base,"partial fixture");
+    require(VirtualAlloc(partial.base+0x3000,0x2000,MEM_COMMIT,PAGE_READWRITE)!=nullptr,"commit two pages of a chunk");
+    ReadablePages paged;
+    require(paged.readable(partial.address(0x3ff0),0x20) && paged.queries()==2,"each new page costs one probe");
+    for(int i=0;i<100;++i) require(paged.readable(partial.address(0x3000+i*8),8) && paged.readable(partial.address(0x4000+i*8),8),"cached pages stay readable");
+    require(paged.queries()==2,"repeat reads make no system call");
+    require(!paged.readable(partial.address(0x4ffc),8) && !paged.readable(partial.address(0x2ff8),8),"pages beside a cached page are still checked");
+    const auto refused=paged.queries();
+    require(!paged.readable(partial.address(0x2ff8),8) && paged.queries()==refused+1,"a refusal is never cached");
+    require(VirtualAlloc(partial.base+0x2000,0x1000,MEM_COMMIT,PAGE_READWRITE)!=nullptr && paged.readable(partial.address(0x2ff8),8),"memory committed later becomes readable");
+    paged.clear();const auto cleared=paged.queries();
+    require(paged.readable(partial.address(0x3000),8) && paged.queries()==cleared+1,"clear forgets pages too");
 }
 
 struct Scene {
