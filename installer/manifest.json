@@ -2,14 +2,14 @@
     "schema":  1,
     "channels":  {
                      "stable":  {
-                                    "version":  "1.0.4",
-                                    "url":  "https://github.com/Joe975/space-marine-2-vr/releases/download/v1.0.4/SM2VR-1.0.4.zip",
-                                    "sha256":  "6779ebae11d2a4536d82b0223f7dde4ebc4511503d8e48963d3f74834e5ae873",
-                                    "size":  18232595,
+                                    "version":  "1.0.5",
+                                    "url":  "https://github.com/Joe975/space-marine-2-vr/releases/download/v1.0.5/SM2VR-1.0.5.zip",
+                                    "sha256":  "d104f845faaecbd0eac7842731649e894b4d1b89b3a8629c320bbe56b25bb6d9",
+                                    "size":  18243001,
                                     "game_exe_timestamp":  "0x6b0f432c",
                                     "game_build_date":  "2026-12-09",
-                                    "changelog":  "Works with Space Marine 2 patch 16.1.\n\n**Diagnostic logging for flatscreen fallback issues.** The mod now records the exact stereo blocker whenever the headset drops to a flat screen and summarizes those episodes in crash reports. For stubborn issues, tick **Diagnostic logging** in the launcher before clicking Play, then click **Make crash report** afterwards to zip up the logs.\n\n**Fixes for heavy scenes and weapon swaps.**\n- Keeps wrist weapon aim and crosshair steering active during heavy slowdowns instead of dropping back to head aim.\n- Prevents brief heavy frames (100-250 ms) from kicking the headset out to flatscreen fallback while keeping menus, loading screens, and tracking loss fail-closed.\n- Reduces the gun getting stuck in the left hand after hip weapon swaps during melee (intentional left-hand pistol stays intact).\n- Internal mod hot-path CPU reductions.\n\nDownload `SM2VR-1.0.4.zip`, extract it outside the game folder and run `SM2VR.cmd`. If you already use the launcher, click **Check for updates**.\n",
-                                    "published_utc":  "2026-12-20T21:13:54.3071861Z"
+                                    "changelog":  "Works with Space Marine 2 patch 16.1.\n\n**Faster in some heavy scenes.** The mod was making the game\u0027s worker threads queue up one at a time whenever a lot of characters and objects were moving. On the Avarax cargo elevator that held my 4090 and 7700X to about 18 frames a second. It\u0027s now 26 to 30 on the same ride. I\u0027ve only measured Avarax, so I don\u0027t know how much other levels gain.\n\n**Two smaller speed-ups.** The mod reads game memory more cheaply (3 to 5% at the Avarax checkpoint). It also checks lights that look hidden from the right eye every eighth frame instead of every frame, which gave 10% looking one way at that checkpoint and nothing in the other three directions. A light coming out from behind something may show up a few frames late.\n\n**Frame Generation stays off in VR.** If it was on in the game\u0027s settings, the headset could get stuck on the flat view. The mod now keeps it off while you\u0027re in VR and leaves your saved setting alone, so you don\u0027t need to change it first. The video menu still shows your saved choice. I\u0027ve checked this on an Index through SteamVR, not over Quest Link.\n\nThese were tested with scripted runs, not a full playthrough. If lights pop in late or anything looks different between your eyes, please open an issue.\n\nDownload `SM2VR-1.0.5.zip`, extract it outside the game folder and run `SM2VR.cmd`. If you already use the launcher, click **Check for updates**.",
+                                    "published_utc":  "2026-12-22T05:46:52.8850964Z"
                                 }
                  }
 }
