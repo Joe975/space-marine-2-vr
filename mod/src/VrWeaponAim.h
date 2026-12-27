@@ -1,6 +1,7 @@
 #pragma once
 #include "VrArmPose.h"
 #include "VrHandedness.h"
+#include "VrWeaponSlots.h"
 #include <chrono>
 #include <cstdint>
 #include <mutex>
@@ -154,6 +155,37 @@ inline float turn_degrees(const vr_arm::Matrix& a,const vr_arm::Matrix& b) {
     }
     return std::acos(std::clamp((trace-1)/2,-1.f,1.f))*57.2957795f;
 }
+// Reject a transient socket pose on draw. A heavy can slide on the supporting
+// hand, so it must never learn a correction from that motion.
+struct FitGuard {
+    using Matrix=vr_arm::Matrix;
+    using Time=std::chrono::steady_clock::time_point;
+    std::array<std::optional<Matrix>,2> trusted{};
+    std::optional<Grip> sampling;
+    Matrix candidate{};
+    Time since{},last{};
+    unsigned samples{};
+    Matrix resolve(Grip grip,bool seated,const Matrix& retained,const Matrix& observed,float units,Time now) {
+        if(grip==Grip::two_handed) {sampling.reset();return retained;}
+        auto& fit=trusted[hand_of(grip)];
+        if(!seated || !vr_camera::rigid(observed)) sampling.reset();
+        else {
+            const auto distance=[&](const Matrix& a,const Matrix& b){
+                return vr_arm::length(vr_arm::sub(vr_arm::position(a),vr_arm::position(b)))/units;
+            };
+            if(sampling!=grip || now<last || now-last>std::chrono::milliseconds(100) ||
+               distance(candidate,observed)>.015f || turn_degrees(candidate,observed)>5) {
+                sampling=grip;candidate=observed;since=now;samples=0;
+            }
+            last=now;
+            // Let a sustained new socket replace an old fit (e.g. a new loadout).
+            const auto hold=std::chrono::milliseconds(fit?750:200);
+            if(++samples>=6 && now-since>=hold &&
+               (!fit || distance(*fit,candidate)>.06f || turn_degrees(*fit,candidate)>25)) fit=candidate;
+        }
+        return fit.value_or(retained);
+    }
+};
 inline std::optional<Grip> read_grip(const vr_arm::Matrix& gun,const vr_arm::Matrix& left_socket,const vr_arm::Matrix& right_socket,float units_per_metre) {
     const auto distance=[](const vr_arm::Matrix& a,const vr_arm::Matrix& b){return vr_arm::length(vr_arm::sub(vr_arm::position(a),vr_arm::position(b)));};
     const float socket=SOCKET_METRES*units_per_metre; // ("near" is a Windows macro)
@@ -190,6 +222,21 @@ inline std::optional<Grip> read_grip(const vr_arm::Matrix& gun,const vr_arm::Mat
 // lands the primary in the right hand at once (draws()). Each press settles at most one change
 // (spent), so the drawn primary's own left readings in the same window are refused.
 //
+// Two ways the draw rule misses the primary (docs/WEAPON_AIMING.md, 24 Dec):
+//  - A swap within SWING_NEAR of a swing: the melee stance has the primary on GUN_L from the start, so
+//    it never leaves the sockets (31 Oct 18:51:53, stuck for 10 s). The press is trusted instead: the
+//    primary lands SWING_LAND after it (swing_lands()). A swap the game ignored then holds the pistol in
+//    the right hand until the next swap; seen once in the traces, in a parry, so a parry is no swing here.
+//  - No swap at all: the game goes back to the primary by itself (31 Oct, before 20:56:21). Firing tells
+//    them apart: the pistol stays on GUN_L while it fires (off it 0.11 s at most in 13 playtest traces),
+//    a primary leaves both sockets. Off both for FIRE_OFF while the native fire is held lands the
+//    primary (fire_lands()).
+//
+// All of the above guesses from the bones, and only runs while the weapon slots are unknown. slots()
+// gives the weapon the game has selected (VrWeaponSlots.h): held for SLOT_HOLD it decides pistol or
+// primary, and the bones only tell one primary grip from the other. A swap the game answers late then
+// changes hands when the weapon does (24 Dec: 1.3 s after the press).
+//
 // A draw or a new actor lands a primary with no reading, so the gun is not on GUN_R. GUN_R is not a
 // fit then: with the gun off it, it sits in the chainsword's grip, 11 cm from HANDR where the seated
 // gun is 33 cm away, 68 degrees and 27.5 cm from the gun (31 Oct 16:04 playtest, 16:12:03.957 and
@@ -209,40 +256,78 @@ public:
     // DRAW_START 1200 ms covers melee-queued hip draws (20 Dec playtest); DRAW_HOLD 350 ms stays above 200 ms non-draw blips.
     static constexpr auto DRAW_START=std::chrono::milliseconds(1200),DRAW_HOLD=std::chrono::milliseconds(350);
     static constexpr auto PRESS_GAP=std::chrono::milliseconds(100); // weapon_switch() is polled while D-pad down is held.
+    static constexpr auto SWING_NEAR=std::chrono::milliseconds(1000),SWING_LAND=DRAW_HOLD;
+    // fire() is polled once a frame: FIRE_GAP covers slow frames, FIRE_FRAMES keeps one long frame from counting as FIRE_OFF.
+    static constexpr auto FIRE_OFF=std::chrono::milliseconds(200),FIRE_GAP=std::chrono::milliseconds(250);
+    static constexpr unsigned FIRE_FRAMES=3;
+    static constexpr auto SLOT_HOLD=std::chrono::milliseconds(100); // Swaps pass 66-76 ms with both guns put away.
     std::optional<Grip> update(std::optional<Grip> reading,Clock::time_point now) {
+        if(m_slots==Held::unsure) {
+            // Both stowed or both out. No ownership, seat or fit evidence during the transition.
+            m_candidate.reset();m_seat_since.reset();m_off_since.reset();m_fire_frames=0;
+            return m_current;
+        }
         const auto held=settled(reading,now);
         if(!reading || reading!=held) m_seat_since.reset();
         else if(!m_seat_since) m_seat_since=now;
         if(m_seat_since && now>=*m_seat_since && now-*m_seat_since>=HOLD) m_seated=true;
         return held;
     }
+    // The weapon the game has selected, before each update().
+    void slots(Held value,Clock::time_point now) {if(value!=m_slots || !m_slots_since) m_slots_since=now;m_slots=value;}
     // A weapon switch was requested (the native D-pad down). Polled while held: one press is one request.
     void weapon_switch(Clock::time_point now) {
-        if(!m_switch_at || now<*m_switch_at || now-*m_switch_at>PRESS_GAP) {m_request_at=now;m_request_from=m_current;m_spent=false;}
+        if(!m_switch_at || now<*m_switch_at || now-*m_switch_at>PRESS_GAP) {
+            m_request_at=now;m_request_from=m_current;m_spent=false;
+            m_request_swung=m_swing_at && now>=*m_swing_at && now-*m_swing_at<=SWING_NEAR;
+        }
         m_switch_at=now;
     }
+    // A swing went out (native RB or D-pad up). Polled while held.
+    void swing(Clock::time_point now) {m_swing_at=now;}
+    // The native fire (RT) is held. Polled while held.
+    void fire(Clock::time_point now) {if(!firing(now)) m_fire_since=now;m_fire_at=now;}
     bool switching(Clock::time_point now) const {return m_switch_at && !m_spent && now>=*m_switch_at && now-*m_switch_at<=SWITCH_WINDOW;}
-    void reset() {m_current.reset();m_candidate.reset();m_off_since.reset();m_seat_since.reset();m_seated=true;} // Weapon following restarted: the first reading is taken at once.
+    void reset() {m_current.reset();m_candidate.reset();m_off_since.reset();m_fire_at.reset();m_swing_at.reset();m_seat_since.reset();m_seated=true;} // Weapon following restarted: the first reading is taken at once.
     // A new actor (a respawn, a level load) holds the primary: its first reading is not taken at once.
     // 30 Oct playtest (battle simulator): every respawn came back with the bolter, also the two after
     // dying with the pistol out (20:34:10, 20:42:12). With the bolter on GUN_L alone most frames, a
     // first reading taken at once read left: the bolter went to the left hand and the left trigger,
     // 20:46:35-20:47:05 ("I've lost control of my gun again", 20:46:54) and 20:42:12-20:42:17. Cost: a
     // spawn holding the pistol keeps it in the right hand until the next weapon switch.
-    void new_actor() {if(m_current && !primary(*m_current)) m_current=Grip::right;m_candidate.reset();m_off_since.reset();m_seat_since.reset();m_seated=!m_current;m_spent=true;}
+    void new_actor() {if(m_current && !primary(*m_current)) m_current=Grip::right;m_candidate.reset();m_off_since.reset();m_fire_at.reset();m_swing_at.reset();m_seat_since.reset();m_seated=!m_current;m_spent=true;}
     std::optional<Grip> current() const {return m_current;}
     bool seated() const {return m_seated;}         // False while a grip that landed off its socket waits for it (above).
     uint64_t switches() const {return m_switches;} // Settled changes, for the log.
     uint64_t refused() const {return m_refused;}   // Left readings refused while a primary was held.
     uint64_t draws() const {return m_draws;}       // Primaries landed by the draw rule (pistol held, gun off both sockets).
+    uint64_t swing_lands() const {return m_swing_lands;} // Primaries landed by a swap right after a swing.
+    uint64_t fire_lands() const {return m_fire_lands;}   // Primaries landed by firing off both sockets.
+    Held slots() const {return m_slots;}
+    uint64_t slot_lands() const {return m_slot_lands;}   // Grips taken from the slots, the first included.
 private:
     std::optional<Grip> settled(std::optional<Grip> reading,Clock::time_point now) {
         if(reading) m_off_since.reset();else if(!m_off_since) m_off_since=now;
+        if(reading || !firing(now)) m_fire_frames=0;else ++m_fire_frames;
+        if(m_slots==Held::pistol || m_slots==Held::primary) {
+            const bool wanted=m_slots==Held::primary;
+            if(reading && primary(*reading)!=wanted) reading.reset();
+            if(!m_current || primary(*m_current)!=wanted) {
+                if(m_current && now-*m_slots_since<SLOT_HOLD) return m_current;
+                settle(!wanted?Grip::left:reading.value_or(Grip::right));m_seated=false;++m_slot_lands;return m_current;
+            }
+            return debounced(reading,now);
+        }
         if(!reading && drawing(now)) {
             const auto from=std::max(*m_off_since,*m_request_at);
-            if(from-*m_request_at<=DRAW_START && now-from>=DRAW_HOLD) {settle(Grip::right);m_seated=false;++m_draws;return m_current;}
+            if(from-*m_request_at<=DRAW_START && now-from>=DRAW_HOLD) return land(m_draws);
         }
+        if(from_pistol(now) && m_request_swung && now-*m_request_at>=SWING_LAND && (!reading || !primary(*reading))) return land(m_swing_lands);
+        if(m_current && !primary(*m_current) && m_fire_frames>=FIRE_FRAMES && now-std::max(*m_off_since,*m_fire_since)>=FIRE_OFF) return land(m_fire_lands);
         if(reading && !primary(*reading) && m_current && primary(*m_current) && !switching(now)) {++m_refused;m_candidate.reset();reading.reset();}
+        return debounced(reading,now);
+    }
+    std::optional<Grip> debounced(std::optional<Grip> reading,Clock::time_point now) {
         if(!reading) return m_current;
         if(!m_current || *reading==*m_current) {m_current=reading;m_candidate.reset();return m_current;}
         if(m_candidate!=reading) {m_candidate=reading;m_since=now;}
@@ -251,14 +336,21 @@ private:
         if(now>=m_since && now-m_since>=required) settle(*reading);
         return m_current;
     }
-    bool drawing(Clock::time_point now) const {
-        return switching(now) && m_off_since && m_current && !primary(*m_current) && m_request_from && !primary(*m_request_from);
+    bool drawing(Clock::time_point now) const {return m_off_since && from_pistol(now);}
+    // An unanswered swap asked for with the pistol held: it wants the primary.
+    bool from_pistol(Clock::time_point now) const {
+        return switching(now) && m_current && !primary(*m_current) && m_request_from && !primary(*m_request_from);
     }
+    bool firing(Clock::time_point now) const {return m_fire_at && now>=*m_fire_at && now-*m_fire_at<=FIRE_GAP;}
+    // The primary, landed without its reading: right hand, its fit waiting for the socket.
+    std::optional<Grip> land(uint64_t& count) {settle(Grip::right);m_seated=false;m_fire_frames=0;++count;return m_current;}
     // A change between the pistol and a primary spends the press; one primary for another (right and
     // two_handed flapping) does not. A grip settled from its reading is on its socket.
     void settle(Grip grip) {if(m_current && primary(*m_current)!=primary(grip)) m_spent=true;m_current=grip;m_candidate.reset();m_seated=true;++m_switches;}
     std::optional<Grip> m_current,m_candidate;Clock::time_point m_since{};uint64_t m_switches{},m_refused{},m_draws{};
     std::optional<Clock::time_point> m_switch_at,m_request_at,m_off_since,m_seat_since;std::optional<Grip> m_request_from;bool m_spent{},m_seated{true};
+    std::optional<Clock::time_point> m_swing_at,m_fire_at,m_fire_since;bool m_request_swung{};unsigned m_fire_frames{};uint64_t m_swing_lands{},m_fire_lands{};
+    Held m_slots{Held::unknown};std::optional<Clock::time_point> m_slots_since;uint64_t m_slot_lands{};
 };
 struct Attachment {
     size_t index{};vr_arm::Matrix local{},world{};
@@ -277,6 +369,9 @@ inline constexpr float CARRY_METRES=.50f;
 // previous_grip: the committed grip (default: from previous_hand). The fit is kept only while the
 // grip is unchanged. switcher: debounces the reading (GripSwitch); without it a reading applies at once.
 // previous_seated: the committed fit's Attachment::seated.
+// primary_fit: the last seated primary's Attachment::relative. A primary landed while it is on GUN_L (a
+// swap right after a swing) has neither its socket nor its carry pose to learn from; GUN_R is the
+// chainsword's grip then, so it takes this fit until it seats.
 // swap: left-handed play (VrHandedness.h). The reading, the fit and Attachment::hand keep the game's
 // own hand, which is the logical one (0 the pistol's hand); only the wrist that carries the gun is
 // the other one.
@@ -284,7 +379,8 @@ inline std::optional<Attachment> retarget(std::span<const vr_arm::Matrix> origin
     std::span<const vr_arm::Matrix> changed,std::span<const int32_t> parents,std::span<const std::string> names,
     const vr_arm::Matrix& root,const vr_arm::Matrix& grip,float units_per_metre,std::optional<size_t> previous_hand=std::nullopt,
     const std::optional<vr_arm::Matrix>& previous_relative=std::nullopt,std::optional<Grip> previous_grip=std::nullopt,
-    GripSwitch* switcher=nullptr,GripSwitch::Clock::time_point now={},bool previous_seated=true,const vr_hand::Swap* swap=nullptr) {
+    GripSwitch* switcher=nullptr,GripSwitch::Clock::time_point now={},bool previous_seated=true,const vr_hand::Swap* swap=nullptr,
+    const std::optional<vr_arm::Matrix>& primary_fit=std::nullopt,FitGuard* guard=nullptr) {
     if(names.size()!=parents.size() || !vr_camera::rigid(grip) || !std::isfinite(units_per_metre) || units_per_metre<0.01f || units_per_metre>100) return {};
     const auto index=[&](const char* name)->std::optional<size_t> {
         const auto it=std::find(names.begin(),names.end(),name);
@@ -330,8 +426,11 @@ inline std::optional<Attachment> retarget(std::span<const vr_arm::Matrix> origin
         vr_arm::length(vr_arm::sub(vr_arm::position(before[*gun]),vr_arm::position(before[source_hand])))<=CARRY_METRES*units_per_metre;
     if(carried) authored=before[*gun];
     const bool same=previous_hand==std::optional{driven_hand} && (!held || !previous_grip || *previous_grip==*held);
-    const auto relative=!carried && same && previous_relative && (waiting || previous_seated)?
-        *previous_relative:vr_camera::multiply(authored,vr_camera::inverse(before[source_hand]));
+    auto relative=!carried && same && previous_relative && (waiting || previous_seated)?
+        *previous_relative:waiting && !carried && held && primary(*held) && primary_fit?
+        *primary_fit:vr_camera::multiply(authored,vr_camera::inverse(before[source_hand]));
+    if(guard && held) relative=guard->resolve(*held,!waiting && reading==held && (!switcher || switcher->slots()!=Held::unsure),relative,
+        vr_camera::multiply(authored,vr_camera::inverse(before[source_hand])),units_per_metre,now);
     if(!vr_camera::rigid(relative)) return {};
     if(swap && !left) return {};
     const auto fitted=vr_camera::multiply(offset,relative);

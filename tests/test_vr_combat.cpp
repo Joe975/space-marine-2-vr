@@ -78,6 +78,30 @@ int main() {
             value.utility_x=-directions[i][0];value.utility_y=-directions[i][1];input.update(value,0,true,now);
             require(input.snapshot(now).pad.Gamepad.wButtons==expected[i],"held trackpad quadrant must not switch action before release");
         }
+        {
+            using namespace std::chrono_literals;
+            WalkerAimTrace trace;
+            require(!trace.sample(true,false,now),"quiet walker trace before aim");
+            const auto down=trace.sample(true,true,now+20ms);
+            require(down && !down->before && down->after && down->gap_ms==20,"first native walker zoom");
+            require(!trace.sample(true,true,now+40ms),"held aim does not flood log");
+            const auto stall=trace.sample(true,false,now+3040ms);
+            require(stall && stall->before && !stall->after && stall->gap_ms==3000,"stall retains previous trigger");
+            require(!trace.sample(false,true,now+4s) && !trace.sample(true,false,now+9s),"no gaps across rig changes");
+            WalkerResume resume;
+            require(!resume.release(now,1,0),"ordinary movement unchanged");
+            resume.returned(now);
+            require(!resume.release(now,1,0) && resume.release(now+700ms,1,0) &&
+                    !resume.release(now+810ms,1,0) && !resume.release(now+2s,1,0),"one brief neutral edge after stuck photo exit");
+            resume.returned(now);
+            require(!resume.release(now,1,1) && !resume.release(now+1s,1,0) && !resume.release(now+2s,1,0),"normal recovery disarms retry");
+        }
+        // The Dreadnought's equipment button stomps (D-pad up); its ability stays, and on a menu nothing changes.
+        const auto sent=[&](VrControllerSample v){input.update(VrControllerSample{},0,true,now);v.walker=true;input.update(v,0,true,now);return input.snapshot(now).pad.Gamepad.wButtons;};
+        {VrControllerSample v;v.grenade=1;require(sent(v)==XINPUT_GAMEPAD_DPAD_UP,"the Dreadnought's equipment button stomps");}
+        {VrControllerSample v;v.ability=true;require(sent(v)==XINPUT_GAMEPAD_Y,"the Dreadnought keeps its ability");}
+        {VrControllerSample v;v.select_secondary=v.finisher=v.guard=v.interact=true;require(sent(v)==XINPUT_GAMEPAD_B,"walker interact survives Marine inputs");}
+        {VrControllerSample v;v.grenade=1;v.menu_navigation=true;require(sent(v)==XINPUT_GAMEPAD_B,"on a menu the Dreadnought's equipment button is still back");}
         input.update(VrControllerSample{},0,true,now);value={};value.fire=1;input.update(value,0,true,now);
         const auto pressed=input.snapshot(now).pad;
         const auto stale=input.snapshot(now+milliseconds(101));

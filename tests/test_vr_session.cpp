@@ -1538,6 +1538,21 @@ void melee_hand_arbitration_session() {
     require((thrust()&XINPUT_GAMEPAD_DPAD_UP) && session.left_push_statistics().pushes==2,"a fist thrust with the grip squeezed sends the held strike");
     sample.parry=0;fake->pose.fingers[0].reset();rest(10);
     loadout=false;rest(20);require(!(thrust()&XINPUT_GAMEPAD_DPAD_UP) && session.left_push_statistics().pushes==2,"with the bolter out a push does nothing");
+    // A Dreadnought holds its gun all the time: a left punch is its light melee, and its gun arm never swings.
+    session.set_walker(true);rest(20);
+    {
+        VrControllerInput guide;
+        require(!session.controls_page(guide),"no motion guide for gamepad chase");
+        guide.enable(true);
+        require(session.controls_page(guide)==5,"walker pause guide");
+        guide.native_passthrough(true);
+        require(!session.controls_page(guide),"no motion guide in native passthrough");
+    }
+    sample.aim=.65f;
+    {const auto b=thrust();require((b&XINPUT_GAMEPAD_RIGHT_SHOULDER) && !(b&XINPUT_GAMEPAD_DPAD_UP) && session.left_push_statistics().pushes==3,"the Dreadnought's left punch is its light melee");}
+    sample.aim=0;
+    require(!(stroke(.13f)&XINPUT_GAMEPAD_RIGHT_SHOULDER),"swinging the Dreadnought's gun arm punches nothing");
+    session.set_walker(false);rest(20);require(!(thrust()&(XINPUT_GAMEPAD_RIGHT_SHOULDER|XINPUT_GAMEPAD_DPAD_UP)),"a marine again: with the bolter out a push does nothing");
     loadout=true;session.enable_left_push(false);rest(30);
 }
 // Joe (20 Oct): grenades always flew along the spawn facing, whatever the head, snap turns or
@@ -1797,6 +1812,13 @@ void calibration_files() {
     require(parsed->head_forward_offset_metres==0,"existing two-field presets must retain zero forward correction");
     std::istringstream extended{"units_per_metre=0.9\nheight_offset_metres=0.05\nhead_forward_offset_metres=-0.2\n"};
     const auto placement=VrCalibration::read(extended);
+    {
+        std::filesystem::path preset="config/dreadnought.calibration";
+        require(!VrCalibration::select_rig(preset,true,{}) && !VrCalibration::select_rig(preset,true,true),"loading keeps walker scale");
+        require(VrCalibration::select_rig(preset,true,false) && preset=="config/index.calibration","Marine restores standard eyes");
+        require(!VrCalibration::select_rig(preset,false,true) && !VrCalibration::select_rig(preset,true,{}),"ordinary profile and unknown actor stay put");
+        require(VrCalibration::select_rig(preset,true,true) && preset=="config/dreadnought.calibration","walker scale returns after class change");
+    }
     require(placement && *placement==VrCalibration{0.9f,0.05f,-0.2f},"placement preset must parse physical height and forward corrections");
     for (const auto& text:{"head_forward_offset_metres=0.6\n","head_forward_offset_metres=nan\n","head_forward_offset_metres=0\nhead_forward_offset_metres=0\n"}) {
         std::istringstream broken_forward{std::string{"units_per_metre=0.9\nheight_offset_metres=0\n"}+text};

@@ -108,6 +108,20 @@ function Eyes([string]$name) {
     while (-not (Test-Path -LiteralPath $pair) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
     if (Test-Path -LiteralPath $pair) { Say "eyes $(Split-Path -Parent $pair)" } else { Say "eyes $name MISSING (no stereo pair within 10 s)" }
 }
+# pause-menu:open / pause-menu:closed. A stalled game swallows a key, and every later one is then a step off, so Esc is
+# pressed only when the mod's log (every 5 s) shows the other state, and the step fails if it never shows this one.
+function Set-PauseMenu([string]$want) {
+    if ($want -notin 'open', 'closed') { throw "pause-menu:${want}: use open or closed." }
+    $null = Read-Sm2LogTail $reader $log
+    for ($try = 0; $try -lt 4; $try++) {
+        $flags = @(); $until = (Get-Date).AddSeconds(15)
+        while (-not $flags.Count -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 500; $flags = @(Get-Sm2PublishedFlags (Read-Sm2LogTail $reader $log)) }
+        if (-not $flags.Count) { throw 'The mod logged no menu state for 15 s.' }
+        if (($flags[-1] -eq $Sm2Flags.Pause) -eq ($want -eq 'open')) { return Say "pause menu $want" }
+        Press 'ESC'; Start-Sleep -Seconds 1; $null = Read-Sm2LogTail $reader $log
+    }
+    throw "The pause menu is not $want after $try presses."
+}
 # Startup Enter: skipped (not thrown) while the window isn't up yet or can't come to the front.
 function TryEnter { if ((Set-Sm2GameForeground -GamePid $GamePid) -and (Send-Sm2Key -Name ENTER -GamePid $GamePid)) { Start-Sleep -Milliseconds 200 } }
 function Invoke-Continue {
@@ -181,6 +195,7 @@ try {
             'pause' { Press (Get-Sm2PauseMenuKeys $arg); Press 'ENTER' }
             'quit-title' { $code = Invoke-QuitTitle }
             'keys' { Press ($arg -split '\+') }
+            'pause-menu' { Set-PauseMenu $arg }
             'hold' { Hold $arg }
             'mdown' { MouseButton $arg $true }
             'mup' { MouseButton $arg $false }

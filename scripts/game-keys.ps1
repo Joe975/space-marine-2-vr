@@ -46,6 +46,18 @@ public static class Sm2Keys {
         SendInput(1, new[] { input }, 40);
         return true;
     }
+    // Turn the view: a relative mouse move in small steps, right and down positive. Stops when the game loses the front.
+    public static bool Look(int dx, int dy, uint gamePid) {
+        const int steps = 20;
+        for (var i = 0; i < steps; ++i) {
+            if (ForegroundPid() != gamePid) return false;
+            var input = new INPUT { type = 0 };
+            input.mi.flags = 0x0001u;
+            input.mi.dx = dx * (i + 1) / steps - dx * i / steps; input.mi.dy = dy * (i + 1) / steps - dy * i / steps;
+            SendInput(1, new[] { input }, 40); System.Threading.Thread.Sleep(15);
+        }
+        return true;
+    }
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     // Windows refuses SetForegroundWindow to a background process unless it sent the last input
     // event; an Alt tap (no menu opens on a bare press/release) satisfies that rule.

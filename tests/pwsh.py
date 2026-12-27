@@ -9,7 +9,8 @@ import unittest
 
 def pwsh():
     """Path to pwsh, or skip the calling test."""
-    path = shutil.which("pwsh")
+    # The .exe matters: where PATHEXT lists .PY, a bare "pwsh" finds this file from the tests folder.
+    path = shutil.which("pwsh.exe")
     if not path:
         raise unittest.SkipTest("PowerShell 7 (pwsh) is not installed")
     return path

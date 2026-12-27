@@ -31,9 +31,47 @@ struct VrControllerSample {
     bool menu_x{}; // Left A on a menu (menu_navigation): native X, held.
     bool touch_layout{}; // Touch controllers (Quest, Rift S): no trackpads, so stim, scoreboard and the held ability move (docs/QUEST_STEAM_LINK.md).
     bool cinematic{}; // The game's cutscene flag: a held right stick click doesn't detonate.
+    bool walker{}; // Playing the Dreadnought: a left punch is its light melee (RB), the equipment button its stomp (D-pad up).
 };
 
 // Cached pad reads never call SteamVR or advance snap-turn state on the game's input thread.
+// Immediately after photo mode the game can ignore a continuously held
+// movement axis. Retry once with a neutral edge, only on a stationary walker.
+// Never synthesize movement or press a button for the player.
+struct WalkerResume {
+    using Time=std::chrono::steady_clock::time_point;
+    Time until{},still{},neutral{};
+    void returned(Time now) {*this={};until=now+std::chrono::seconds(20);}
+    bool release(Time now,float stick,std::optional<float> speed) {
+        using namespace std::chrono_literals;
+        if(now<neutral)return true;
+        if(now>=until)return false;
+        if(speed && *speed>.25f){until={};return false;}
+        if(!speed || !std::isfinite(*speed) || stick<.65f || *speed>.04f){still={};return false;}
+        if(still==Time{} || now<still)still=now;
+        if(now-still<650ms)return false;
+        neutral=now+100ms;until={};return true;
+    }
+};
+
+// Correlate the native zoom trigger with gaps in the present-thread polls.
+// Record the preceding sample too, since a stall can disarm the current pad.
+struct WalkerAimTrace {
+    using Time=std::chrono::steady_clock::time_point;
+    Time last{};
+    bool aiming{};
+    struct Event {bool before,after;long long gap_ms;};
+    std::optional<Event> sample(bool walker,bool down,Time now) {
+        if(!walker){*this={};return {};}
+        const auto gap=last==Time{} || now<last ? 0LL :
+            std::chrono::duration_cast<std::chrono::milliseconds>(now-last).count();
+        const Event e{aiming,down,gap};
+        last=now;aiming=down;
+        if(e.before!=down || gap>=500) return e;
+        return {};
+    }
+};
+
 class VrControllerInput {
 public:
     using TimeSource = std::chrono::steady_clock::time_point(*)();
@@ -367,8 +405,8 @@ public:
         if(!touch_play) m_stim_until={};
         if(m_stim || now<m_stim_until) pad.wButtons|=XINPUT_GAMEPAD_DPAD_RIGHT;
         if(scoreboard) pad.wButtons|=XINPUT_GAMEPAD_BACK;
-        if(m_melee || (value.swing_melee && !value.swing_power)) pad.wButtons|=XINPUT_GAMEPAD_RIGHT_SHOULDER;
-        if((value.swing_melee && value.swing_power) || value.left_push) pad.wButtons|=XINPUT_GAMEPAD_DPAD_UP;
+        if(m_melee || (value.swing_melee && !value.swing_power) || (value.left_push && value.walker)) pad.wButtons|=XINPUT_GAMEPAD_RIGHT_SHOULDER;
+        if((value.swing_melee && value.swing_power) || (value.left_push && !value.walker)) pad.wButtons|=XINPUT_GAMEPAD_DPAD_UP;
         // Parry is also a native melee-abort input. A deliberate sword swing
         // owns this short pulse even if the support arm remains raised. A parry
         // grip held through the attack stays released until it is let go:
@@ -391,6 +429,12 @@ public:
         }
         pad.wButtons|=m_utility;
         if(value.ability) pad.wButtons|=XINPUT_GAMEPAD_Y;
+        // A Dreadnought carries no grenades or equipment. Its ability (native Y) stays: it heals.
+        if(value.walker && !value.menu_navigation && !value.cinematic) {
+            // The Marine's target lock, parry and gun cycle can interrupt the walker.
+            pad.wButtons&=WORD(~(XINPUT_GAMEPAD_RIGHT_THUMB|XINPUT_GAMEPAD_LEFT_SHOULDER|XINPUT_GAMEPAD_DPAD_DOWN));
+            if(pad.wButtons&XINPUT_GAMEPAD_X) pad.wButtons=WORD((pad.wButtons&~(XINPUT_GAMEPAD_X|XINPUT_GAMEPAD_RIGHT_SHOULDER))|XINPUT_GAMEPAD_DPAD_UP);
+        }
         if(value.menu_navigation && value.menu_x) pad.wButtons|=XINPUT_GAMEPAD_X;
         publish(pad);
         return delta;

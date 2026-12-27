@@ -12,6 +12,7 @@ template<class T> bool read(uintptr_t address,T& value){SIZE_T count{};return ad
 bool write(uintptr_t address,const Matrix& value){SIZE_T count{};return WriteProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(address),value.data(),sizeof(value),&count)&&count==sizeof(value);}
 bool photo(uint32_t flags){return VrViewerSequencer::photo(flags)&&!(flags&(0x4000|VrViewerSequencer::CINEMATIC));}
 std::filesystem::path path(const wchar_t* name){wchar_t value[2048]{};const auto n=GetEnvironmentVariableW(name,value,2048);return n>0&&n<2048&&std::filesystem::path{value}.is_absolute()?std::filesystem::path{value}:std::filesystem::path{};}
+vr_weapon::Held selected_weapon(const EngineArmProbe::Pose&);
 bool flag(const char* name){char value[8]{};return GetEnvironmentVariableA(name,value,sizeof(value))==1&&value[0]=='1';}
 }
 EnginePoseEditor& EnginePoseEditor::get(){static auto* instance=new EnginePoseEditor;return *instance;}
@@ -29,13 +30,37 @@ void EnginePoseEditor::configure_native(){
     m_enabled=bool(m_evaluate)&&NativeRenderProbe::get().attach_pair_preparation([](uint64_t dispatch){get().tick(dispatch);});
     if(m_enabled){
         EngineArmProbe::get().set_post_pose_observer([](const auto& pose){get().observe(pose);});
+        EngineArmDriver::get().set_weapon_slots(&selected_weapon);
         EngineArmProbe::get().set_retained_publication_gate([]{const auto state=EngineCinematicState::get().sample();const auto flags=state.published|state.requested;
             return state.available&&!(flags&(0x4000|VrViewerSequencer::CINEMATIC))&&(VrViewerSequencer::photo(flags)||VrViewerSequencer::pause(flags));});
         reload();
     }
     spdlog::info("PoseEditor: enabled={} orphan_requeue={} (opt-in; trigger nodes, B undo/hold reset, downstream only)",m_enabled,bool(vr_bounds_requeue::bind(GetModuleHandleW(nullptr))));
 }
-void EnginePoseEditor::observe(const EngineArmProbe::Pose& pose){if(!m_enabled)return;NativePhotoAttachments::get().owner({pose.owner.actor,pose.owner.entity,pose.owner.instance});std::lock_guard lock{m_mutex};m_latest=pose;}
+namespace {
+struct Slot {uint32_t bone{};std::string_view name;std::string object;};
+// What hangs on the Marine's bones now, by bone and object name. The bone names belong to the pose's layout.
+std::vector<Slot> slots(const EngineArmProbe::Pose& pose){
+    std::vector<Slot> result;if(!pose.layout)return result;
+    for(const auto& a:NativePhotoAttachments::get().attached({pose.owner.actor,pose.owner.entity,pose.owner.instance})){
+        const auto bone=std::ranges::find(pose.bones,int16_t(a.bone),[](const auto& b){return b.skin_index;});
+        if(bone==pose.bones.end()||bone->rig_index>=pose.layout->names.size())continue;
+        result.push_back({a.bone,pose.layout->names[bone->rig_index],vr_photo_attachment::object_name(a.actor,&NativePhotoAttachments::fast_read)});
+    }
+    return result;
+}
+vr_weapon::Held selected_weapon(const EngineArmProbe::Pose& pose){
+    const auto now=slots(pose);std::vector<vr_weapon::Hung> hung;
+    for(const auto& s:now)hung.push_back({s.name,vr_weapon::item(s.object)});
+    return vr_weapon::held(hung);
+}
+void log_slots(const EngineArmProbe::Pose& pose){
+    static std::string last;std::string line;
+    for(const auto& s:slots(pose))line+=spdlog::fmt_lib::format(" {}={}",s.name,s.object.empty()?"?":s.object);
+    if(line!=last)spdlog::info("WeaponSlots:{}",last=line);
+}
+}
+void EnginePoseEditor::observe(const EngineArmProbe::Pose& pose){if(!m_enabled)return;NativePhotoAttachments::get().owner({pose.owner.actor,pose.owner.entity,pose.owner.instance});log_slots(pose);std::lock_guard lock{m_mutex};m_latest=pose;}
 vr_pose::Routing EnginePoseEditor::input(const vr_pose::Input& in){
     if(!m_enabled)return {};std::lock_guard lock{m_mutex};
     const auto old=m_editor.selected();const auto revision=m_editor.revision();m_input=in;m_received=EngineArmProbe::Clock::now();const auto route=m_editor.input(in);
@@ -116,7 +141,7 @@ void EnginePoseEditor::attachments(vr_pose::Model& model,const EngineArmProbe::P
             offset=vr_arm::rotate(vr_arm::sub(centre,vr_arm::position(b.parent_entry)),vr_camera::inverse(b.parent_entry));
         }
         std::optional<size_t> wrist;
-        if(name=="Gun_pose"&&driver.weapon_grip){const auto physical=vr_weapon::hand_of(*driver.weapon_grip)^(driver.left_handed?1u:0u);wrist=model.find(physical?"HANDR":"HANDL");}
+        if(name=="Gun_pose"&&driver.weapon_grip){const auto physical=vr_weapon::hand_of(*driver.weapon_grip)^(driver.left_handed?1u:0u);wrist=model.wrists[physical?1:0];}
         model.attach_weapon(bone,wrist,offset);m_attachments.push_back(std::move(b));
         spdlog::info("PoseAttachments: retained bone={} actor={:#x} instance={:#x} hand={}",name,m_attachments.back().actor,m_attachments.back().instance,wrist?model.names[*wrist]:"native_parent");
     }

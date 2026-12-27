@@ -1,4 +1,5 @@
 #pragma once
+#include "VrWalkerArms.h"
 #include "EngineArmProbe.h"
 #include "VrArmPose.h"
 #include "VrFingerPose.h"
@@ -33,7 +34,7 @@ public:
     // firearm_trigger: the pad's RT or LT is pressed (a shot or aim); the upright twist stands down (vr_upright::FireHold).
     // units_per_metre: the Marine's (VrEye::marine_units_per_metre), for grips and body placement; wrists are already world poses.
     // gaze: the player's gaze in the world, on the way into camera mode only: the head turns to it (VrHeadAim.h).
-    struct Targets { uintptr_t actor{}; uint64_t reference{},epoch{}; Clock::time_point captured{}; std::array<std::optional<Matrix>,2> wrists; std::array<std::optional<vr_finger::Curl>,2> fingers; float units_per_metre{1}; bool firearm_trigger{}; std::optional<vr_arm::Vector> gaze; vr_two_hand::Request support;float tracking_units_per_metre{}; };
+    struct Targets { uintptr_t actor{}; uint64_t reference{},epoch{}; Clock::time_point captured{}; std::array<std::optional<Matrix>,2> wrists; std::array<std::optional<vr_finger::Curl>,2> fingers; float units_per_metre{1}; bool firearm_trigger{}; std::optional<vr_arm::Vector> gaze; vr_two_hand::Request support;float tracking_units_per_metre{};bool punch{},stomp{}; };
     struct Api {
         std::function<bool(const EngineArmProbe::Pose&,Clock::time_point)> current;
         std::function<void(uintptr_t)> enter,leave;
@@ -54,7 +55,7 @@ public:
         vr_arm_cache::Receipt invalidation;
         bool resolve_pose_enabled{},pose_recovery_failed{};uint64_t recovery_calls{},recovery_failures{};
         std::array<uint64_t,static_cast<size_t>(vr_body_placement::Refusal::Count)> body_placement_refusals{};
-        std::optional<vr_weapon::Grip> weapon_grip; uint64_t weapon_grip_switches{},weapon_left_refused{},weapon_primary_draws{}; bool weapon_seated{true}; // The committed grip; settled grip changes; left readings refused for a primary (frames); primaries landed by a draw from the pistol; the fit came from the grip's socket.
+        std::optional<vr_weapon::Grip> weapon_grip; uint64_t weapon_grip_switches{},weapon_left_refused{},weapon_primary_draws{},weapon_swing_lands{},weapon_fire_lands{},weapon_slot_lands{}; vr_weapon::Held weapon_slots{}; bool weapon_seated{true}; // The committed grip; settled grip changes; left readings refused for a primary (frames); primaries landed by a draw from the pistol; the fit came from the grip's socket.
         bool left_handed{};uint64_t sword_moves{},sword_refused{};
         bool two_hand_active{};uint64_t two_hand_updates{},two_hand_refused{};
         std::array<uint64_t,4> two_hand_refusals{}; // pose, arm solve, unmapped bone, hierarchy
@@ -83,6 +84,12 @@ public:
     // A weapon switch was requested (the native D-pad down went out): for GripSwitch::SWITCH_WINDOW a
     // primary may give way to the pistol in the left hand (vr_weapon::GripSwitch).
     void weapon_switch(Clock::time_point now);
+    // The native swing (RB, D-pad up) or fire (RT) is held: evidence for which weapon is out (GripSwitch).
+    void weapon_input(bool swing,bool fire,Clock::time_point now);
+    // Reads which weapon the game has selected (EnginePoseEditor); without one GripSwitch judges by the
+    // bones. Called with the driver's lock held.
+    using WeaponSlots=std::function<vr_weapon::Held(const EngineArmProbe::Pose&)>;
+    void set_weapon_slots(WeaponSlots);
     bool set_weapon_settings(const vr_weapon::Settings&);
     vr_weapon::Settings weapon_settings() const;
     void set_weapon_observer(std::function<void(const VrWeaponAim::Pose&)>);
@@ -97,6 +104,8 @@ public:
     Settings settings() const;
     Matrix grip(size_t) const;
     Snapshot snapshot() const;
+    std::optional<bool> walker_rig(uintptr_t actor) const;
+    bool walker(uintptr_t actor) const; // This actor's last published body was a Dreadnought's.
     // The animated HEAD bone of the last publication (native animation, before any change by
     // the driver), read for every publication whether or not the driver may write. Body
     // following uses it to draw the head during takeovers once the view is clear of it.
@@ -121,6 +130,8 @@ private:
     std::optional<Targets> m_targets;
     bool m_weapon_enabled{},m_left_handed{};
     Matrix grip_locked(size_t) const;
+    vr_walker::Strike m_strike;
+    uintptr_t m_walker_actor{},m_marine_actor{};
     vr_upright::Settings m_upright;vr_upright::FireHold m_fire_hold;
     vr_body_placement::Settings m_body_placement;
     std::atomic<bool> m_body_control_enabled{false};
@@ -135,9 +146,12 @@ private:
     std::shared_ptr<const EngineArmProbe::RigLayout> m_weapon_layout;
     std::optional<size_t> m_weapon_hand;
     std::optional<Matrix> m_weapon_relative;
+    vr_weapon::FitGuard m_fit_guard;
+    std::optional<Matrix> m_primary_fit;          // The last seated primary's fit, for one landed off its socket.
     std::optional<vr_weapon::Grip> m_weapon_grip; // Committed with the hand and fit.
     bool m_weapon_seated{true};                   // Committed with the fit: false while it is provisional.
     vr_weapon::GripSwitch m_weapon_switch;        // Debounces the socket reading (VrWeaponAim.h).
+    WeaponSlots m_weapon_slots;
     float m_trace_units{1}; // Last known world units per metre, for trace metrics when no targets are live.
     std::optional<NativeHead> m_native_head;
     std::optional<NativeMotion> m_native_motion;

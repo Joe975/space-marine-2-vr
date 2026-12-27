@@ -23,6 +23,9 @@ $Sm2ShippedCalibrations = 'index.calibration', 'index_camera_modes.calibration',
 
 $Sm2AppParts = 'Sm2VrApp', 'sm2-game', 'sm2-profile', 'sm2-preflight', 'sm2-install', 'sm2-launch', 'sm2-update', 'sm2-report', 'sm2-view'
 $Sm2Builders = 'build_first_person.py', 'build_vr_diagnostics.py', 'build_vr_menus.py', 'build_vr_controls.py', 'build_chase_cam.py', 'inspect_grenade_equipment_layout.py'
+# The Dreadnought (docs/DREADNOUGHT.md) is only in local test builds: package-installer.ps1 -Dreadnought.
+$Sm2DreadnoughtCalibration = 'dreadnought.calibration'
+$Sm2DreadnoughtBuilder = 'build_dreadnought.py'
 $Sm2BuilderPresets = 'first_person_wide_fov.json', 'vr_menus.json'
 
 # License texts the binaries' third-party code requires in a release (installer\licenses\<name>.txt,
@@ -97,12 +100,24 @@ function Copy-Sm2Files([string[]]$Names, [string]$From, [string]$To) {
     foreach ($n in $Names) { Copy-Item -LiteralPath (Join-Path $From $n) -Destination (Join-Path $To $n) }
 }
 
+# What a package carries of the lists above, with or without the Dreadnought.
+function Get-Sm2PackageContents([switch]$Dreadnought) {
+    $extraConfig = @(); $extraBuilder = @()
+    if ($Dreadnought) { $extraConfig = @($Sm2DreadnoughtCalibration); $extraBuilder = @($Sm2DreadnoughtBuilder) }
+    [pscustomobject]@{
+        Calibrations = @($Sm2ShippedCalibrations) + $extraConfig
+        Builders = @($Sm2Builders) + $extraBuilder
+        Preserve = @($Sm2PreservedConfig) + $extraConfig
+    }
+}
+
 # Assembles the portable folder. Returns its path. -GameExeTimestamp is the build the release is
 # for ("latest only": the build on the packaging machine).
 function New-Sm2Package {
     param([Parameter(Mandatory)][string]$Repo, [Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$OutDirectory,
         [Parameter(Mandatory)][string]$Dll, [Parameter(Mandatory)][string]$OpenVrDll,        [Parameter(Mandatory)][string]$GameExeTimestamp, [string]$GameBuildId, [Parameter(Mandatory)][string]$PythonCache,
-        [Parameter(Mandatory)][string]$ManifestUrl, [string]$SourceCommit = '')
+        [Parameter(Mandatory)][string]$ManifestUrl, [string]$SourceCommit = '', [switch]$Dreadnought)
+    $contents = Get-Sm2PackageContents -Dreadnought:$Dreadnought
     $supported = Get-Sm2SupportedBuilds $Repo
     $timestamp = $GameExeTimestamp.ToLowerInvariant()
     if (-not $supported.Contains($timestamp)) { throw "The installed game ($timestamp) is not a build the DLL knows ($(@($supported.Keys) -join ', ')). Port the DLL first." }
@@ -122,8 +137,8 @@ function New-Sm2Package {
     Copy-Item -LiteralPath $OpenVrDll -Destination (Join-Path $root 'mod\openvr_api.dll')
     Copy-Item -LiteralPath (Join-Path $installer 'launch.json') -Destination (Join-Path $root 'mod\launch.json')
     $config = Join-Path $Repo 'config'
-    Copy-Sm2Files ($Sm2ShippedCalibrations + @('vr_actions.json', 'bindings_index.json')) $config (Join-Path $root 'mod\config')
-    Copy-Sm2Files $Sm2Builders (Join-Path $Repo 'scripts') (Join-Path $root 'builders')
+    Copy-Sm2Files ($contents.Calibrations + @('vr_actions.json', 'bindings_index.json')) $config (Join-Path $root 'mod\config')
+    Copy-Sm2Files $contents.Builders (Join-Path $Repo 'scripts') (Join-Path $root 'builders')
     Copy-Sm2Files $Sm2BuilderPresets $config (Join-Path $root 'builders\config')
     Install-Sm2PackagePython -Cache $PythonCache -Destination (Join-Path $root 'python')
     New-Item -ItemType Directory -Force -Path (Join-Path $root 'docs'), (Join-Path $root 'licenses') | Out-Null
@@ -140,7 +155,7 @@ function New-Sm2Package {
         game_exe_timestamp = $timestamp
         game_build_date = $supported[$timestamp]
         game_build_id = $GameBuildId
-        preserve = $Sm2PreservedConfig
+        preserve = $contents.Preserve
         manifest_url = $ManifestUrl
         source_commit = $SourceCommit
         dll_sha256 = (Get-FileHash -LiteralPath $Dll -Algorithm SHA256).Hash.ToLowerInvariant()

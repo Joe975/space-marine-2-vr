@@ -34,6 +34,9 @@ class LaunchTests(unittest.TestCase):
         shutil.copy(REPO / 'installer/launch.json', self.package / 'mod/launch.json')
         (self.package / 'mod/config/index.calibration').write_text('head\n')
         (self.package / 'version.json').write_text(json.dumps({'mod_version': '0.1.0', 'preserve': []}))
+        (self.package / 'builders').mkdir()
+        self.walker_builder = self.package / 'builders/build_dreadnought.py'
+        self.walker_builder.write_text('')  # A local build that carries the Dreadnought.
         self.logs.mkdir()
 
     def ps(self, mode, command='', pretend=False, ok=True, view='motion'):
@@ -107,6 +110,43 @@ class LaunchTests(unittest.TestCase):
         command = command.replace('chase=', 'x=')
         self.ps('play', command.replace('controllers=', 'c='), pretend=True)
         self.assertEqual((self.bin / 'probe.txt').read_text().split(), ['pack', 'x=%SM2VR_CHASE_CAM%', 'c=1'])
+
+    def test_dreadnought_box_swaps_the_pack_and_scale_until_it_is_unticked(self):
+        pak = '..\\..\\mods\\SM2VR_FirstPerson_Test.pak'
+        command = (f'/c (type {pak}>probe.txt) & echo. >>probe.txt'
+                   f' & echo hand=%SM2VR_LEFT_HANDED% %SM2VR_CALIBRATION% >>probe.txt')
+        self.state.mkdir(parents=True, exist_ok=True)
+
+        def play(settings, view):
+            (self.state / 'settings.json').write_text(json.dumps(settings), encoding='utf-8')
+            self.ps('play', command, pretend=True, view=view)
+            self.assertEqual(list((self.game / 'client_pc/root/mods').iterdir()), [])
+            pack, hand, calibration = (self.bin / 'probe.txt').read_text().split(maxsplit=2)
+            return pack, hand, Path(calibration.strip()).name
+
+        right = 'hand=%SM2VR_LEFT_HANDED%'
+        on = {'dreadnought': True, 'main_hand': 'left'}
+        self.assertEqual(play(on, 'motion'), ('walker_motion', right, 'dreadnought.calibration'))
+        self.assertEqual(play(on, 'chase'), ('walker_chase', right, 'index.calibration'))
+        self.assertEqual(play({'dreadnought': False}, 'motion'), ('pack', right, 'index.calibration'))
+        self.assertEqual(play({'dreadnought': 'yes'}, 'motion'), ('pack', right, 'index.calibration'))
+        # A release has no Dreadnought: the setting a local build saved plays the Marine, hand choice included.
+        self.walker_builder.unlink()
+        self.assertEqual(play(on, 'motion'), ('pack', 'hand=1', 'index.calibration'))
+        self.assertEqual(play(on, 'chase')[0], 'chase')
+
+    def test_dreadnought_without_its_pack_is_refused_before_the_game_is_touched(self):
+        self.ps('repair', pretend=True)
+        (self.state / 'settings.json').write_text('{"dreadnought": true}', encoding='utf-8')
+        state = self.install_json()
+        Path(state['pack']['dreadnought']['path']).write_text('changed')
+        result = self.ps('play', '/c exit 0', ok=False)
+        self.assertIn('Dreadnought pack is missing or changed', result.stderr + result.stdout)
+        state['pack']['dreadnought'] = None
+        (self.state / 'install.json').write_text(json.dumps(state), encoding='utf-8')
+        result = self.ps('play', '/c exit 0', ok=False)
+        self.assertIn('Dreadnought is not installed', result.stderr + result.stdout)
+        self.assertFalse((self.bin / 'dxgi.dll').exists())
 
     def test_foreign_dxgi_is_refused_and_untouched(self):
         (self.bin / 'dxgi.dll').write_bytes(b'reshade')

@@ -1,10 +1,11 @@
 # Builds the player package build\installer\SM2VR-<version>\ and its zip. Nothing is published.
 #
-# Usage: package-installer.ps1 [-Version 0.1.0] [-Dll path] [-NoZip]
+# Usage: package-installer.ps1 [-Version 0.1.0] [-Dll path] [-NoZip] [-Dreadnought]
+#   -Dreadnought adds "Play as Dreadnought" for a local test build. Never for a release (docs/DREADNOUGHT.md).
 #   -Dll defaults to build\mod\bin\dxgi.dll (in a worktree: the main checkout's). A release build
 #   should come from build-mod.bat on the commit being packaged; publish-release.ps1 does that.
 #   The release targets the game build installed on this machine ("latest only").
-param([string]$Version = '', [string]$Dll = '', [string]$OutDirectory = '', [switch]$NoZip,
+param([string]$Version = '', [string]$Dll = '', [string]$OutDirectory = '', [switch]$NoZip, [switch]$Dreadnought,
     [string]$ManifestUrl = 'https://raw.githubusercontent.com/Joe975/space-marine-2-vr/main/installer/manifest.json')
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -26,7 +27,7 @@ $commit = ''; try { $commit = (git -C $repo rev-parse HEAD).Trim(); if (git -C $
 $root = New-Sm2Package -Repo $repo -Version $Version -OutDirectory $OutDirectory -Dll $Dll `
     -OpenVrDll (Resolve-Shared 'refs\vrframework-core\shipping\openvr_api.dll') `
     -GameExeTimestamp (Get-Sm2PeTimestamp $game.Exe) -GameBuildId $game.BuildId -PythonCache (Join-Path $main 'build\tools\python-embed') `
-    -ManifestUrl $ManifestUrl -SourceCommit $commit
+    -ManifestUrl $ManifestUrl -SourceCommit $commit -Dreadnought:$Dreadnought
 "package: $root"
 if (-not $NoZip) {
     $zip = New-Sm2PackageZip $root

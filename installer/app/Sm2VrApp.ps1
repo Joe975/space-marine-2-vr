@@ -111,6 +111,13 @@ $stickPitchBox = New-Object Windows.Forms.CheckBox; $stickPitchBox.Text = 'Right
 $stickPitchBox.Checked = $settings.stick_pitch -is [bool] -and $settings.stick_pitch
 (New-Object Windows.Forms.ToolTip).SetToolTip($stickPitchBox, "Chase camera and shoulder view: right stick up/down tilts the view and the crosshair stays in front, like the flat game.`r`nOff: the view stays level and your head looks up and down. Tilting the view without moving your head can cause motion sickness.")
 $stickPitchBox.Add_CheckedChanged({ $settings | Add-Member -Force NoteProperty stick_pitch ([bool]$stickPitchBox.Checked); Save-Settings })
+# Read at the next Play (Test-Sm2Dreadnought, docs/DREADNOUGHT.md). Off by default, and only shown by a local
+# build that carries the Dreadnought.
+$dreadnoughtBox = New-Object Windows.Forms.CheckBox; $dreadnoughtBox.Text = 'Play as Dreadnought'; $dreadnoughtBox.AutoSize = $true; $dreadnoughtBox.Margin = New-Object Windows.Forms.Padding(8, 7, 0, 0)
+if ($package.Dreadnought) { $bar.Controls.Add($dreadnoughtBox) }
+$dreadnoughtBox.Checked = Test-Sm2Dreadnought $settings $package
+(New-Object Windows.Forms.ToolTip).SetToolTip($dreadnoughtBox, "Titus becomes a Dreadnought with a gatling cannon and a fist, from the next Play. Experimental.`r`nSolo only. Untick it and press Play again to go back.")
+$dreadnoughtBox.Add_CheckedChanged({ $settings | Add-Member -Force NoteProperty dreadnought ([bool]$dreadnoughtBox.Checked); Save-Settings })
 # Flat-fallback diagnostic logging (Set-Sm2DiagnosticLog, issue #4): logs every stereo readiness/gate
 # transition and keeps extra suspension packet receipts in the crash report. Off by default.
 $diagLogBox = New-Object Windows.Forms.CheckBox; $diagLogBox.Text = 'Diagnostic logging'; $diagLogBox.AutoSize = $true; $diagLogBox.Margin = New-Object Windows.Forms.Padding(8, 7, 0, 0); $bar.Controls.Add($diagLogBox)
@@ -154,7 +161,7 @@ function Update-View {
         if ($s.Action2) { $r.Button2.Text = $buttonText[$s.Action2] }
         $r.Button2.Enabled = -not $ui.Busy
     }
-    foreach ($b in $reportButton, $updatesButton, $uninstallButton, $channelBox, $handBox) { $b.Enabled = -not $ui.Busy }
+    foreach ($b in $reportButton, $updatesButton, $uninstallButton, $channelBox, $handBox, $dreadnoughtBox) { $b.Enabled = -not $ui.Busy }
     return $steps
 }
 
@@ -327,7 +334,7 @@ if ($SelfTest) {
         $image.Save($Screenshot, [Drawing.Imaging.ImageFormat]::Png); $image.Dispose()
         $form.Hide()
     }
-    @{ steps = @($steps | ForEach-Object { @{ status = $_.Status; action = $_.Action; title = $_.Title } }); log = $log.Text; main_hand = [string]$handBox.SelectedItem; turn = [string]$turnBox.SelectedItem; turn_speed = [int]$speedBox.Value; stick_pitch = [bool]$stickPitchBox.Checked; diagnostic_log = [bool]$diagLogBox.Checked } | ConvertTo-Json -Depth 4
+    @{ steps = @($steps | ForEach-Object { @{ status = $_.Status; action = $_.Action; title = $_.Title } }); log = $log.Text; main_hand = [string]$handBox.SelectedItem; turn = [string]$turnBox.SelectedItem; turn_speed = [int]$speedBox.Value; stick_pitch = [bool]$stickPitchBox.Checked; diagnostic_log = [bool]$diagLogBox.Checked; dreadnought = [bool]$dreadnoughtBox.Checked; dreadnought_shown = $bar.Controls.Contains($dreadnoughtBox) } | ConvertTo-Json -Depth 4
     $form.Dispose()
     return
 }

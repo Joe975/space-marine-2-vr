@@ -80,6 +80,19 @@ class PackageAuditTests(unittest.TestCase):
             self.assertIn(name + '.txt', index)
 
 
+    def test_only_a_local_build_carries_the_dreadnought(self):
+        script = Path(tempfile.mkdtemp(dir=TEMP)) / 'contents.ps1'
+        script.write_text(". '{}'\n@{{ release = Get-Sm2PackageContents; local = Get-Sm2PackageContents -Dreadnought }} | ConvertTo-Json -Depth 4"
+                          .format(REPO / 'scripts/installer-package.ps1'))
+        contents = json.loads(run_ps(script).stdout)
+        self.assertNotIn('dreadnought', json.dumps(contents['release']))
+        self.assertIn('build_vr_controls.py', contents['release']['Builders'])
+        self.assertIn('build_dreadnought.py', contents['local']['Builders'])
+        for part in ('Calibrations', 'Preserve'):
+            self.assertIn('dreadnought.calibration', contents['local'][part])
+        self.assertNotIn('-Dreadnought', (REPO / 'scripts/publish-release.ps1').read_text(encoding='utf-8'))
+
+
 class SourceScriptTests(unittest.TestCase):
     def test_installer_scripts_are_ascii(self):
         # Windows PowerShell 5.1 reads BOM-less scripts in the ANSI code page.
@@ -187,6 +200,20 @@ class WindowSelfTest(unittest.TestCase):
                                    capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=120)
             self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
             self.assertIs(json.loads(again.stdout)['diagnostic_log'], shown)
+        # The "Play as Dreadnought" box: a release has none, and ignores a setting a local build left.
+        # In a local build it is off for a new player and for anything but true.
+        self.assertIs(view['dreadnought'], False)
+        self.assertIs(view['dreadnought_shown'], False)
+        for local, saved, shown in ((False, True, False), (True, True, True), (True, False, False), (True, 'true', False)):
+            if local:
+                (package / 'builders/build_dreadnought.py').write_text('')
+            (work / 'state/settings.json').write_text(json.dumps({'game_root': None, 'channel': 'stable', 'dreadnought': saved}), encoding='utf-8')
+            again = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
+                                    str(package / 'app/Sm2VrApp.ps1'), '-SelfTest'],
+                                   capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=120)
+            self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+            self.assertIs(json.loads(again.stdout)['dreadnought'], shown)
+            self.assertIs(json.loads(again.stdout)['dreadnought_shown'], local)
         self.assertIn('SM2VR 0.1.0 for game version 2026-10-21', view['log'])
         # Steam/SteamVR are this machine's real state, so only the install step's wording is fixed.
         self.assertIn(steps[3][1], ('todo', 'fail'))
@@ -240,7 +267,8 @@ class ShippedCalibrationTests(unittest.TestCase):
         # when SM2VR_HANDS_CALIBRATION is unset, and the profile always sets it with SM2VR_HANDS.
         siblings = set(re.findall(r'parent_path\(\)/"(\w+\.calibration)"', (REPO / 'mod/src/Sm2Probe.cpp').read_text(encoding='utf-8')))
         self.assertIn('index_hands.calibration', siblings, 'fixture: the fallback is still there')
-        self.assertEqual(sorted(shipped), sorted(profile | (siblings - {'index_hands.calibration'})))
+        self.assertEqual(sorted(shipped), sorted((profile | siblings) - {'index_hands.calibration', 'dreadnought.calibration'}),
+                         'the Dreadnought calibration is for local builds only')
         self.assertTrue(set(shipped) <= config)
         for unused in ('index_hands.calibration', 'index_hands_axis_candidate.calibration', 'index_hands_outward_45_candidate.calibration',
                        'index_hands_raw_baseline.calibration', 'index_walking_baseline.calibration'):

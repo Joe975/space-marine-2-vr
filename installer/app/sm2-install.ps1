@@ -21,6 +21,8 @@ function Get-Sm2Package([string]$Root) {
         Config = Join-Path $Root 'mod\config'
         Builders = Join-Path $Root 'builders'
         Python = Join-Path $Root 'python\python.exe'
+        # Only a local build made with package-installer.ps1 -Dreadnought carries it (docs/DREADNOUGHT.md).
+        Dreadnought = Test-Path -LiteralPath (Join-Path $Root 'builders\build_dreadnought.py') -PathType Leaf
     }
 }
 
@@ -135,12 +137,31 @@ function Build-Sm2Pack {
         New-Item -ItemType Directory -Force -Path (Split-Path $chase) | Out-Null
         Invoke-Sm2Python $py (Join-Path $b 'build_chase_cam.py') @('--base', $out.menus, '--out', $chase) | Out-Null
         if (-not (Test-Path -LiteralPath $chase -PathType Leaf)) { throw 'The chase camera builder wrote no pack.' }
+        # The Dreadnought's packs: each of the two above with the walker added (docs/DREADNOUGHT.md). An extra,
+        # so a game update that breaks it must not stop the Marine from being installed. Releases leave it out.
+        $walkers = Join-Path (Join-Path $work 'controls') 'dreadnought'
+        $walkerNote = $null
+        if ($Package.Dreadnought) { try {
+            $common = @('--game', $Game.Root, '--variant', 'loyalist-native')
+            Invoke-Sm2Python $py (Join-Path $b 'build_dreadnought.py') ($common + @('--vr', '--onto', $out.controls, '--out', (Join-Path $walkers $name))) | Out-Null
+            Invoke-Sm2Python $py (Join-Path $b 'build_dreadnought.py') ($common + @('--onto', $chase, '--out', (Join-Path (Join-Path $walkers 'chase') $name))) | Out-Null
+        } catch {
+            $walkerNote = $_.Exception.Message
+            if (Test-Path -LiteralPath $walkers) { Remove-Item -LiteralPath $walkers -Recurse -Force }
+        } }
         $packDir = Join-Path $StateRoot 'pack'
         if (Test-Path -LiteralPath $packDir) { Remove-Item -LiteralPath $packDir -Recurse -Force }
         Move-Item -LiteralPath (Join-Path $work 'controls') -Destination $packDir
         $pak = Join-Path $packDir $name
         $chasePak = Join-Path (Join-Path $packDir 'chase') $name
-        return [pscustomobject]@{ path = $pak; sha256 = (Get-Sm2Sha256 $pak); chase = [pscustomobject]@{ path = $chasePak; sha256 = (Get-Sm2Sha256 $chasePak) } }
+        $record = { param($p) [pscustomobject]@{ path = $p; sha256 = (Get-Sm2Sha256 $p) } }
+        $walker = $null
+        if ($Package.Dreadnought -and -not $walkerNote) {
+            $walkers = Join-Path $packDir 'dreadnought'
+            $walker = & $record (Join-Path $walkers $name)
+            $walker | Add-Member NoteProperty chase (& $record (Join-Path (Join-Path $walkers 'chase') $name))
+        }
+        return [pscustomobject]@{ path = $pak; sha256 = (Get-Sm2Sha256 $pak); chase = (& $record $chasePak); dreadnought = $walker; dreadnought_error = $walkerNote }
     } finally {
         if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
     }
@@ -187,6 +208,7 @@ function Install-Sm2 {
     $kept = Install-Sm2Config -Package $Package -StateRoot $StateRoot
     & $Progress 'Building the VR data pack from your game files'
     $pack = Build-Sm2Pack -Package $Package -Game $Game -StateRoot $StateRoot
+    if ($pack.dreadnought_error) { & $Progress "The Dreadnought could not be built, so you can only play as the Marine: $($pack.dreadnought_error)" }
     & $Progress 'Checking the grenade layout'
     $grenade = Test-Sm2GrenadeLayout -Package $Package -Game $Game
     # Files a crashed launch left in the game folder stay recorded until launch cleanup removes them.
@@ -219,6 +241,16 @@ function Test-Sm2PackLayout {
     $report = [IO.Path]::ChangeExtension($Pak, '.json')
     if (-not (Test-Path -LiteralPath $report)) { return $false }
     try { return ([IO.File]::ReadAllText($report) | ConvertFrom-Json).input_layout -eq $expected } catch { return $false }
+}
+
+# The Dreadnought's pack for this view; throws the reason when it can't be played.
+function Get-Sm2DreadnoughtPack {
+    param([Parameter(Mandatory)]$InstallState, [switch]$Chase)
+    $walker = $InstallState.pack.dreadnought
+    if (-not $walker) { throw 'The Dreadnought is not installed. Press Reinstall, or untick Play as Dreadnought.' }
+    $pack = $(if ($Chase) { $walker.chase } else { $walker })
+    if (-not (Test-Path -LiteralPath $pack.path) -or (Get-Sm2Sha256 $pack.path) -ne $pack.sha256) { throw 'The Dreadnought pack is missing or changed. Press Reinstall.' }
+    return $pack.path
 }
 
 # Reasons the install must be redone before playing; empty when it is current.

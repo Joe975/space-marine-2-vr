@@ -42,12 +42,14 @@ struct Settings {
 // Separate visual instances that follow a Marine bone in photo mode: equipped and holstered
 // weapons, and the Bulwark shield on the arm (shield_pos, which already has its own node) or
 // on the back (shield_spine_pose, which gets a green handle like a holstered weapon).
+// machinegun_big_tip is where a Dreadnought's equipped gun hangs from its right forearm; its melee
+// weapon hangs from the fist (L_hand, or HUMMER_ADD on the Helbrute), which already has its own node.
 inline bool attachment_locator(std::string_view name) {
-    for(const std::string_view locator:{"Gun_pose","GUN_R","GUN_L","second_weapon_pivot","melee_weapon_pivot","shield_pos","shield_spine_pose"})
+    for(const std::string_view locator:{"Gun_pose","GUN_R","GUN_L","second_weapon_pivot","melee_weapon_pivot","shield_pos","shield_spine_pose","machinegun_big_tip","L_hand","HUMMER_ADD"})
         if(name==locator)return true;
     return false;
 }
-struct Handle {size_t bone{},display{};int hand{-1};bool finger{},weapon{};Vector offset{};
+struct Handle {size_t bone{},display{};int hand{-1};bool finger{},weapon{};Vector offset{};bool optional{}; // optional: hidden, never a refusal, when the engine drives it.
     Vector point(std::span<const Matrix> world)const{return vr_arm::add(vr_arm::position(world[display]),vr_arm::rotate(offset,world[display]));}
 };
 struct Model {
@@ -57,6 +59,8 @@ struct Model {
     std::vector<Handle> handles;
     Matrix root{vr_camera::IDENTITY};
     size_t centre{};
+    std::array<std::optional<size_t>,2> wrists; // Left, right: what the fingers and a held weapon hang from.
+    float finger_length{}; // World units a walker's fingers reach from the wrist; 0 for a marine, whose hand is player sized.
     struct Weapon {size_t bone{};std::optional<size_t> wrist;};std::vector<Weapon> weapons;
     bool anchored(const Handle& handle)const{return handle.bone!=centre&&!handle.weapon&&names[handle.bone]!="shield_pos";}
     std::optional<size_t> find(const std::string& name)const {
@@ -88,12 +92,17 @@ struct Model {
         if(names[0]!="CharacterWorldSpaceTM"||parents[0]!=-1||!centre||!trajectory||parents[*centre]!=0||parents[*trajectory]!=0)return reject("root_topology");
         for(size_t i=1;i<parents.size();++i)if(parents[i]<0||(parents[i]==0&&i!=*centre&&i!=*trajectory))return reject("root_child:"+names[i]);
         m.centre=*centre;
+        if(m.find("CLAVICLE_leg_L")||m.find("CLAVICLE_legs_L")){
+            if(const auto missing=m.walker(locals);!missing.empty())return reject("required_node:"+missing);
+            return m;
+        }
         for(const char* name:std::array{"CENTRE","BACKdown","BACKup","NECK","HEAD","ARM1L","ARM2L","HANDL","ARM1R","ARM2R","HANDR","LEG1L","LEG2L","FOOT1L","FOOT2L","LEG1R","LEG2R","FOOT1R","FOOT2R","shield_pos"}) {
             auto i=m.find(name);if(!i||mapping[*i]<0||!m.descendant(*i,*centre)){if(std::string{name}=="shield_pos")continue;return reject("required_node:"+std::string{name});}
             const auto display=std::string{name}=="CENTRE"?m.find("BACKmiddle").value_or(*i):*i;
             m.handles.push_back({*i,display});
         }
         if(m.handles.size()<19)return {}; // Complete humanoid body is required; shield is optional.
+        m.wrists={m.find("HANDL"),m.find("HANDR")};
         for(int hand=0;hand<2;++hand)for(int digit=1;digit<=5;++digit) {
             auto parent=m.find(hand?"HANDR":"HANDL");std::vector<Handle> chain;
             for(int joint=1;joint<=3;++joint) {
@@ -104,6 +113,43 @@ struct Model {
             m.handles.insert(m.handles.end(),chain.begin(),chain.end());
         }
         return m;
+    }
+private:
+    // Dreadnoughts: the loyalist's own rig (CLAVICLE_leg_L), the Helbrute's (CLAVICLE_legs_L) and
+    // the loyalist mesh on the Helbrute's rig. Hips hang from leg clavicles, no Marine rig has those.
+    // Torso, arms and legs are required; hands, feet, turrets and rack are whatever the mesh maps.
+    // Returns the first missing required node, or empty.
+    std::string walker(std::span<const Matrix> locals) {
+        const auto usable=[&](const std::string& name)->std::optional<size_t>{const auto i=find(name);return i&&mapping[*i]>=0&&descendant(*i,centre)?i:std::nullopt;};
+        const auto first=[&](std::initializer_list<std::string> choices)->std::optional<size_t>{for(const auto& name:choices)if(const auto i=usable(name))return i;return {};};
+        const auto optional=[&](std::optional<size_t> i){if(i&&std::ranges::none_of(handles,[&](const Handle& h){return h.bone==*i;}))handles.push_back({*i,*i,-1,false,false,{},true});};
+        for(const char* name:{"CENTRE","BACKdown","BACKup","ARM1L","ARM2L","ARM1R","ARM2R","LEG1L","LEG2L","LEG1R","LEG2R"}) {
+            const auto i=usable(name);if(!i)return name;
+            handles.push_back({*i,*i==centre?find("BACKmiddle").value_or(*i):*i});
+        }
+        // Only bones that carry mesh, or whose children do. HEAD, HAMMER, HANDL/R and FOOT1/FOOT2 are bare
+        // helpers on both models, and the loyalist's R_hand sits at the muzzle, off the barrels' axis:
+        // the right forearm carries the gun. The Helbrute's NECK holds its front plate and pilot.
+        if(usable("Plate"))optional(usable("NECK"));
+        for(const char* name:{"Pilot_head","L_turret_base","R_turret_base","add_up1_C","machinegun_big","ARM_jaw_1","ARM_jaw_2","ARM_jaw_3","ARM_jaw_4"})optional(usable(name));
+        const auto fist=first({"L_hand","HUMMER_ADD"});optional(fist);
+        wrists={fist?fist:usable("ARM2L"),usable("ARM2R")};
+        for(const std::string s:{"L","R"}) {
+            optional(first({"FOOT1"+s+"_base","FOOT1"+s+"_front_side"}));
+            optional(first({"FOOT2"+s+"_front","FOOT2"+s+"_front_side"}));
+            for(const char* toe:{"_left_side","_right_side","_back_side"})optional(usable("FOOT2"+s+toe));
+        }
+        if(fist)for(int digit=1;digit<=5;++digit) {
+            auto parent=*fist;float reach{};
+            for(int joint=1;joint<=3;++joint) {
+                const auto i=usable("L_finger"+std::to_string(digit)+"_"+std::to_string(joint));
+                if(!i||parents[*i]!=int32_t(parent))break; // The thumb has two joints.
+                handles.push_back({*i,*i,0,true});parent=*i;
+                reach+=vr_arm::length(vr_arm::position(locals[*i]));
+            }
+            finger_length=std::max(finger_length,reach);
+        }
+        return {};
     }
 };
 struct Evaluation {bool valid{};float error{};std::string worst,refusal;};
@@ -162,7 +208,7 @@ inline NativeDriven native_driven(const Model& model,std::span<const Matrix> loc
         const float error=difference(*evaluated[i],vr_camera::multiply(locals[i],p<0?model.root:evaluated[p]?*evaluated[p]:world[p]));
         if(error>.005f){result.driven[i]=true;++result.count;result.error=std::max(result.error,error);if(result.first.empty())result.first=model.names[i];}
     }
-    for(const auto& handle:model.handles)if(!handle.finger&&!handle.weapon)
+    for(const auto& handle:model.handles)if(!handle.finger&&!handle.weapon&&!handle.optional)
         for(int32_t a=int32_t(handle.bone);a>=0;a=model.parents[a])if(result.driven[a]){result.refusal="native_driven_body:"+model.names[handle.bone];return result;}
     if(result.count>MAX_NATIVE_DRIVEN)result.refusal="native_driven_count";
     return result;
@@ -370,9 +416,9 @@ private:
     void finish(){if(m_grab){if(m_locals!=m_grab->before)remember(m_grab->before);m_grab.reset();}}
     bool visible(const Handle& h,std::span<const Matrix> world)const {
         if(!h.finger)return true;
-        auto wrist=m_model->find(h.hand?"HANDR":"HANDL");if(!wrist)return false;
+        const auto wrist=m_model->wrists[h.hand?1:0];if(!wrist)return false;
         const auto point=m_input.head?headward_point(vr_arm::position(world[*wrist]),*m_input.head,m_settings.values.values[Settings::FACE_OFFSET]*m_input.units):vr_arm::position(world[*wrist]);
-        for(const auto& hand:m_input.hands)if(hand&&vr_arm::length(vr_arm::sub(vr_arm::position(*hand),point))<=m_settings.values.values[Settings::REVEAL]*m_input.units)return true;
+        for(const auto& hand:m_input.hands)if(hand&&vr_arm::length(vr_arm::sub(vr_arm::position(*hand),point))<=m_settings.values.values[Settings::REVEAL]*m_input.units+m_model->finger_length)return true;
         return false;
     }
     std::optional<size_t> pick(Vector point)const {

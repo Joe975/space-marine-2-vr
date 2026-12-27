@@ -251,6 +251,10 @@ void weapon_grip_survives_a_rebuilt_layout() {
     pose.owner.actor=43;targets.actor=43;buffer=original;
     driver.targets(targets);driver.apply(pose,now);
     require(driver.snapshot().weapon_grip==Grip::right,"a new actor holds the primary");
+    // The weapon slots outrank the bones, and an actor's own pose is what they are read for.
+    uintptr_t asked{};driver.set_weapon_slots([&](const EngineArmProbe::Pose& p){asked=p.owner.actor;return vr_weapon::Held::primary;});
+    driver.follow_weapon(true);buffer=original;driver.targets(targets);driver.apply(pose,now);
+    require(asked==43 && driver.snapshot().weapon_grip==Grip::right && driver.snapshot().weapon_slot_lands==1,"a gun on GUN_L is the primary when the slots say so");
 }
 void weapon_publication() {
     EngineArmDriver driver;const auto now=EngineArmDriver::Clock::now();
@@ -461,6 +465,7 @@ void shield_publication() {
         else require(buffer[4]==before[4],"an unpublished mount is never written");
     }
 }
+#include "test_walker_arms.h"
 int main(int argc,char** argv) {
     try {
         twohand_publication_tests::run();head_release_keeps_arms();gaze_reaches_the_publication();post_write_resolution();post_write_invalidation();weapon_publication();left_handed_publication();weapon_grip_survives_a_rebuilt_layout();upright_publication();recorded_embodiment_publication();shield_publication();body_placement_tests::run();
@@ -534,7 +539,7 @@ int main(int argc,char** argv) {
             std::istringstream malformed{saved.str()+suffix};require(!EngineArmDriver::Settings::read(malformed),"duplicate and unknown preset keys rejected");
         }
         driver.enable(false);driver.apply(pose,now);require(buffer==baseline,"off mode restores native pose on next publication");
-        require(argc==3,"native hand preset paths required");
+        require(argc==3 || argc==5,"native hand preset paths required, rig paths optional");if(argc==5) walker_arms(argv[3],argv[4]);
         const auto candidate=EngineArmDriver::Settings::load(argv[1]);require(candidate && driver.set_settings(*candidate),"versioned hand preset parses through production settings");
         const auto check_axis=[](auto actual,auto expected){return vr_arm::length(vr_arm::sub(actual,expected))<0.0001f;};
         for(size_t hand=0;hand<2;++hand) {

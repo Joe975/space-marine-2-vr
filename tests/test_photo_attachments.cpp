@@ -59,7 +59,21 @@ int main(){try{
         candidates.observe(actor,0x70000,0x71000,read,exact);require(exact_reads==0&&candidates.actors(owner).size()==1,"a kept actor is not identified again");
         auto next=owner;next.instance+=0x10;require(candidates.actors(next).empty(),"another owner sees no candidates");
         candidates.owner(next);require(candidates.actors(owner).empty()&&candidates.actors(next).empty(),"a new owner starts empty");
+        // A full list makes room by dropping what has come off, so a weapon picked up late is still seen.
+        Candidates full;full.owner(owner);bool on=true;
+        const Read any=[&](uintptr_t address,void* out,size_t size){ // Every actor is `actor`, at another address.
+            for(size_t i=0;i<=Candidates::LIMIT;++i){const auto at=0x100000+i*0x1000;if(address>=at&&address<at+0x600)return (on||i==Candidates::LIMIT)&&read(actor+(address-at),out,size);}
+            return read(address,out,size);};
+        const auto late=0x100000+Candidates::LIMIT*0x1000;
+        for(size_t i=0;i<Candidates::LIMIT;++i)full.observe(0x100000+i*0x1000,0x70000,0x71000,any,any);
+        full.observe(late,0x70000,0x71000,any,any);require(full.actors(owner).size()==Candidates::LIMIT,"the list is bounded");
+        on=false;full.observe(late,0x70000,0x71000,any,any);require(full.actors(owner)==std::vector<uintptr_t>{late},"a full list drops actors that have come off");
         pointer(0x1c000+0x48,0x72000);
+    }
+    {
+        const char text[32]="replicated_hgun_bolt_pistol\x01 x";pointer(props+0x48,0x1a100);put(0x1a100,text);
+        require(object_name(actor,read)=="replicated_hgun_bolt_pistol","the object name ends at the first character that isn't part of one");
+        pointer(props+0x48,0);require(object_name(actor,read).empty(),"no name pointer, no name");
     }
     for(const std::string mode:{"commit","stale","partial","throw","poison"}){
         std::vector<Binding> bindings{*binding,*binding};bindings[1].instance+=0x100;bindings[1].bone=1;

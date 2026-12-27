@@ -214,6 +214,34 @@ void grounded_moves(){
 void sequencer(){
     using S=VrViewerSequencer;using namespace std::chrono;
     const auto t0=steady_clock::time_point{seconds(100)};
+    // Replay RC6: pause confirmed, flags drop to zero, next Start ignored.
+    for(int scenario=0;scenario<5;++scenario) {
+        S stuck;
+        const bool walker=scenario!=1;
+        auto poll=[&](unsigned flags,int ms){return stuck.update(flags,true,t0+milliseconds(ms),true,walker);};
+        stuck.request(0,t0);
+        poll(0,0);
+        require(poll(0x908,310).buttons==S::X,"hold X from confirmed pause");
+        require(poll(0,1350).buttons==(walker?0:S::X),"walker releases X on losing pause");
+        if(scenario==2) {
+            require(poll(0x108,1600).outcome==S::Outcome::entered,"late photo still enters");
+            continue;
+        }
+        require(poll(0,3500).outcome==S::Outcome::failed,"first miss sends no Back");
+        const int retry=scenario==3?20000:5900;
+        stuck.request(0,t0+milliseconds(retry));
+        require(poll(0,retry).buttons==S::START,"fresh hold tries normal pause");
+        if(scenario==4) {
+            require(poll(0x908,retry+330).buttons==S::X,"responsive pause enters normally");
+            continue;
+        }
+        auto back=poll(0,retry+3200);
+        if(scenario!=0) {require(!back.buttons && back.outcome==S::Outcome::failed,"no Marine or stale retry Back");continue;}
+        require(back.buttons==S::B && back.until==t0+milliseconds(retry+3200)+S::PULSE,"one bounded escape press");
+        require(poll(0,retry+3520).outcome==S::Outcome::exited,"escape returns control");
+        stuck.request(0,t0+milliseconds(retry+4000));poll(0,retry+4000);
+        require(poll(0,retry+7200).outcome==S::Outcome::failed,"no repeating Back");
+    }
     S seq;
     require(!seq.request(std::nullopt,t0) && !seq.request(0x108,t0) && !seq.request(0x10,t0),"refuses without flags, in the player's own photo mode and in cinematics");
     require(seq.request(0,t0) && seq.state()==S::State::releasing,"gameplay request first releases the character");

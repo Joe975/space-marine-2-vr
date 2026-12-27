@@ -78,17 +78,22 @@ function Set-Sm2MainHand($Profile, [string]$Hand) {
     return $Profile
 }
 
+# The app's "Play as Dreadnought" box (settings.json): only a real true counts, and only in a package that has
+# the Dreadnought. A setting left by a local build does nothing in a release.
+function Test-Sm2Dreadnought($Settings, $Package) { [bool]($Package.Dreadnought -and $Settings -and $Settings.dreadnought -is [bool] -and $Settings.dreadnought) }
+
 # Returns @{ Env = ordered name->value; Files = ordered path->content } for one launch.
 # The caller creates DumpDirectory, writes Files, then sets Env.
 # -Chase: the game's own chase camera with a gamepad (run-ordinary-headset.ps1 -ChaseCam). The
 # profile's runtime, shadows and trace still apply; its motion controls and gestures do not.
+# -Dreadnought: in first person the walker's own scale and eye placement (docs/DREADNOUGHT.md).
 function ConvertTo-Sm2Launch {
-    param([Parameter(Mandatory)]$Profile, [Parameter(Mandatory)][string]$ConfigDirectory, [Parameter(Mandatory)][string]$DumpDirectory, [switch]$Chase)
+    param([Parameter(Mandatory)]$Profile, [Parameter(Mandatory)][string]$ConfigDirectory, [Parameter(Mandatory)][string]$DumpDirectory, [switch]$Chase, [switch]$Dreadnought)
     $e = [ordered]@{}; $files = [ordered]@{}
     foreach ($name in $Sm2OrdinaryFlags) { $e['SM2VR_ORDINARY_' + $name] = '1' }
     if ($Profile.runtime -eq 'OpenXR') { $e['SM2VR_OPENXR'] = '1' } else { $e['SM2VR_OPENVR'] = '1' }
     $e['SM2VR_STEREO'] = '1'
-    $e['SM2VR_CALIBRATION'] = Join-Path $ConfigDirectory 'index.calibration'
+    $e['SM2VR_CALIBRATION'] = Join-Path $ConfigDirectory $(if ($Dreadnought -and -not $Chase) { 'dreadnought.calibration' } else { 'index.calibration' })
     $e['SM2VR_CAMERA_CONFIG'] = Join-Path $ConfigDirectory 'index_camera_modes.calibration'
     $e['SM2VR_ORDINARY_DUMP_DIR'] = $DumpDirectory
     $e['SM2VR_ORDINARY_SHADING_CONTROL'] = Join-Path $DumpDirectory 'shading.txt'

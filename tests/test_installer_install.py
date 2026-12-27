@@ -17,19 +17,24 @@ LAYOUT = int(re.search(r'(?m)^INPUT_LAYOUT = (\d+)', (REPO / 'scripts/build_vr_c
 BUILDERS = ('build_first_person.py', 'build_vr_diagnostics.py', 'build_vr_menus.py', 'build_vr_controls.py')
 # Built from the menus step, beside the controls pack.
 CHASE_BUILDER = 'build_chase_cam.py'
+# Adds the Dreadnought to a finished pack, once per view.
+WALKER_BUILDER = 'build_dreadnought.py'
 # Writes --out as "<previous pack>\n<script name> <inputs>", so the test sees the chain.
 STAND_IN = textwrap.dedent('''\
     import sys
     from pathlib import Path
     args = sys.argv[1:]
-    named = dict(zip(args[::2], args[1::2])) if '--camera-only' not in args else dict(zip(args[1::2], args[2::2]))
+    vr = '--vr' in args
+    args = [a for a in args if a not in ('--camera-only', '--vr')]
+    named = dict(zip(args[::2], args[1::2]))
     for key in ('--source', '--presets-pack', '--preset'):
         if key in named and not Path(named[key]).is_file():
             sys.exit(f'missing input {named[key]}')
-    base = named.get('--camera-pack') or named.get('--base-pack') or named.get('--base')
+    base = named.get('--camera-pack') or named.get('--base-pack') or named.get('--base') or named.get('--onto')
     previous = Path(base).read_text() if base else ''
     print('warning on stderr', file=sys.stderr)
-    Path(named['--out']).write_text(previous + Path(__file__).stem + '\\n')
+    Path(named['--out']).parent.mkdir(parents=True, exist_ok=True)
+    Path(named['--out']).write_text(previous + Path(__file__).stem + ('_vr' if vr else '') + '\\n')
     if Path(__file__).stem == 'build_vr_controls':
         Path(named['--out']).with_suffix('.json').write_text('{"input_layout": LAYOUT}')
     ''').replace('LAYOUT', str(LAYOUT))
@@ -38,9 +43,9 @@ STAND_IN = textwrap.dedent('''\
 SWING_V1 = '# swing\nmin_speed=1.0\nmax_angle=40\n'
 
 
-def make_package(root, failing=None, version='0.1.0', swing=SWING_V1):
+def make_package(root, failing=None, version='0.1.0', swing=SWING_V1, walker=True):
     (root / 'builders/config').mkdir(parents=True)
-    for name in BUILDERS + (CHASE_BUILDER,):
+    for name in BUILDERS + (CHASE_BUILDER,) + ((WALKER_BUILDER,) if walker else ()):
         body = 'import sys\nsys.exit("builder broke")\n' if name == failing else STAND_IN
         (root / 'builders' / name).write_text(body)
     (root / 'builders/inspect_grenade_equipment_layout.py').write_text('print("{}")\n')
@@ -102,6 +107,11 @@ class InstallTests(unittest.TestCase):
                          'the chase pack is the menus pack minus its cameras, without the motion controls')
         self.assertEqual(chase.parent, self.state / 'pack/chase')
         self.assertEqual(chase.name, pak.name)
+        walker = state['pack']['dreadnought']
+        self.assertEqual(Path(walker['path']).read_text(), pak.read_text() + 'build_dreadnought_vr\n')
+        self.assertEqual(Path(walker['chase']['path']).read_text(), chase.read_text() + 'build_dreadnought\n',
+                         "the chase view keeps the walker's own cameras")
+        self.assertEqual({Path(walker['path']).name, Path(walker['chase']['path']).name}, {pak.name})
         self.assertEqual(state['exe_timestamp'], '0x6ad10fcb')
         self.assertTrue(state['grenade_layout_verified'])
         self.assertEqual(state['game_files'], [])
@@ -164,6 +174,25 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(json.loads((self.state / 'install.json').read_text(encoding='utf-8'))['pack'], good)
         self.assertEqual(Path(good['path']).read_text().split(), [b[:-3] for b in BUILDERS])
         self.assertEqual([p.name for p in self.state.iterdir() if p.name.startswith('pack-build')], [])
+
+    def test_a_dreadnought_that_cannot_be_built_leaves_the_marine_playable(self):
+        make_package(self.package, failing=WALKER_BUILDER)
+        result = self.install()
+        self.assertEqual(result['problems'], [])
+        self.assertIsNone(result['state']['pack']['dreadnought'])
+        self.assertIn('builder broke', result['state']['pack']['dreadnought_error'])
+        self.assertFalse((self.state / 'pack/dreadnought').exists())
+
+    def test_a_release_without_the_dreadnought_installs_only_the_marine(self):
+        make_package(self.package)
+        self.install()
+        shutil.rmtree(self.package)
+        make_package(self.package, version='0.2.0', walker=False)  # A release over a local build.
+        result = self.install()
+        self.assertEqual(result['problems'], [])
+        self.assertIsNone(result['state']['pack']['dreadnought'])
+        self.assertIsNone(result['state']['pack']['dreadnought_error'])
+        self.assertFalse((self.state / 'pack/dreadnought').exists())
 
     def test_missing_game_pak_fails_the_install(self):
         make_package(self.package)

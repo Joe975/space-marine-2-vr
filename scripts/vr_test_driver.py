@@ -10,6 +10,7 @@ import argparse
 import json
 import math
 import os
+import time
 from pathlib import Path
 import uuid
 
@@ -88,7 +89,14 @@ def write_request(directory, text):
     temporary = directory / (uuid.uuid4().hex + ".tmp")
     try:
         temporary.write_text(text, encoding="ascii")
-        os.replace(temporary, directory / "request.txt")
+        for attempt in range(50):
+            try:
+                os.replace(temporary, directory / "request.txt")
+                break
+            except PermissionError:  # the game has the old request open for reading, for a moment
+                if attempt == 49:
+                    raise
+                time.sleep(.02)
     finally:
         temporary.unlink(missing_ok=True)
 

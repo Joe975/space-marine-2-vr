@@ -6,7 +6,70 @@ void require(bool value,const char* why) {if(!value) throw std::runtime_error(wh
 bool near(const vr_arm::Matrix& a,const vr_arm::Matrix& b) {for(size_t i=0;i<a.size();++i) if(std::abs(a[i]-b[i])>1e-4f) return false;return true;}
 auto at(float x,float y,float z) {auto result=vr_camera::IDENTITY;vr_arm::position(result,{x,y,z});return result;}
 }
+// The weapon the game has selected, from what hangs where. Object names, order and times from the 24 Dec
+// scripted test-room run (20261224_080439_weapon_slots_0804).
+void weapon_slots(vr_weapon::GripSwitch::Clock::time_point t0) {
+    using namespace std::chrono_literals;using namespace vr_weapon;
+    const auto sword=item("ssl_wpn_melee_chainsword_778"),pistol=item("replicated_hgun_bolt_pistol_authority_1"),bolter=item("replicated_arifle_auto_bolt_rifle_authority_2");
+    require(sword==Item::melee && pistol==Item::pistol && bolter==Item::primary,"the live object names");
+    for(const auto* gun:{"hgun_bolt_carbine","hgun_heavy_bolt_pistol","siege_plasma_pistol","siege_heavy_bolt_pistol"}) require(item(gun)==Item::pistol,"every one handed gun is a pistol");
+    for(const auto* gun:{"arifle_bolt_rifle_tac_reserve","brifle_stalker_bolt_rifle","hwpn_heavy_bolter","pwpn_plasma_exterminator","shotgun_meltagun","smg_bolt_carbine","aux_grenade_launcher","siege_las_fusil"})
+        require(item(gun)==Item::primary,"every two handed gun is a primary");
+    require(item("hgun_bolt_pistol_gun_strike_hidden")==Item::other && item("hgun_grappling_gun_strike_hidden")==Item::other && item("")==Item::other,"a gun strike's own gun and an unread name are neither");
+    const auto read=[](std::initializer_list<Hung> hung){return held(std::span{hung.begin(),hung.size()});};
+    const Hung sword_away{"melee_weapon_pivot",sword},sword_out{"GUN_R",sword},pistol_away{"second_weapon_pivot",pistol},pistol_out{"Gun_pose",pistol},bolter_away{"first_weapon_pivot",bolter},bolter_out{"Gun_pose",bolter};
+    const auto primary_held=read({sword_away,pistol_away,bolter_out}),swung=read({sword_out,pistol_away,bolter_away}),pistol_held=read({sword_out,pistol_out,bolter_away}),between=read({sword_away,pistol_away,bolter_away});
+    require(primary_held==Held::primary && pistol_held==Held::pistol,"the gun on Gun_pose is the one selected");
+    require(swung==Held::primary,"both guns away with the sword out: a primary put away for a swing");
+    require(between==Held::unsure && read({pistol_out,bolter_out})==Held::unsure,"nothing out, or both: no answer");
+    require(read({sword_out,pistol_away})==Held::unknown && read({sword_out,bolter_away})==Held::unknown && read({})==Held::unknown,"without both guns in view the bones decide");
+    require(read({{"GUN_R",item("hwpn_heavy_bolter")},pistol_out})==Held::pistol,"a heavy weapon put away hangs on GUN_R");
+    // Steps the switch at 30 Hz. `reading` is what the bones say.
+    const auto run=[](GripSwitch& g,Held slots,std::optional<Grip> reading,auto from,std::chrono::milliseconds length,bool fire=false){
+        std::optional<Grip> last;for(auto t=0ms;t<=length;t+=33ms) {if(fire) g.fire(from+t);g.slots(slots,from+t);last=g.update(reading,from+t);}return last;};
+    {
+        GripSwitch fresh;
+        require(!run(fresh,between,Grip::left,t0,300ms),"ambiguous first sample cannot claim a pistol");
+        require(run(fresh,primary_held,std::nullopt,t0+1s,33ms)==Grip::right && !fresh.seated(),"primary awaits a socket");
+        require(run(fresh,between,Grip::right,t0+2s,500ms)==Grip::right && !fresh.seated(),"ambiguous samples cannot seat a grip");
+        require(run(fresh,primary_held,Grip::right,t0+3s,500ms)==Grip::right && fresh.seated(),"clear samples seat the primary");
+    }
+    GripSwitch g;require(run(g,primary_held,Grip::right,t0,300ms)==Grip::right,"fixture: the bolter");
+    // 08:10:00.688: the swing. Gun_pose sits empty on GUN_L for seconds.
+    require(run(g,swung,Grip::left,t0+1s,5s)==Grip::right && run(g,primary_held,std::nullopt,t0+7s,500ms,true)==Grip::right,"a swing and the shot after it keep the bolter right");
+    // 08:10:27.891: the swap to the pistol.
+    g.weapon_switch(t0+10s);
+    require(run(g,between,Grip::right,t0+10s,66ms)==Grip::right && run(g,pistol_held,std::nullopt,t0+10s+99ms,66ms)==Grip::right,"no change before the pistol has been out for SLOT_HOLD");
+    require(run(g,pistol_held,Grip::left,t0+10s+198ms,300ms)==Grip::left && g.seated(),"the pistol lands left and settles on its socket");
+    require(run(g,pistol_held,std::nullopt,t0+11s,3s,true)==Grip::left && run(g,pistol_held,Grip::two_handed,t0+15s,2s)==Grip::left,"the pistol stays left whatever the bones do");
+    // 08:10:33.3 to 36.2: a swing, a swap the game answers 1.3 s later, and another swing.
+    g.swing(t0+20s);g.weapon_switch(t0+20s+800ms);
+    require(run(g,pistol_held,Grip::left,t0+20s+800ms,1300ms)==Grip::left,"a swap after a swing waits for the game");
+    require(run(g,swung,std::nullopt,t0+22s+133ms,33ms)==Grip::left && run(g,primary_held,std::nullopt,t0+22s+199ms,99ms)==Grip::right && !g.seated(),"and lands with the bolter");
+    require(run(g,swung,Grip::left,t0+23s,2s)==Grip::right && g.swing_lands()==0 && g.fire_lands()==0 && g.slot_lands()==3,"the next swing keeps it, with no guess made");
+    // No swap asked for: a respawn with the pistol out, and the reverse (31 Oct 20:56:21).
+    g.new_actor();require(run(g,pistol_held,Grip::left,t0+30s,132ms)==Grip::left,"a pistol out after a respawn goes left at once");
+    require(run(g,primary_held,Grip::left,t0+32s,132ms)==Grip::right,"a primary the game brings back by itself goes right");
+    require(run(g,primary_held,Grip::two_handed,t0+33s,300ms)==Grip::two_handed,"the bones still tell the primary grips apart");
+    require(run(g,Held::unknown,Grip::left,t0+34s,2s)==Grip::two_handed,"slots lost: the bone rules, from where it stood");
+    GripSwitch first;require(run(first,swung,Grip::left,t0,0ms)==Grip::right,"a first look mid-swing is the primary");
+}
 int main(int argc,char** argv) {try {
+    {
+        using namespace std::chrono_literals;
+        using G=vr_weapon::Grip;
+        vr_weapon::FitGuard guard;
+        const auto start=vr_weapon::FitGuard::Time{};
+        auto bad=at(.25f,0,0),good=at(0,0,0);
+        bad[0]=bad[10]=0;bad[2]=-1;bad[8]=1;
+        auto out=guard.resolve(G::left,true,bad,bad,1,start);
+        for(int i=1;i<=7;++i) out=guard.resolve(G::left,true,out,good,1,start+i*40ms);
+        require(out==good,"stable pistol socket repairs a sideways, displaced first frame");
+        require(guard.resolve(G::right,true,bad,bad,1,start+400ms)==bad,"separate primary fit");
+        require(guard.resolve(G::left,true,bad,bad,1,start+500ms)==good,"reject bad redraw");
+        require(guard.resolve(G::left,false,bad,bad,1,start+600ms)==good,"ignore transient carry");
+        for(int i=0;i<40;++i) require(guard.resolve(G::two_handed,true,bad,good,1,start+1s+i*40ms)==bad,"heavy slide cannot teach a fit");
+    }
     const std::vector<std::string> names{"ROOT","BACKup","ARM2R","HANDR","GUN_ANIM","Gun_pose","OTHER"};
     std::vector<int32_t> parents{-1,0,1,2,1,4,0};
     std::vector<vr_arm::Matrix> original{at(10,0,20),at(0,1,0),at(.3f,.3f,0),at(.4f,0,0),at(.1f,.2f,.3f),at(.2f,0,0),at(0,0,3)};
@@ -240,6 +303,45 @@ int main(int argc,char** argv) {try {
         vr_weapon::GripSwitch flap;flap.update(Grip::right,t0);flap.weapon_switch(t0+1s);
         require(flap.update(Grip::two_handed,t0+1s+10ms)==Grip::right && flap.update(Grip::two_handed,t0+1s+300ms)==Grip::two_handed,"fixture: a primary-to-primary change");
         require(flap.update(Grip::left,t0+1s+400ms)==Grip::two_handed && flap.update(Grip::left,t0+1s+700ms)==Grip::left,"the pistol drawn with the same press still lands");
+        // 31 Oct 18:51:52.396 (30 Hz trace): a swing, the hip swap 0.77 s later, and the bolter on GUN_L from its
+        // first frame (the melee stance): never off both sockets for DRAW_HOLD. It stayed in the left hand 10 s.
+        const auto swap_after=[&](vr_weapon::GripSwitch& g,std::chrono::milliseconds since_swing){
+            g.update(Grip::left,t0);g.swing(t0+1s);g.swing(t0+1s+30ms);
+            const auto press=t0+1s+30ms+since_swing;g.weapon_switch(press);g.weapon_switch(press+50ms);return press;};
+        vr_weapon::GripSwitch swung;auto press=swap_after(swung,770ms);
+        require(swung.update(Grip::left,press+340ms)==Grip::left,"a swap after a swing: under SWING_LAND nothing changes");
+        require(swung.update(Grip::left,press+350ms)==Grip::right && swung.swing_lands()==1 && !swung.seated(),
+            "a swap after a swing lands the primary in the right hand though it never leaves GUN_L");
+        require(swung.update(Grip::left,press+1s)==Grip::right && swung.update(Grip::left,press+8s)==Grip::right && swung.switches()==1,"and it stays there through the melee carry");
+        swung.weapon_switch(press+10s);
+        require(swung.update(Grip::left,press+10s+100ms)==Grip::right && swung.update(Grip::left,press+10s+400ms)==Grip::left,"the next swap still brings the pistol back to the left hand");
+        vr_weapon::GripSwitch long_after;press=swap_after(long_after,vr_weapon::GripSwitch::SWING_NEAR+1ms);
+        require(long_after.update(Grip::left,press+350ms)==Grip::left && long_after.update(Grip::left,press+2s)==Grip::left,"a swap long after a swing needs the draw, as before");
+        vr_weapon::GripSwitch swing_only;swing_only.update(Grip::left,t0);swing_only.swing(t0+1s);
+        require(swing_only.update(Grip::left,t0+1s+400ms)==Grip::left && swing_only.update(Grip::left,t0+3s)==Grip::left,"swings with the pistol out and no swap keep the pistol");
+        vr_weapon::GripSwitch from_primary;from_primary.update(Grip::right,t0);from_primary.swing(t0+1s);from_primary.weapon_switch(t0+1s+500ms);
+        require(from_primary.update(Grip::left,t0+1s+600ms)==Grip::right && from_primary.update(Grip::left,t0+1s+900ms)==Grip::left && from_primary.update(Grip::left,t0+3s)==Grip::left && from_primary.swing_lands()==0,
+            "a swap to the pistol after a swing lands the pistol and does not bounce back");
+        weapon_slots(t0);
+        // 31 Oct 18:52:00.330 and 20:56:21.910: the bolter fired from the left hand leaves both sockets for
+        // 1.7 to 2.5 s. The pistol never left GUN_L for more than 0.11 s while firing (13 traces).
+        const auto fire_off=[&](vr_weapon::GripSwitch& g,std::chrono::milliseconds length,std::chrono::milliseconds frame,bool fire){
+            g.update(Grip::left,t0);std::optional<Grip> last;
+            for(auto t=0ms;t<=length;t+=frame) {if(fire) g.fire(t0+1s+t);last=g.update(none,t0+1s+t);}
+            return last;};
+        vr_weapon::GripSwitch bolter_fire,pistol_fire,no_fire,stalled;
+        require(fire_off(bolter_fire,200ms,20ms,true)==Grip::right && bolter_fire.fire_lands()==1 && !bolter_fire.seated(),"firing off both sockets for FIRE_OFF is a primary: right hand");
+        require(fire_off(pistol_fire,120ms,20ms,true)==Grip::left && pistol_fire.update(Grip::left,t0+1s+140ms)==Grip::left && pistol_fire.fire_lands()==0,"the pistol's recoil stays the pistol");
+        require(fire_off(no_fire,3000ms,20ms,false)==Grip::left,"off both sockets without firing or a swap (sprint) stays the pistol");
+        require(fire_off(stalled,220ms,220ms,true)==Grip::left,"two frames either side of a stall are not FIRE_OFF of firing");
+        vr_weapon::GripSwitch slow_fire;
+        require(fire_off(slow_fire,240ms,60ms,true)==Grip::right,"a slow scene (17 Hz) still lands it");
+        vr_weapon::GripSwitch burst;burst.update(Grip::left,t0);
+        for(auto t=0ms;t<=2000ms;t+=20ms) {burst.fire(t0+1s+t);burst.update(t.count()%200<100?none:std::optional{Grip::left},t0+1s+t);}
+        require(burst.current()==Grip::left,"a long burst that keeps coming back to GUN_L is the pistol");
+        vr_weapon::GripSwitch old_fire;old_fire.update(Grip::left,t0);old_fire.fire(t0+1s);
+        for(auto t=300ms;t<=1500ms;t+=20ms) old_fire.update(none,t0+1s+t);
+        require(old_fire.current()==Grip::left,"a shot already released does not count");
         // Through retarget: the drawn bolter is driven by the right hand.
         vr_weapon::GripSwitch drawn;
         const auto pistol_held=vr_weapon::retarget(sockets(.56f,-.2f,at(0,0,-.2f)),driven,parents,names,vr_camera::IDENTITY,vr_camera::IDENTITY,1,std::nullopt,std::nullopt,std::nullopt,&drawn,t0);
@@ -330,6 +432,21 @@ int main(int argc,char** argv) {try {
             require(landing && !landing->seated && near(landing->relative,chainsword_socket),"no carried gun: the socket");
             landing=step(carry,landing,away,t0+1s+100ms);
             require(landing && near(landing->world,wanted),"the first carried frame corrects it");
+            // A primary landed on GUN_L right after a swing (31 Oct 18:51:53) takes the last seated primary's fit,
+            // not GUN_R in the chainsword's grip, and gives it up for the socket like any provisional fit.
+            vr_weapon::GripSwitch melee;
+            const auto melee_step=[&](const std::vector<vr_arm::Matrix>& pose,const vr_weapon::Attachment& last,vr_weapon::GripSwitch::Clock::time_point when){
+                return vr_weapon::retarget(pose,driven,parents,names,vr_camera::IDENTITY,vr_camera::IDENTITY,1,last.hand,last.relative,last.grip,&melee,when,last.seated,nullptr,seat);};
+            const auto pistol_grip_pose=with_socket(pistol_on_socket,chainsword_socket);
+            auto held_pistol=step(pistol_grip_pose,std::nullopt,melee,t0);
+            melee.swing(t0+1s);melee.weapon_switch(t0+1s+500ms);
+            auto landed_melee=melee_step(pistol_grip_pose,*held_pistol,t0+1s+850ms);
+            require(landed_melee && landed_melee->hand==1 && !landed_melee->seated && near(landed_melee->relative,seat) && near(landed_melee->world,wanted),
+                "landed on GUN_L: the last primary's fit, not the chainsword's angle");
+            landed_melee=melee_step(pistol_grip_pose,*landed_melee,t0+2s+500ms);
+            require(landed_melee && near(landed_melee->relative,seat),"and it holds through the melee carry");
+            landed_melee=melee_step(on_gun,*landed_melee,t0+3s);landed_melee=melee_step(on_gun,*landed_melee,t0+3s+260ms);
+            require(landed_melee && landed_melee->seated && near(landed_melee->relative,seat),"until GUN_R seats it");
             // Never carried at all: the seat still replaces the provisional socket, once.
             vr_weapon::GripSwitch never;never.update(Grip::left,t0);never.new_actor();
             auto direct=step(out_of_reach,std::nullopt,never,t0+1s);

@@ -92,6 +92,9 @@ because Touch has no trackpads. Played a little on a Meta Quest 3 over Steam Lin
 
 ## Menus
 
+Tap left B to pause on Index. Look just below the game panel for a reminder of the controls.
+Press the **right edge of the left trackpad** firmly to use a stim.
+
 The pause menu and the full-screen menus that keep the world running (the Battle Barge's mission
 select, training, the Datavault) show whole on a panel fixed in the room. The face buttons are the
 pad's four: right A = A (confirm), right B = B (back, also closes the pause menu), left A = X (held),

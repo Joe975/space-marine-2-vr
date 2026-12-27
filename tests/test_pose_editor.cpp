@@ -24,7 +24,7 @@ void anchored_gestures(const Model& model,const std::vector<Matrix>& entry){
         auto focused=model;focused.handles={handle};Editor editor;require(editor.begin(focused,entry),"anchored editor begins");
         Input input;input.active=true;input.units=units;auto hand=world[handle.bone];
         vr_arm::position(hand,vr_arm::add(handle.point(world),{.001f*units,0,0}));input.hands[0]=hand;
-        if(handle.finger)input.hands[1]=world[*model.find(handle.hand?"HANDR":"HANDL")];
+        if(handle.finger)input.hands[1]=world[*model.wrists[handle.hand]];
         editor.input(input);input.triggers[0]=1;editor.input(input);require(editor.selected()==handle.bone,"body/finger attachment can be grabbed without snapping");
         // Across the bone: no length change. bone_length_gestures covers pulls along it.
         auto pulled=hand;const auto side=across(world,model,handle.bone);for(int k=0;k<3;++k)pulled[12+k]+=3*units*side[k];input.hands[0]=pulled;
@@ -56,7 +56,7 @@ void bone_length_gestures(const Model& model,const std::vector<Matrix>& entry){
         const auto pull=[&](float distance){
             Editor editor;require(editor.begin(focused,entry),"length editor begins");Input input;input.active=true;input.units=units;
             auto hand=world[bone];vr_arm::position(hand,handle.point(world));input.hands[0]=hand;
-            if(handle.finger)input.hands[1]=world[*model.find(handle.hand?"HANDR":"HANDL")];
+            if(handle.finger)input.hands[1]=world[*model.wrists[handle.hand]];
             editor.input(input);input.triggers[0]=1;editor.input(input);require(editor.selected()==bone,"length handle grabbed");
             for(int k=0;k<3;++k)input.hands[0]->at(12+k)+=distance*axis[k];editor.input(input);
             auto result=editor.locals();input.triggers[0]=0;editor.input(input);editor.undo();require(editor.locals()==entry,"undo restores the bone length");
@@ -90,7 +90,7 @@ void face_offset_gestures(const Model& model,const std::vector<Matrix>& entry){
         auto focused=model;focused.handles={handle};Editor editor;editor.begin(focused,entry);Input in;in.active=true;in.units=units;
         const auto original=handle.point(world);in.head=vr_arm::add(original,{-units,0,0});auto expected=original;expected[0]-=.20f*units;
         auto hand=vr_camera::IDENTITY;vr_arm::position(hand,expected);in.hands[0]=hand;
-        if(handle.finger){auto wrist=vr_camera::IDENTITY;vr_arm::position(wrist,headward_point(vr_arm::position(world[*model.find(handle.hand?"HANDR":"HANDL")]),*in.head,.20f*units));in.hands[1]=wrist;}
+        if(handle.finger){auto wrist=vr_camera::IDENTITY;vr_arm::position(wrist,headward_point(vr_arm::position(world[*model.wrists[handle.hand]]),*in.head,.20f*units));in.hands[1]=wrist;}
         const auto revision=editor.revision();editor.input(in);const auto markers=editor.markers(entry);
         require(!markers.empty()&&vr_arm::length(vr_arm::sub(markers.front().point,expected))<.00002f,"every node renders 20 player centimetres toward the common headset centre at every viewer scale");
         require(markers.size()>=2&&markers[1].point==vr_arm::position(hand),"the hand pointer stays at the physical grip while only the node moves");
@@ -130,6 +130,7 @@ void face_offset_gestures(const Model& model,const std::vector<Matrix>& entry){
         in.hands[0]->at(12)-=.02f;editor.input(in);require(editor.markers(entry).empty(),"a hand 31cm from the shifted node hides the overlay");
     }
 }
+#include "test_dreadnought_pose.h"
 void breadcrumb_checks(){
     struct Buffer:std::stringbuf {unsigned flushes{};int sync()override{++flushes;return 0;}}buffer;
     std::ostream out{&buffer};PoseEditBreadcrumbs log;
@@ -150,7 +151,8 @@ int main(int argc,char** argv){try {
     }
     require(headward_point({0,0,0},{0,0,0},.15f)==Vector{0,0,0},"a node at the headset never divides by zero");
     require(vr_arm::length(vr_arm::sub(headward_point({0,0,.1f},{0,0,0},.15f),{0,0,.01f}))<.000001f,"nearby nodes stay in front of the headset rather than crossing through it");
-    for(int fixture=1;fixture<argc;++fixture){
+    require(argc>=2,"Dreadnought fixture given");dreadnought_pose(argv[1]);
+    for(int fixture=2;fixture<argc;++fixture){
         std::ifstream in{argv[fixture]};nlohmann::json captured;in>>captured;
         const auto names=captured.at("names").get<std::vector<std::string>>();
         const auto parents=captured.at("parents").get<std::vector<int32_t>>();

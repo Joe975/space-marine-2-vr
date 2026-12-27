@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("driver", ROOT / "scripts/vr_test_driver.py")
@@ -106,6 +107,17 @@ class DriverTests(unittest.TestCase):
             driver.write_request(directory, "STOP two\n")
             self.assertEqual((directory / "request.txt").read_text(), "STOP two\n")
             self.assertEqual([p.name for p in directory.iterdir()], ["request.txt"])
+
+    def test_request_waits_while_the_game_reads_the_old_one(self):
+        real, refusals = driver.os.replace, [PermissionError(5, "in use")] * 2
+        def busy(source, target):
+            if refusals:
+                raise refusals.pop()
+            real(source, target)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(driver.os, "replace", busy):
+            driver.write_request(Path(folder), "next")
+            self.assertEqual((Path(folder) / "request.txt").read_text(), "next")
+            self.assertEqual(len(list(Path(folder).iterdir())), 1)
 
     def test_report_measures_native_outcome_instead_of_requested_direction(self):
         records = [{"type": "event", "event": "test_driver", "t": 1, "detail": "abc running "}]

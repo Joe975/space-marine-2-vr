@@ -161,13 +161,16 @@ function Start-Sm2Play {
     Repair-Sm2AfterCrash -Game $Game -StateRoot $StateRoot -LogRoot $LogRoot | Out-Null
     $install = Read-Sm2InstallState $StateRoot
     $settings = Read-Sm2Json (Join-Path $StateRoot 'settings.json')
-    $playProfile = Set-Sm2MainHand (Read-Sm2Profile $Package.Profile) $(if ($settings) { $settings.main_hand })
+    $dreadnought = Test-Sm2Dreadnought $settings $Package
+    $walkerPack = $(if ($dreadnought) { Get-Sm2DreadnoughtPack $install -Chase:($View -eq 'chase') })
+    # The Dreadnought's gun is its right arm, whichever hand the player picked.
+    $playProfile = Set-Sm2MainHand (Read-Sm2Profile $Package.Profile) $(if ($dreadnought) { 'right' } elseif ($settings) { $settings.main_hand })
     $playProfile = Set-Sm2Turn $playProfile $(if ($settings) { $settings.turn }) $(if ($settings) { $settings.turn_speed })
     $playProfile = Set-Sm2StickPitch $playProfile $(if ($settings) { $settings.stick_pitch })
     $playProfile = Set-Sm2DiagnosticLog $playProfile $(if ($settings) { $settings.diagnostic_log })
     $runDir = Join-Path $StateRoot ('runs\' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '_play')
-    $launch = ConvertTo-Sm2Launch -Profile $playProfile -ConfigDirectory (Join-Path $StateRoot 'config') -DumpDirectory (Join-Path $runDir 'dump') -Chase:($View -eq 'chase')
-    $pack = $(if ($View -eq 'chase') { $install.pack.chase.path } else { $install.pack.path })
+    $launch = ConvertTo-Sm2Launch -Profile $playProfile -ConfigDirectory (Join-Path $StateRoot 'config') -DumpDirectory (Join-Path $runDir 'dump') -Chase:($View -eq 'chase') -Dreadnought:$dreadnought
+    $pack = $(if ($walkerPack) { $walkerPack } elseif ($View -eq 'chase') { $install.pack.chase.path } else { $install.pack.path })
     if ($launch.Env.Contains('SM2VR_GRENADE_NATIVE_PROBE')) {
         if ($install.grenade_layout_verified) { $launch.Env['SM2VR_GRENADE_EQUIPMENT_LAYOUT'] = '192' }
         else { foreach ($n in 'SM2VR_GRENADE_NATIVE_PROBE', 'SM2VR_GRENADE_AIM', 'SM2VR_GRENADE_AIM_CONFIG') { $launch.Env.Remove($n) } }

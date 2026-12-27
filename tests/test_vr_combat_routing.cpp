@@ -8,6 +8,18 @@ auto at(float x,float y,float z){auto m=vr_camera::IDENTITY;m[12]=x;m[13]=y;m[14
 int main(){try{
     using namespace std::chrono_literals;
     auto t=VrCombatRouting::Clock::now();const auto step=[&]{t+=20ms;return t;};
+    {
+        VrCombatRouting route;VrControllerSample pad;
+        route.update(pad,false,false,step());
+        pad.confirm=true;route.update(pad,false,false,step());
+        require(route.snapshot().strike,"Marine dodge primes a gun strike");
+        pad.walker=true;pad.aim=1;route.update(pad,false,false,step());
+        require(!route.snapshot().strike && !pad.fire && pad.aim==1,"walker dodge cannot fire or inherit a Marine strike");
+        pad.confirm=false;pad.parry=1;route.update(pad,false,false,step());
+        require(!pad.fire && pad.aim==1,"walker parry input cannot fire");
+        pad.parry=0;pad.fire=1;route.update(pad,false,false,step());
+        require(pad.fire==1 && pad.aim==1,"walker fire remains independent");
+    }
     VrCombatRouting routing;VrControllerSample s;
     routing.update(s,false,false,step());s.fire=.8f;s.aim=.3f;routing.update(s,false,false,step());
     require(s.fire==.8f && s.aim==.3f && !s.chainsword_rev,"rifle keeps right fire and left aim, and never revs");

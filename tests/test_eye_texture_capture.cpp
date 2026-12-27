@@ -42,6 +42,8 @@ int main(int argc,char** argv) {
         const auto dump=std::filesystem::temp_directory_path()/("sm2vr-eye-test-"+std::to_string(GetCurrentProcessId()));
         std::filesystem::remove_all(dump);
         VrMenuPanel panel;panel.width_degrees=60;
+        require(!panel.controls && VrMenuPanel::page(false,false,false)==1 && VrMenuPanel::page(false,true,true)==4 &&
+            VrMenuPanel::page(true,false,true)==5 && VrMenuPanel::page(true,true,false)==6,"pause controls follow device and role");
         require(panel.active(true,0x908,0x908,false) && !panel.active(true,0,0,false) && !panel.active(true,0x800,0x800,false) && !panel.active(true,0xc00,0xc00,false) && !panel.active(true,0x1800,0x1800,false) &&
             !panel.active(true,0x400,0x400,false) && !panel.active(true,0x108,0x108,false) && !panel.active(true,0x908,0x908,true) && !panel.active(true,0x810,0x810,true) &&
             !panel.active(false,0x800,0x800,false),"menu gate: the pause menu only; never gameplay (0, 0x108), the Battle Barge (0x800) or cutscenes (0x810)");
@@ -56,6 +58,7 @@ int main(int argc,char** argv) {
         vr_projection::build({-.8f,1.2f,-1,1},.1f,100,menu_right.projection);
         menu_left.runtime_eye_to_head[12]=-.064f;menu_right.runtime_eye_to_head[12]=.064f;
         menu_left.screen_menu=menu_right.screen_menu=true;menu_left.menu_panel=menu_right.menu_panel=panel;
+        menu_left.menu_panel.controls=menu_right.menu_panel.controls=VrMenuPanel::page(true,false,false);
         const auto left_uv=panel.transform(menu_left.projection,menu_left.runtime_eye_to_head,1);
         auto wider=panel;wider.width_degrees=90;auto further=panel;further.distance_metres=4;
         require(left_uv && wider.transform(menu_left.projection,menu_left.runtime_eye_to_head,1)!=left_uv &&
@@ -96,6 +99,12 @@ int main(int argc,char** argv) {
             const auto header=std::string{"P6\n128 128\n255\n"};require(contents.starts_with(header),"menu composition must preserve output dimensions");
             unsigned left=128,right=0;
             for(unsigned x=0;x<128;++x) if(static_cast<unsigned char>(contents[header.size()+(64*128+x)*3])>250) {left=std::min(left,x);right=std::max(right,x);}
+            unsigned letters{};
+            for(unsigned y=103;y<121;++y) for(unsigned x=0;x<128;++x) {
+                const auto pixel=header.size()+(y*128+x)*3;
+                if(static_cast<unsigned char>(contents[pixel+1])>90) ++letters;
+            }
+            require(letters>8,"each eye shows readable ink below the native menu");
             const float centre=(left+right+1)/256.f;
             const auto& eye_meta=eye?menu_right:menu_left;
             const float expected=(1+eye_meta.projection[8])/2-eye_meta.projection[0]*eye_meta.runtime_eye_to_head[12]/(2*panel.distance_metres);

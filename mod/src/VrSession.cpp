@@ -251,6 +251,12 @@ std::optional<VrGuardGuide::Draw> VrSession::guard_guide(std::chrono::steady_clo
 }
 VrGuardGuide::Tracker::Status VrSession::guard_guide_status() const { std::lock_guard lock{m_mutex};return m_guard_guide.status(); }
 void VrSession::enable_left_push(bool value) { std::lock_guard lock{m_mutex};m_left_push_enabled=value;m_left_push.reset(); }
+unsigned VrSession::controls_page(const VrControllerInput& input) const {
+    if(!input.snapshot().enabled) return 0; // Chase camera or native gamepad passthrough.
+    std::lock_guard lock{m_mutex};
+    return VrMenuPanel::page(m_walker,m_touch_controls,m_left_handed);
+}
+void VrSession::set_walker(bool value) { std::lock_guard lock{m_mutex};if(value!=m_walker) { m_combat.reset();m_walker_resume={};m_left_push.reset();m_swing.reset(); }m_walker=value; }
 bool VrSession::left_push_enabled() const { std::lock_guard lock{m_mutex};return m_left_push_enabled; }
 void VrSession::set_left_handed(bool value) { std::lock_guard lock{m_mutex};m_left_handed=value;invalidate(); }
 bool VrSession::left_handed() const { std::lock_guard lock{m_mutex};return m_left_handed; }
@@ -356,6 +362,7 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
         // Native pause/settings: no stereo frames, but the menu panel is live. Pass buttons and
         // the raw stick through for menu navigation; motion gestures stay off.
         auto menu=(panel_over_stereo || now<m_menu_input_until) && foreground && input.snapshot(now).enabled?m_backend->controllers():std::nullopt;
+        if(menu)m_touch_controls=menu->touch_layout;
         const auto raw_menu=menu;
         // Keeps sticks, A/B/X/Y routes, start, triggers (menu tabs) and trackpad back; drops turn,
         // sprint, recenter and every motion gesture.
@@ -387,6 +394,7 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
         if(vr_trace::Recorder::get().enabled()) trace_input_locked(input,now,menu,raw_menu,false,false,true);
         return;}
     auto sample = foreground && input.snapshot(now).enabled ? (ordinary?m_ordinary_frames.back().input:m_backend->controllers()) : std::nullopt;
+    if(sample)m_touch_controls=sample->touch_layout;
     const auto raw_sample=sample;
     // Left A: tap = class ability (native Y), one-second hold = recenter. On Touch, left X holds
     // native Y while held and X with Y held for a second recenters (VrTouchXButton).
@@ -439,7 +447,7 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
     // Holsters read the raw right grip before grip melee is masked; a squeeze in a zone
     // belongs to the holster, never to grip melee.
     const auto slot=m_holster.update(hands_fresh?std::optional{m_swing_pose->head}:std::nullopt,zone_right,
-        sample?sample->melee:0,m_holster_enabled && foreground && sample && armed,now,secondary_equipped,holster_acquisition);
+        sample?sample->melee:0,m_holster_enabled && !m_walker && foreground && sample && armed,now,secondary_equipped,holster_acquisition);
     if(sample && m_holster_enabled) {
         sample->select_primary=slot==VrHolster::Slot::primary;sample->select_secondary=slot==VrHolster::Slot::secondary;sample->salute=slot==VrHolster::Slot::salute;
         if(m_holster.owns_grip()) sample->melee=0;
@@ -455,7 +463,7 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
     const bool continuing_support=gestures_allowed && secondary_equipped==std::optional{false} &&
         (m_two_hand_enabled?m_two_hand_grip.state().reserved:(m_support.snapshot().held && m_support.contains(zone_right,zone_left))) && sample->parry>VrHolster::RELEASE;
     const auto throws_before=m_grenade.snapshot().throws;
-    const bool grenade=m_grenade.update(left_head,zone_left,sample?sample->parry:0,m_grenade_enabled && gestures_allowed && !continuing_support,now,left_fresh?std::optional{m_left_pose->captured}:std::nullopt);
+    const bool grenade=m_grenade.update(left_head,zone_left,sample?sample->parry:0,m_grenade_enabled && !m_walker && gestures_allowed && !continuing_support,now,left_fresh?std::optional{m_left_pose->captured}:std::nullopt);
     if(!gestures_allowed || !m_grenade_enabled || !left_fresh) m_throw_aim.reset();
     else if(m_grenade.snapshot().throws!=throws_before && left_head && left_hand && m_reference) {
         // Gaze yaw and hand release velocity choose the direction (VrGrenadeAim). Tracking
@@ -477,7 +485,7 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
             }
         }
     }
-    const bool support_allowed=gestures_allowed && secondary_equipped==std::optional{false} && !m_grenade.owns_grip() &&
+    const bool support_allowed=!m_walker && gestures_allowed && secondary_equipped==std::optional{false} && !m_grenade.owns_grip() &&
         (!m_two_hand_enabled || (m_support_contact && m_support_contact->actor==m_swing_actor));
     const bool supporting=m_two_hand_enabled?
         m_two_hand_grip.update(m_support_contact,right_hand,left_hand,sample?sample->parry:0,support_allowed,m_epoch,now):
@@ -510,7 +518,7 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
     // A grenade held or thrown pauses and latches the guard; a hand merely resting in the belt zone
     // only pauses it, so a raise straight out of the belt guards at once (VrGuard::poll, 26 Oct).
     const bool grenade_busy=m_grenade_enabled && m_grenade.busy(),at_belt=m_grenade_enabled && m_grenade.owns_grip() && !grenade_busy;
-    const bool guard=m_guard.poll(left_head,zone_left,sample?sample->aim:0,m_guard_enabled && gestures_allowed && !supporting && !support_reserved && !actual_contact && !two_handed && !grenade_busy,at_belt,m_guard_belt_latch,now);
+    const bool guard=m_guard.poll(left_head,zone_left,sample?sample->aim:0,m_guard_enabled && !m_walker && gestures_allowed && !supporting && !support_reserved && !actual_contact && !two_handed && !grenade_busy,at_belt,m_guard_belt_latch,now);
     if(sample && m_guard_enabled) sample->guard=guard;
     // Only the confirmed pistol/chainsword loadout owns sword motion. The raw
     // right trigger held (not a resting finger) selects power; the left trigger can still
@@ -530,17 +538,21 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
     const bool sword=m_combat.sword_out(secondary_equipped,now);
     const bool gun_quiet=m_gun_gate.update(sample?sample->fire:1,sample?sample->aim:1,supporting,now);
     melee.gun=!sword && m_combat.gun_out(secondary_equipped,now);
-    melee.allowed=m_swing_enabled && m_swing_actor && foreground && sample && touch_allowed && (sword || loadout_unknown || (melee.gun && gun_quiet)) &&
+    melee.allowed=m_swing_enabled && !m_walker && m_swing_actor && foreground && sample && touch_allowed && (sword || loadout_unknown || (melee.gun && gun_quiet)) &&
         std::abs(sample->turn_x)<0.7f && armed && !(m_holster_enabled && (melee.gun?m_holster.quiets_gun_swing(now):m_holster.quiets_swing(now)));
     melee.zone_block=m_holster_enabled && m_holster.blocks_swing();
     const bool swing=vr_melee_poll(m_swing,m_left_motion,melee,now);
     if(m_swing.snapshot().swings!=swings_before) { m_guard.yield(now);if(m_swing_observer) m_swing_observer(now); }
     if(sample) { sample->swing_melee=swing;sample->swing_power=swing && m_swing.snapshot().power; }
-    // Left-arm push or punch: knockback (the native held strike), sword out only.
+    // Left-arm push or punch: knockback (the native held strike), sword out only. A Dreadnought always punches (its light melee).
     VrLeftPush::Input push{.head=left_head,.hand=left_hand,.trigger=raw_sample?raw_sample->aim:1.f,.grenade=m_grenade_enabled && m_grenade.owns_grip(),
-        .right_speed=m_swing.snapshot().wrist_speed,.guard=m_guard.owns_hand(),.allowed=m_left_push_enabled && gestures_allowed && sword && !two_handed && !swing};
+        .right_speed=m_swing.snapshot().wrist_speed,.guard=m_guard.owns_hand(),.walker=m_walker,.allowed=m_left_push_enabled && gestures_allowed && (m_walker || (sword && !two_handed && !swing))};
     const bool pushed=m_left_push.update(push,now);
-    if(sample) sample->left_push=pushed;
+    if(sample) {
+        sample->left_push=pushed;sample->walker=m_walker;
+        if(m_walker && armed && !sample->cinematic && m_walker_resume.release(now,std::hypot(sample->move_x,sample->move_y),m_native_ground_speed))
+            sample->move_x=sample->move_y=0;
+    }
     if(sample) m_combat.update(*sample,secondary_equipped,supporting,now,loadout_unknown);else m_combat.reset();
     m_guard_guide.update(m_guard.settings(),{false,m_guard_enabled,sword,gestures_allowed,m_guard.snapshot(),left_fresh?VrGuardGuide::measure(*left_head,*zone_left):std::nullopt},now);
     const auto snaps_before=input.snapshot(now).snaps;
@@ -620,7 +632,7 @@ void VrSession::poll_viewer(VrControllerInput& input,bool foreground,std::chrono
         // already runs, so nothing is left to press.
         if(end!=vr_viewer::PlayEnd::none && (vr_viewer::freezes(end)?m_viewer_sequence.refreeze(now):m_viewer_sequence.request(native_flags,now))) {m_play_end=end;m_play_seconds=std::chrono::duration<float>(elapsed).count();}
     }
-    const auto step=m_viewer_sequence.update(native_flags,foreground,now,m_character_native);
+    const auto step=m_viewer_sequence.update(native_flags,foreground,now,m_character_native,m_walker);
     // Right stick click: one picture a click, however long it's held. The game gets a neutral pad
     // below, so it is never a finisher here.
     const bool photo_held=raw && raw->finisher;
@@ -666,6 +678,11 @@ void VrSession::poll_viewer(VrControllerInput& input,bool foreground,std::chrono
     m_viewer_polled=now;
     input.update(std::nullopt,0,foreground,now);
     input.inject(step.buttons,step.buttons?step.until:now);
+    if(m_walker && m_viewer_sequence.state()==S::off) {
+        m_menu_input_until=m_panel_over_stereo_until={};
+        m_left_push.reset();m_two_handed.reset();m_touch_x.reset();
+        m_walker_resume.returned(now);
+    }
 }
 void VrSession::note_first_person_anchor(const vr_camera::Matrix& anchor,const EngineCameraProbe::VrEye& eye,std::optional<float> floor) {
     if(eye.viewer_anchor || eye.view_settings.mode!=VrViewMode::first_person) return;

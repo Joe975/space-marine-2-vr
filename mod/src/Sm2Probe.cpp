@@ -445,7 +445,9 @@ std::optional<std::string> Sm2Probe::on_initialize()
                     if (body.anchored && body.actor==actor) {
                         // Head hiding follows the fresh tracked camera, even when controllers sleep.
                         targets.actor=actor;targets.reference=eye.reference_epoch;targets.epoch=eye.tracking_epoch;targets.captured=now;
-                        const auto pad=m_controller_input.snapshot().pad.Gamepad;targets.firearm_trigger=pad.bRightTrigger>XINPUT_GAMEPAD_TRIGGER_THRESHOLD || pad.bLeftTrigger>XINPUT_GAMEPAD_TRIGGER_THRESHOLD;
+                        const auto pad=m_controller_input.snapshot().pad.Gamepad;targets.punch=(pad.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER)!=0;
+                        targets.stomp=(pad.wButtons&XINPUT_GAMEPAD_DPAD_UP)!=0;
+                        targets.firearm_trigger=pad.bRightTrigger>XINPUT_GAMEPAD_TRIGGER_THRESHOLD || pad.bLeftTrigger>XINPUT_GAMEPAD_TRIGGER_THRESHOLD;
                         // On the way into camera mode the head turns to the gaze; the freeze keeps it.
                         if(vr_viewer::pose_edits(true,m_vr_session->viewer_status().state,m_viewer_keep_pose).aim_head) targets.gaze=vr_head_aim::gaze_world(anchor,eye.relative_head);
                     }
@@ -1375,7 +1377,7 @@ void Sm2Probe::on_present()
             const auto path_length = GetEnvironmentVariableW(L"SM2VR_CALIBRATION",calibration_path,32768);
             if (path_length > 0 && path_length < 32768) {
                 const std::filesystem::path path{calibration_path};
-                if (path.is_absolute()) { m_calibration_path = path; }
+                if (path.is_absolute()) { m_calibration_path = path;m_follow_character_scale=path.filename()=="dreadnought.calibration"; }
                 else { spdlog::error("VrCalibration: configuration path must be absolute"); }
             }
             // Load life-size calibration before validating the diorama scale multiplier.
@@ -1507,6 +1509,12 @@ void Sm2Probe::on_present()
     poll_weapon_settings();poll_camera_guard();poll_takeover_control();poll_melee_sweep_control();poll_menu_settings();
     log_scene(scene_of(EngineCinematicState::get().sample(),m_screen_menu.active(std::chrono::steady_clock::now())));
     if (m_vr_session) {
+        const auto swing_actor=EngineBodyProbe::get().active_actor();
+        const auto rig=EngineArmDriver::get().walker_rig(swing_actor);
+        if(VrCalibration::select_rig(m_calibration_path,m_follow_character_scale,rig)) {
+            m_calibration_stamp.forget();m_next_calibration_poll={};
+            spdlog::info("VrCalibration: actor={:#x} rig={} file={}",swing_actor,*rig?"walker":"marine",path_text(m_calibration_path));
+        }
         poll_calibration(); poll_arm_settings(); poll_swing_settings();poll_view_settings();
         m_vr_session->poll(std::chrono::steady_clock::now(),g_framework->get_d3d12_hook()->get_command_queue());
         const auto input_now = std::chrono::steady_clock::now();
@@ -1544,8 +1552,8 @@ void Sm2Probe::on_present()
         // Viewer mode suspends every first-person feature except the arm pose up to the freeze
         // (below), so the frozen marine renders whole.
         const bool first_person=first_person_features();
-        const auto swing_actor=EngineBodyProbe::get().active_actor();
         m_vr_session->allow_swing_melee(m_runtime_enabled && foreground_pid==GetCurrentProcessId() && EngineBodyFollowing::get().snapshot().follow.anchored && !FrameSyncProbe::get().recent_out_of_band()?swing_actor:0);
+        if(rig)m_vr_session->set_walker(*rig);
         const auto controls_now=std::chrono::steady_clock::now();
         // Third person has no body following to anchor; its HUD shows in the same scenes.
         const bool hud_view=first_person?EngineBodyFollowing::get().snapshot().follow.anchored:
@@ -1580,7 +1588,14 @@ void Sm2Probe::on_present()
             gaze_stick?std::optional{std::array<float,2>{gaze_stick->x,gaze_stick->y}}:std::nullopt);
         // A weapon switch went out (trackpad down, or a holster draw: both are native D-pad down). Only
         // then may the held primary give way to the pistol in the left hand (vr_weapon::GripSwitch).
-        if(m_controller_input.snapshot().pad.Gamepad.wButtons&XINPUT_GAMEPAD_DPAD_DOWN) EngineArmDriver::get().weapon_switch(std::chrono::steady_clock::now());
+        {
+            const auto sent=m_controller_input.snapshot().pad.Gamepad;const auto sent_at=std::chrono::steady_clock::now();
+            if(const auto e=m_walker_aim_trace.sample(rig.value_or(false),sent.bLeftTrigger>XINPUT_GAMEPAD_TRIGGER_THRESHOLD,sent_at))
+                spdlog::info("WalkerAim: previous={} now={} poll_gap_ms={} fire={} flags={:#x}",e->before,e->after,e->gap_ms,
+                    sent.bRightTrigger>XINPUT_GAMEPAD_TRIGGER_THRESHOLD,native_state.published);
+            EngineArmDriver::get().weapon_input((sent.wButtons&(XINPUT_GAMEPAD_RIGHT_SHOULDER|XINPUT_GAMEPAD_DPAD_UP))!=0,sent.bRightTrigger>XINPUT_GAMEPAD_TRIGGER_THRESHOLD,sent_at);
+            if(sent.wButtons&XINPUT_GAMEPAD_DPAD_DOWN) EngineArmDriver::get().weapon_switch(sent_at);
+        }
         log_viewer(native_state.published|native_state.requested);
         poll_photo(controls_now);
         // After the poll, so the phase that just started counts: up to the freeze the arms and
@@ -1883,6 +1898,8 @@ void Sm2Probe::on_present()
             // primary). grip_switches: settled changes, so a reading that flaps shows as a rising count.
             // left_refused: frames a left (pistol) reading was refused: a primary held, no weapon switch asked.
             // primary_draws: pistol-to-primary switches landed by the draw (the gun left both sockets).
+            // swing_lands: the same, for a swap right after a swing. fire_lands: by firing off both sockets.
+            // slots: the weapon the game has selected (VrWeaponSlots.h). slot_lands: grips taken from it.
             // fit_seated: false while a primary landed off its socket uses the carried gun's fit.
             const auto arm_weapon=EngineArmDriver::get().snapshot();
             // A rejected binding set leaves that controller dead, and the test driver never reads them.
@@ -1890,11 +1907,11 @@ void Sm2Probe::on_present()
                 m_logged_bindings=std::move(bindings);
                 spdlog::info("OpenXrInput: bindings accepted='{}' left_handed={}",m_logged_bindings,m_vr_session->left_handed());
             }
-            spdlog::info("VrHolster: enabled={} primary={} secondary={} salutes={} misses={} zone={} hand=[{},{},{}] last_press_slot={} last_press=[{},{},{}] touch_gate={} held={} grip={} grip_switches={} left_refused={} primary_draws={} fit_seated={} supports={}",
+            spdlog::info("VrHolster: enabled={} primary={} secondary={} salutes={} misses={} zone={} hand=[{},{},{}] last_press_slot={} last_press=[{},{},{}] touch_gate={} held={} grip={} grip_switches={} left_refused={} primary_draws={} fit_seated={} supports={} swing_lands={} fire_lands={} slots={} slot_lands={}",
                 m_vr_session->holsters_enabled(),holster.primary,holster.secondary,holster.salutes,holster.misses,static_cast<int>(holster.zone),holster.height,holster.lateral,holster.forward,
                 static_cast<int>(holster.last_slot),holster.last_press[0],holster.last_press[1],holster.last_press[2],m_vr_session->trigger_lift_required(),
                 m_logged_secondary_equipped?(*m_logged_secondary_equipped?"secondary":"primary"):"unknown",
-                arm_weapon.weapon_grip?vr_weapon::name(*arm_weapon.weapon_grip):"none",arm_weapon.weapon_grip_switches,arm_weapon.weapon_left_refused,arm_weapon.weapon_primary_draws,arm_weapon.weapon_seated,m_vr_session->support_statistics().engagements+m_vr_session->two_hand_state().engagements);
+                arm_weapon.weapon_grip?vr_weapon::name(*arm_weapon.weapon_grip):"none",arm_weapon.weapon_grip_switches,arm_weapon.weapon_left_refused,arm_weapon.weapon_primary_draws,arm_weapon.weapon_seated,m_vr_session->support_statistics().engagements+m_vr_session->two_hand_state().engagements,arm_weapon.weapon_swing_lands,arm_weapon.weapon_fire_lands,vr_weapon::name(arm_weapon.weapon_slots),arm_weapon.weapon_slot_lands);
             spdlog::info("TwoHandAim: active={} committed={} refused={} pose={} arms={} unmapped={} hierarchy={} reserved={} held={}",arm_weapon.two_hand_active,arm_weapon.two_hand_updates,arm_weapon.two_hand_refused,arm_weapon.two_hand_refusals[0],arm_weapon.two_hand_refusals[1],arm_weapon.two_hand_refusals[2],arm_weapon.two_hand_refusals[3],m_vr_session->two_hand_state().reserved,m_vr_session->two_hand_state().held);
             spdlog::info("VrControllers: enabled={} armed={} status={} pad_packet={} move=[{},{}] buttons={:#x} snaps={} snap_degrees={} smooth_turn={} smooth_degrees={:.0f} native_state_polls={} input_gate={} native_hook={} native_updates={} native_registrations={} native_failures={} native_dispatch_healthy={} native_dispatch_repairs={}",
                 input.enabled,input.armed,m_vr_session->input_status(),input.pad.dwPacketNumber,input.pad.Gamepad.sThumbLX,
@@ -2316,7 +2333,8 @@ void Sm2Probe::present_menu_only(ID3D12CommandQueue* queue)
     auto eyes=m_vr_session->menu_eyes(now);if(!eyes)return;
     Microsoft::WRL::ComPtr<ID3D12Resource> back_buffer;
     if(FAILED(hook->get_swap_chain()->GetBuffer(hook->get_swap_chain()->GetCurrentBackBufferIndex(),IID_PPV_ARGS(&back_buffer))))return;
-    const auto id=++m_menu_render_id;const auto panel=m_menu_anchor.apply(m_menu_settings,(*eyes)[0].runtime_head,now);
+    const auto id=++m_menu_render_id;auto panel=m_menu_anchor.apply(m_menu_settings,(*eyes)[0].runtime_head,now);
+    if(active) panel.controls=m_vr_session->controls_page(m_controller_input);
     for(int i=0;i<2;++i){auto& meta=(*eyes)[i];meta.render_id=id;meta.menu_panel=panel;
         GpuCompletionProbe::internal([&]{m_menu_copies[i].capture(hook->get_device(),queue,back_buffer.Get(),meta,D3D12_RESOURCE_STATE_PRESENT);});}
 }
@@ -2421,7 +2439,8 @@ void Sm2Probe::capture_ordinary_pair(bool after_dispatch)
             // Comfort vignette while a takeover rides along with the jump pack, same scenes.
             const auto riding=EngineBodyFollowing::get().installed()?EngineBodyFollowing::get().snapshot().follow:VrBodyFollowing::Snapshot{};
             const float vignette=!menu_active && scene.hud() && riding.camera_mode==VrBodyFollowing::CameraMode::ride?riding.vignette:0.f;
-            const auto panel=menu_image && packet && packet->tracked?m_menu_anchor.apply(m_menu_settings,packet->tracked->prepared.eyes[0].tracking.runtime_head,std::chrono::steady_clock::now()):m_menu_settings;
+            auto panel=menu_image && packet && packet->tracked?m_menu_anchor.apply(m_menu_settings,packet->tracked->prepared.eyes[0].tracking.runtime_head,std::chrono::steady_clock::now()):m_menu_settings;
+            if(pause_menu && m_vr_session) panel.controls=m_vr_session->controls_page(m_controller_input);
             // Aim dot at the game's aim ray hit (VrAimDot), gameplay only like the guide. Diorama and shoulder keep
             // the HUD canvas head-locked: there the dot marks the aim and a camera-locked canvas is metres off.
             // First person and chase lock the canvas to the game camera in plain play only; the hub keeps it
@@ -3055,6 +3074,7 @@ void Sm2Probe::capture_eye_image()
     metadata.screen_menu=m_vr_session && metadata.tracked_stereo &&
         m_menu_settings.active(menu_state.available,menu_state.published,menu_state.requested,menu_state.scripted);
     metadata.menu_panel=m_menu_settings;
+    if(metadata.screen_menu && m_vr_session) metadata.menu_panel.controls=m_vr_session->controls_page(m_controller_input);
     if(metadata.screen_menu!=m_menu_was_active) {
         m_menu_was_active=metadata.screen_menu;
         spdlog::info("VrMenuPanel: active={} native_flags={:#x}/{:#x} width_degrees={} distance_metres={}",metadata.screen_menu,menu_state.published,menu_state.requested,m_menu_settings.width_degrees,m_menu_settings.distance_metres);

@@ -1,5 +1,6 @@
 #include "PathText.h"
 #include "EngineArmDriver.h"
+#include "VrWalkerArms.h"
 #include "NativePlayerPartVisibility.h"
 #include <cstring>
 #include <numeric>
@@ -173,6 +174,13 @@ void EngineArmDriver::configure_native(bool diagnostic) {
         get().apply(pose);
     });
 }
+std::optional<bool> EngineArmDriver::walker_rig(uintptr_t actor) const {
+    std::scoped_lock lock{m_mutex};
+    if(actor && actor==m_walker_actor)return true;
+    if(actor && actor==m_marine_actor)return false;
+    return std::nullopt;
+}
+bool EngineArmDriver::walker(uintptr_t actor) const { return walker_rig(actor).value_or(false); }
 void EngineArmDriver::enable(bool value) { std::scoped_lock lock{m_mutex}; m_state.enabled=value; if (!value) { m_targets.reset(); } }
 void EngineArmDriver::enable_fingers(bool value) { std::scoped_lock lock{m_mutex};m_state.fingers_enabled=value; }
 void EngineArmDriver::enable_pose_invalidation(bool value) { std::scoped_lock lock{m_mutex};m_state.invalidate_pose_enabled=value; }
@@ -215,8 +223,13 @@ void EngineArmDriver::poll_body_placement_control(Clock::time_point now) {
             path_text(path),vr_body_placement::CONTROL_STATUS[static_cast<size_t>(read.status)],m_body_placement.back_metres,!read.settings,
             m_state.body_control_revision,m_state.body_control_polls,m_state.body_control_rejected);
 }
-void EngineArmDriver::follow_weapon(bool value) {std::scoped_lock lock{m_mutex};m_weapon_enabled=value;m_weapon_hand.reset();m_weapon_relative.reset();m_weapon_grip.reset();m_weapon_seated=true;m_weapon_switch.reset();if(m_weapon_observer) m_weapon_observer({});}
+void EngineArmDriver::follow_weapon(bool value) {std::scoped_lock lock{m_mutex};m_weapon_enabled=value;m_weapon_hand.reset();m_weapon_relative.reset();m_weapon_grip.reset();m_weapon_seated=true;m_primary_fit.reset();m_fit_guard={};m_weapon_switch.reset();if(m_weapon_observer) m_weapon_observer({});}
+void EngineArmDriver::weapon_input(bool swing,bool fire,Clock::time_point now) {
+    if(!swing && !fire) return;
+    std::scoped_lock lock{m_mutex};if(swing) m_weapon_switch.swing(now);if(fire) m_weapon_switch.fire(now);
+}
 void EngineArmDriver::weapon_switch(Clock::time_point now) {std::scoped_lock lock{m_mutex};m_weapon_switch.weapon_switch(now);m_support_model.reset();m_support_valid=false;++m_support_generation;}
+void EngineArmDriver::set_weapon_slots(WeaponSlots read) {std::scoped_lock lock{m_mutex};m_weapon_slots=std::move(read);}
 void EngineArmDriver::enable_two_hand(bool value) {std::scoped_lock lock{m_mutex};m_two_hand_enabled=value;m_support_model.reset();m_support_valid=false;++m_support_generation;}
 std::optional<vr_two_hand::Model> EngineArmDriver::support_model(Clock::time_point now) const {
     std::scoped_lock lock{m_mutex};return m_weapon_enabled && m_two_hand_enabled && m_support_valid && m_allowed && m_support_model && m_support_model->epoch==m_epoch && fresh(m_support_model->captured,now)?m_support_model:std::nullopt;
@@ -236,11 +249,11 @@ void EngineArmDriver::targets(const Targets& value) {
 bool EngineArmDriver::set_settings(const Settings& settings) { if (!settings.valid()) { return false; } std::scoped_lock lock{m_mutex}; m_settings=settings;m_support_model.reset();m_support_valid=false;++m_support_generation; m_targets.reset(); return true; }
 EngineArmDriver::Settings EngineArmDriver::settings() const { std::scoped_lock lock{m_mutex}; return m_settings; }
 EngineArmDriver::Snapshot EngineArmDriver::snapshot() const {
-    std::scoped_lock lock{m_mutex}; auto out=m_state; out.weapon_grip=m_weapon_grip; out.weapon_grip_switches=m_weapon_switch.switches(); out.weapon_left_refused=m_weapon_switch.refused(); out.weapon_primary_draws=m_weapon_switch.draws(); out.weapon_seated=m_weapon_seated; return out;
+    std::scoped_lock lock{m_mutex}; auto out=m_state; out.weapon_grip=m_weapon_grip; out.weapon_grip_switches=m_weapon_switch.switches(); out.weapon_left_refused=m_weapon_switch.refused(); out.weapon_primary_draws=m_weapon_switch.draws(); out.weapon_swing_lands=m_weapon_switch.swing_lands(); out.weapon_fire_lands=m_weapon_switch.fire_lands(); out.weapon_slot_lands=m_weapon_switch.slot_lands(); out.weapon_slots=m_weapon_switch.slots(); out.weapon_seated=m_weapon_seated; return out;
 }
 std::optional<EngineArmDriver::NativeHead> EngineArmDriver::native_head() const { std::scoped_lock lock{m_mutex}; return m_native_head; }
 std::optional<EngineArmDriver::NativeMotion> EngineArmDriver::native_motion() const { std::scoped_lock lock{m_mutex}; return m_native_motion; }
-void EngineArmDriver::set_left_handed(bool value) {std::scoped_lock lock{m_mutex};m_left_handed=m_state.left_handed=value;m_support_model.reset();m_support_valid=false;++m_support_generation;m_weapon_hand.reset();m_weapon_relative.reset();m_weapon_grip.reset();m_weapon_seated=true;m_weapon_switch.reset();}
+void EngineArmDriver::set_left_handed(bool value) {std::scoped_lock lock{m_mutex};m_left_handed=m_state.left_handed=value;m_support_model.reset();m_support_valid=false;++m_support_generation;m_weapon_hand.reset();m_weapon_relative.reset();m_weapon_grip.reset();m_weapon_seated=true;m_primary_fit.reset();m_fit_guard={};m_weapon_switch.reset();}
 bool EngineArmDriver::left_handed() const {std::scoped_lock lock{m_mutex};return m_left_handed;}
 EngineArmDriver::Matrix EngineArmDriver::grip(size_t hand) const { std::scoped_lock lock{m_mutex};return grip_locked(hand); }
 EngineArmDriver::Matrix EngineArmDriver::grip_locked(size_t hand) const {
@@ -300,7 +313,8 @@ void EngineArmDriver::apply_publication(const EngineArmProbe::Pose& pose,Clock::
         };
         const auto head=native("HEAD");
         if(head) m_native_head=NativeHead{pose.owner.actor,*head,now};
-        m_native_motion=NativeMotion{pose.owner.actor,{vr_arm::position(pose.world),head,native("HANDL"),native("HANDR")},now};
+        const auto left=native("HANDL"),right=native("HANDR"); // A Dreadnought's are named differently.
+        m_native_motion=NativeMotion{pose.owner.actor,{vr_arm::position(pose.world),head,left?left:native("L_hand"),right?right:native("R_hand")},now};
     }
     const bool shrink_head=m_state.head_hidden && m_head_allowed;
     if ((!m_state.enabled && !shrink_head) || !m_allowed || !m_targets || !fresh(m_targets->captured,now) || !fresh(pose.received,now) ||
@@ -315,9 +329,16 @@ void EngineArmDriver::apply_publication(const EngineArmProbe::Pose& pose,Clock::
         locals[bone.rig_index]=bone.local; mapping[bone.rig_index]=bone.skin_index;
     }
     original=locals; uint64_t solved_hands{},finger_hands{};std::array<bool,2> arm_solved{};
+    // A Dreadnought: its own arms, and none of the corrections fitted to a marine's torso.
+    const auto walker=vr_walker::arms(pose.layout->names,pose.layout->parents);
+    m_walker_actor=walker?pose.owner.actor:0;
+    const auto& rig_names=pose.layout->names;
+    m_marine_actor=!walker && std::ranges::find(rig_names,"HANDR")!=rig_names.end() &&
+        std::ranges::find(rig_names,"HANDL")!=rig_names.end()?pose.owner.actor:0;
+    std::optional<Matrix> walker_aim;
     bool body_placed=false;
     stage="body_placement";
-    if(m_state.enabled && m_body_placement.back_metres>0) {
+    if(m_state.enabled && m_body_placement.back_metres>0 && !walker) {
         // Sleeping/lost controllers still publish an actor target for head hiding.
         // Suspend optional body placement, preserving that established path, until
         // both tracked wrists return. Never retain a stale placement or wrist.
@@ -334,7 +355,7 @@ void EngineArmDriver::apply_publication(const EngineArmProbe::Pose& pose,Clock::
         trace->twist_native=vr_upright::twist(locals,pose.layout->bind_locals,pose.layout->parents,pose.layout->names,pose.world); }
     bool upright_applied=false;
     stage="upright";
-    if(m_state.enabled && m_state.upright_enabled) {
+    if(m_state.enabled && m_state.upright_enabled && !walker) {
         // Before arm IK, so the arms reach from the upright shoulders. Only BACKdown changes.
         auto settings=m_upright;
         settings.twist_strength*=m_fire_hold.update(m_targets && m_targets->firearm_trigger,now);
@@ -348,7 +369,20 @@ void EngineArmDriver::apply_publication(const EngineArmProbe::Pose& pose,Clock::
     }
     stage="arms";
     const auto arm_source=locals; // One native arm solve per candidate, not a second solve over stretched VR limbs.
-    for (size_t hand=0;hand<2;++hand) if (m_state.enabled && m_targets->wrists[hand]) {
+    if(walker && m_state.enabled) {
+        const auto take=[&](size_t hand,const std::vector<Matrix>& solved) {
+            for(size_t i=0;i<locals.size();++i) if(solved[i]!=locals[i] && mapping[i]<0) return false;
+            locals=solved;++solved_hands;arm_solved[hand]=true;return true;
+        };
+        // First, so both arms reach from the held shoulders.
+        if(const auto held=vr_walker::hold_torso(locals,pose.layout->bind_locals,pose.layout->parents,pose.world,*walker);held && mapping[walker->waist]>=0) locals=*held;
+        const auto cue=m_strike.offset(m_targets->punch,m_targets->stomp,now);
+        if(m_targets->wrists[0]) if(const auto fist=vr_walker::reach(locals,pose.layout->parents,pose.world,*walker,*m_targets->wrists[0],
+            vr_arm::rotate(m_settings.elbow_poles[0],pose.world),cue);fist && take(0,fist->locals)) m_state.errors[0]=fist->target_error;
+        if(m_targets->wrists[1]) if(const auto gun=vr_walker::aim_gun(locals,pose.layout->parents,pose.world,*walker,vr_walker::gun_direction(*m_targets->wrists[1],m_weapon_settings.matrix()));
+            gun && take(1,gun->locals)) walker_aim=gun->aim;
+    }
+    for (size_t hand=0;hand<2;++hand) if (!walker && m_state.enabled && m_targets->wrists[hand]) {
         const auto solve=[&](bool shield_twist){return vr_arm::solve_named(locals,pose.layout->parents,pose.layout->names,pose.world,hand,*m_targets->wrists[hand],vr_arm::rotate(m_settings.elbow_poles[hand],pose.world),true,shield_twist);};
         const auto unmapped=[&](const std::optional<vr_arm::Result>& s){for (size_t i=0;i<locals.size();++i) if (s->locals[i]!=locals[i] && mapping[i]<0) return true;return false;};
         auto solved=solve(true);
@@ -380,11 +414,12 @@ void EngineArmDriver::apply_publication(const EngineArmProbe::Pose& pose,Clock::
         if(m_weapon_actor!=pose.owner.actor || m_weapon_layout!=pose.layout) {
             // Any rejected publication rebuilds the layout (EngineArmProbe::rig_layout) for the same
             // actor, who is still holding the same weapon: only a new actor holds the primary.
-            if(m_weapon_actor!=pose.owner.actor) m_weapon_switch.new_actor();
+            if(m_weapon_actor!=pose.owner.actor) {m_weapon_switch.new_actor();m_primary_fit.reset();m_fit_guard={};}
             m_support_model.reset();++m_support_generation;
             m_weapon_actor=pose.owner.actor;m_weapon_layout=pose.layout;m_weapon_hand.reset();m_weapon_relative.reset();m_weapon_grip.reset();m_weapon_seated=true;
         }
-        attachment=vr_weapon::retarget(original,locals,pose.layout->parents,pose.layout->names,pose.world,m_weapon_settings.matrix(),m_targets->units_per_metre,m_weapon_hand,m_weapon_relative,m_weapon_grip,&m_weapon_switch,now,m_weapon_seated,swap?&*swap:nullptr);
+        m_weapon_switch.slots(m_weapon_slots?m_weapon_slots(pose):vr_weapon::Held::unknown,now);
+        attachment=vr_weapon::retarget(original,locals,pose.layout->parents,pose.layout->names,pose.world,m_weapon_settings.matrix(),m_targets->units_per_metre,m_weapon_hand,m_weapon_relative,m_weapon_grip,&m_weapon_switch,now,m_weapon_seated,swap?&*swap:nullptr,m_primary_fit,&m_fit_guard);
         if(attachment && m_two_hand_enabled && attachment->grip && vr_weapon::primary(*attachment->grip) && attachment->seated && arm_solved[0] && arm_solved[1]) {
             std::vector<Matrix> world;
             if(vr_arm::hierarchy(locals,pose.layout->parents,pose.world,world)) {
@@ -515,7 +550,7 @@ void EngineArmDriver::apply_publication(const EngineArmProbe::Pose& pose,Clock::
             float error{};
             for(size_t hand=0;hand<2;++hand) {
                 if(!m_targets||!m_targets->wrists[hand]||!m_state.enabled)continue;
-                const auto found=std::find(pose.layout->names.begin(),pose.layout->names.end(),hand?"HANDR":"HANDL");
+                const auto found=std::find(pose.layout->names.begin(),pose.layout->names.end(),walker?(hand?"R_hand":"L_hand"):hand?"HANDR":"HANDL");
                 if(found==pose.layout->names.end())return false;
                 const size_t index=std::distance(pose.layout->names.begin(),found);Matrix actual{};
                 if(mapping[index]<0||!m_api.read_evaluated(pose.owner.instance,static_cast<uint32_t>(mapping[index]),actual))return false;
@@ -621,10 +656,13 @@ void EngineArmDriver::apply_publication(const EngineArmProbe::Pose& pose,Clock::
         m_weapon_relative=attachment->relative;
         m_weapon_grip=attachment->grip;
         m_weapon_seated=attachment->seated;
+        if(attachment->seated && attachment->grip && vr_weapon::primary(*attachment->grip)) m_primary_fit=attachment->relative;
         // Stamp solve/publish time (now), not upstream XR capture time, so slow scenes do not
         // double-penalise weapon aim freshness before ray_hook and reticle read it.
         weapon={pose.owner.actor,m_targets->epoch,++m_weapon_sequence,now,attachment->world,attachment->hand};
     }
+    // The Dreadnought's shots leave along its own barrel.
+    if(walker_aim && m_weapon_enabled) weapon={pose.owner.actor,m_targets->epoch,++m_weapon_sequence,now,*walker_aim,1};
     if(m_sword_observer) {
         const auto& names=pose.layout->names;const auto found=std::find(names.begin(),names.end(),"GUN_R");
         const auto g=static_cast<size_t>(found-names.begin());

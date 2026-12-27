@@ -40,6 +40,7 @@ public:
         bool grenade{};                             // A grenade owns the left grip (VrGrenadeThrow).
         float right_speed{};                        // Right wrist speed (VrSwingMelee::Snapshot::wrist_speed).
         bool guard{};                               // VrGuard pose raised.
+        bool walker{};
         bool allowed{};                             // Sword loadout, focus, armed, gestures on.
     };
     void reset() { m_points.clear();m_state.pressed=false;m_state.ready=false;m_pulse_until={}; }
@@ -65,12 +66,13 @@ public:
             }
         }
         m_state.travel=travel;m_state.peak=peak;
-        if(here.forward<END_FORWARD-REARM_BACK) m_state.ready=true;
+        const float reach=in.walker?.32f:END_FORWARD;
+        if(here.forward<(in.walker?.22f:END_FORWARD-REARM_BACK)) m_state.ready=true;
         m_state.pressed=now<m_pulse_until;
         const bool quiet_trigger=m_trigger_at==Clock::time_point{} || now-m_trigger_at>=TRIGGER_QUIET;
-        const bool pose=here.forward>=END_FORWARD && here.height>=MIN_HEIGHT && here.height<=MAX_HEIGHT && here.lateral>=MIN_LATERAL && here.lateral<=MAX_LATERAL;
-        if(m_state.ready && now>=m_cooldown_until && pose && travel>=TRAVEL && peak>=SPEED && !in.grenade && quiet_trigger &&
-           in.right_speed<=RIGHT_STILL && !in.guard) {
+        const bool pose=here.forward>=reach && here.height>=MIN_HEIGHT && here.height<=MAX_HEIGHT && here.lateral>=MIN_LATERAL && here.lateral<=MAX_LATERAL;
+        if(m_state.ready && now>=m_cooldown_until && pose && travel>=(in.walker?.22f:TRAVEL) && peak>=(in.walker?1.4f:SPEED) &&
+           !in.grenade && (in.walker || (quiet_trigger && in.right_speed<=RIGHT_STILL && !in.guard))) {
             m_state.ready=false;++m_state.pushes;m_state.pressed=true;
             m_pulse_until=now+PULSE;m_cooldown_until=now+COOLDOWN;
         }

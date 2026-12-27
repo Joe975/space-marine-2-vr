@@ -313,6 +313,8 @@ public:
     bool request(std::optional<uint32_t> flags,Clock::time_point now) {
         if(!flags) return false;
         if(m_state==State::off) {
+            m_retry=*flags==0 && now<m_retry_until;
+            m_retry_until={};
             // Not from the player's own photo mode, and not during a scripted shot.
             if(photo(*flags) || (*flags&CINEMATIC)) return false;
             if(pause(*flags)) start(State::resuming,START,now,PULSE);
@@ -336,10 +338,10 @@ public:
         if(m_state!=State::playing) return false;
         start(State::play_opening_pause,START,now,PULSE);return true;
     }
-    void cancel() {m_state=State::off;m_until={};}
+    void cancel() {m_state=State::off;m_until={};m_retry_until={};m_retry=false;}
     // character_native: the game has published the player pose twice since the viewer
     // switched head hiding off, so the head is full size again.
-    Step update(std::optional<uint32_t> flags,bool foreground,Clock::time_point now,bool character_native=true) {
+    Step update(std::optional<uint32_t> flags,bool foreground,Clock::time_point now,bool character_native=true,bool walker=false) {
         Step step;
         if(m_state==State::off) return step;
         if(!flags || (!foreground && m_state!=State::active && m_state!=State::playing)) return fail(now);
@@ -359,10 +361,20 @@ public:
             break;
         case State::opening_pause:
             if(settled && pause(value)) start(State::opening_photo,X,now,HOLD_LIMIT);
+            // RC6 hangar: after pause -> zero with no photo acknowledgement,
+            // subsequent Left B holds kept sending Start into an unresponsive UI.
+            // Only on a fresh retry with an unanswered Start, try Back once.
+            else if(walker && m_retry && value==0 && now>=m_deadline) start(State::closing_photo,B,now,PULSE);
             else if(now>=m_deadline) return fail(now);
             break;
         case State::opening_photo:
             if(photo(value)) {m_state=State::active;m_until=now;step.outcome=Outcome::entered;}
+            else if(walker && value==0) {
+                // Release X as soon as pause disappears. Allow late photo flags
+                // without holding the equipment button into live gameplay.
+                m_buttons=0;
+                if(settled) {m_retry_until=now+std::chrono::seconds(15);return fail(now);}
+            }
             else if(now>=m_deadline || (settled && gameplay(value))) return fail(now);
             break;
         case State::active:
@@ -396,6 +408,12 @@ public:
             break;
         case State::play_opening_photo:
             if(photo(value)) {m_state=State::active;m_until=now;if(m_refreezes!=UINT64_MAX)++m_refreezes;step.outcome=Outcome::refrozen;}
+            else if(walker && value==0) {
+                // Release X as soon as pause disappears. Allow late photo flags
+                // without holding the equipment button into live gameplay.
+                m_buttons=0;
+                if(settled) {m_retry_until=now+std::chrono::seconds(15);return fail(now);}
+            }
             else if(now>=m_deadline || (settled && gameplay(value))) return fail(now);
             break;
         }
@@ -409,6 +427,8 @@ private:
     void release(Clock::time_point now) {m_state=State::releasing;m_buttons=0;m_until=now;m_deadline=now+RELEASE_LIMIT;}
     void start_playing(Clock::time_point now) {m_state=State::playing;m_buttons=0;m_until=now;m_play_started=now;}
     Step fail(Clock::time_point now) {m_state=State::off;m_until=now;++m_failures;return {0,now,Outcome::failed};}
+    Clock::time_point m_retry_until{};
+    bool m_retry{};
     State m_state{State::off};
     uint16_t m_buttons{};
     Clock::time_point m_until{},m_deadline{},m_play_started{};

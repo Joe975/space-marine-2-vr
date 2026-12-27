@@ -277,12 +277,14 @@ private:
     uint64_t m_body_readings_logged{}; // VrSession body-scale readings already logged.
     bool m_vr_stereo{};
     VrCalibration m_vr_calibration;
+    bool m_follow_character_scale{};
     std::filesystem::path m_calibration_path;
     std::chrono::steady_clock::time_point m_next_calibration_poll{};
     bool m_calibration_read_failed{};
     uint64_t m_last_vr_submitted{};
     bool m_temporal_reset{};
     VrControllerInput m_controller_input;
+    WalkerAimTrace m_walker_aim_trace;
     std::chrono::steady_clock::time_point m_next_controller_hook_poll{};
     native_video_quality::Controller m_video_quality;
     double m_video_quality_next_ms{};

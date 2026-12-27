@@ -59,19 +59,32 @@ inline std::optional<Binding> identify(const Owner& owner,uintptr_t actor,uintpt
     }
     return {};
 }
-// The part of identify() that turns away nearly every actor in a level: does its scene parent chain
-// end at a bone of the owner's instance? True for everything identify() accepts; a true answer still
-// needs identify(). No lock and no allocation, so the actor-update hook can ask it on every worker.
-template<class Reader> bool maybe_attached(const Owner& owner,uintptr_t actor,uintptr_t scene_method,uintptr_t bone_method,const Reader& read){
+// The bone of the owner's instance that an actor's scene parent chain ends at, if it does. No lock and
+// no allocation, so the actor-update hook can ask it on every worker.
+template<class Reader> std::optional<uint32_t> attached_bone(const Owner& owner,uintptr_t actor,uintptr_t scene_method,uintptr_t bone_method,const Reader& read){
     const auto get=[&](uintptr_t p,auto& value){return p>=0x10000&&p<0x800000000000&&read(p,&value,sizeof(value));};
-    uintptr_t scene{};if(!owner.actor||actor==owner.actor||!get(actor+0x38,scene)||!scene)return false;
+    uintptr_t scene{};if(!owner.actor||actor==owner.actor||!get(actor+0x38,scene)||!scene)return {};
     for(size_t depth=0;depth<12;++depth){
         uintptr_t tracker{},table{},method{},wrapper{};
-        if(scene==owner.entity||!get(scene+0x20,tracker)||!tracker||!get(tracker,table)||!table||!get(table+0x48,method))return false;
-        if(method==bone_method){uint64_t handle{};return get(tracker+0xd8,handle)&&(handle&0xffffffffffffULL)==owner.instance&&int16_t(handle>>48)>=0;}
-        if(method!=scene_method||!get(tracker+0xd0,wrapper)||!wrapper||!get(wrapper,scene)||!scene)return false;
+        if(scene==owner.entity||!get(scene+0x20,tracker)||!tracker||!get(tracker,table)||!table||!get(table+0x48,method))return {};
+        if(method==bone_method){uint64_t handle{};if(!get(tracker+0xd8,handle)||(handle&0xffffffffffffULL)!=owner.instance||int16_t(handle>>48)<0)return {};return uint32_t(handle>>48);}
+        if(method!=scene_method||!get(tracker+0xd0,wrapper)||!wrapper||!get(wrapper,scene)||!scene)return {};
     }
-    return false;
+    return {};
+}
+// An actor's object name (replicated_hgun_bolt_pistol_authority_1), up to the first character that
+// can't be read or isn't part of a name.
+template<class Reader> std::string object_name(uintptr_t actor,const Reader& read){
+    const auto get=[&](uintptr_t p,auto& value){return p>=0x10000&&p<0x800000000000&&read(p,&value,sizeof(value));};
+    std::string out;uintptr_t properties{},text{};if(!get(actor+0x20,properties)||!get(properties+0x48,text))return out;
+    for(std::array<char,16> part{};out.size()<96&&get(text+out.size(),part);)
+        for(const char c:part){if(c<0x21||c>=0x7f)return out;out+=c;}
+    return out;
+}
+// The part of identify() that turns away nearly every actor in a level. True for everything identify()
+// accepts; a true answer still needs identify().
+template<class Reader> bool maybe_attached(const Owner& owner,uintptr_t actor,uintptr_t scene_method,uintptr_t bone_method,const Reader& read){
+    return attached_bone(owner,actor,scene_method,bone_method,read).has_value();
 }
 // Actors seen attached to the owner. The engine updates actors in parallel on every job worker, so
 // observe() must not make them queue: only an actor that passes maybe_attached() takes the lock.
@@ -90,7 +103,10 @@ public:
         const Owner now{m_actor.load(std::memory_order_relaxed),m_entity.load(std::memory_order_relaxed),m_instance.load(std::memory_order_relaxed)};
         if(!maybe_attached(now,actor,scene_method,bone_method,fast))return;
         std::lock_guard lock{m_mutex};
-        if(m_actors.size()>=LIMIT||std::ranges::find(m_actors,actor)!=m_actors.end())return;
+        if(std::ranges::find(m_actors,actor)!=m_actors.end())return;
+        // Full: drop what has come off since, so a weapon picked up late still gets in.
+        if(m_actors.size()>=LIMIT)std::erase_if(m_actors,[&](uintptr_t a){return !maybe_attached(m_owner,a,scene_method,bone_method,fast);});
+        if(m_actors.size()>=LIMIT)return;
         if(identify(m_owner,actor,scene_method,bone_method,exact))m_actors.push_back(actor);
     }
     std::vector<uintptr_t> actors(const Owner& value){std::lock_guard lock{m_mutex};return value==m_owner?m_actors:std::vector<uintptr_t>{};}
@@ -154,6 +170,13 @@ public:
     std::vector<Binding> capture(const Owner& owner){
         std::vector<Binding> result;
         for(const auto actor:m_candidates.actors(owner))if(auto b=vr_photo_attachment::identify(owner,actor,m_scene_method,m_bone_method,read))result.push_back(*b);
+        return result;
+    }
+    // Which bone each known attachment hangs from right now, without system calls.
+    struct Attached {uintptr_t actor{};uint32_t bone{};bool operator==(const Attached&)const=default;};
+    std::vector<Attached> attached(const Owner& owner){
+        std::vector<Attached> result;
+        for(const auto actor:m_candidates.actors(owner))if(const auto bone=vr_photo_attachment::attached_bone(owner,actor,m_scene_method,m_bone_method,&fast_read))result.push_back({actor,*bone});
         return result;
     }
     bool current(const Binding& binding,const vr_camera::Matrix& expected){

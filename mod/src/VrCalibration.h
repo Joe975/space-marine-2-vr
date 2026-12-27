@@ -7,6 +7,15 @@
 #include <sstream>
 
 struct VrCalibration {
+    // Only the optional walker profile has two calibrations. During a loading
+    // gap the new actor has no recognised skeleton yet. Keep the last scale.
+    static bool select_rig(std::filesystem::path& current,bool follow,std::optional<bool> walker) {
+        if(!follow || !walker)return false;
+        const auto file=*walker?"dreadnought.calibration":"index.calibration";
+        if(current.filename()==file)return false;
+        current.replace_filename(file);
+        return true;
+    }
     struct Parameter { float initial, minimum, maximum; };
     static constexpr Parameter SCALE{1,0.01f,100}; // Game units per physical metre.
     static constexpr Parameter HEIGHT{0,-1,1}; // Metres relative to the game's camera height.

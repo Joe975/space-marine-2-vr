@@ -48,9 +48,28 @@ $r | ConvertTo-Json -Compress''')
         self.assertTrue({'mdown', 'mup'} <= set(re.findall(r"^\s+'([a-z-]+)' \{", drive, re.M)))
         self.assertRegex(drive, r'finally \{ foreach \(\$right in @\(\$script:mouseDown\.Keys\)\)', 'held buttons are released on any exit')
 
+    def test_a_loading_screen_is_not_the_level(self):
+        # 23 Dec 2026: a whole run's steps went to a loading screen, because it looks like a running game.
+        out = run(f". '{REPO / 'scripts/level-visible.ps1'}'" + '''
+$r = [ordered]@{}
+$file = Join-Path ([IO.Path]::GetTempPath()) "sm2_level_$PID.png"
+foreach ($case in 'loading', 'room') {
+    $b = New-Object System.Drawing.Bitmap 1280, 720
+    $g = [System.Drawing.Graphics]::FromImage($b)
+    $g.Clear([System.Drawing.Color]::Black)
+    $area = if ($case -eq 'room') { 0, 200, 1280, 520 } else { 1020, 640, 230, 60 }
+    $g.FillRectangle([System.Drawing.Brushes]::Gray, $area[0], $area[1], $area[2], $area[3])
+    $b.Save($file); $g.Dispose(); $b.Dispose()
+    $r[$case] = Test-Sm2LevelVisible $file
+    Remove-Item -LiteralPath $file
+}
+$r | ConvertTo-Json -Compress''')
+        self.assertEqual(out, {'loading': False, 'room': True})
+
     def test_driver_scripts_parse(self):
         # drive-game.ps1 has no unit-testable entry point; a parse error only shows at run time.
-        names = ('drive-game.ps1', 'game-keys.ps1', 'game-menus.ps1', 'auto-continue.ps1', 'tour.ps1')
+        names = ('drive-game.ps1', 'game-keys.ps1', 'game-menus.ps1', 'auto-continue.ps1', 'tour.ps1',
+                 'level-visible.ps1') + (('run-dreadnought.ps1',) if (REPO / 'scripts/run-dreadnought.ps1').is_file() else ())
         listed = ','.join(f"'{REPO / 'scripts' / n}'" for n in names)
         out = run('$r = [ordered]@{}; foreach ($f in @(' + listed + ')) { $e = $null; '
                   '[void][System.Management.Automation.Language.Parser]::ParseFile($f, [ref]$null, [ref]$e); '

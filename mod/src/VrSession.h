@@ -191,6 +191,8 @@ public:
     void set_eye_source_control(std::filesystem::path path){std::lock_guard lock{m_mutex};m_eye_source.set_control(std::move(path));}
     bool swing_melee_enabled() const;
     void allow_swing_melee(uintptr_t actor);
+    unsigned controls_page(const VrControllerInput& input) const;
+    void set_walker(bool); // The player is a Dreadnought (docs/DREADNOUGHT.md): its left fist punches, its right arm is the gun.
     bool set_swing_settings(const VrSwingMelee::Settings&);
     VrSwingMelee::Settings swing_settings() const;
     VrSwingMelee::Snapshot swing_statistics() const;
@@ -405,6 +407,8 @@ private:
     std::optional<vr_camera::Matrix> m_trace_head;
     bool m_holster_enabled{};
     uintptr_t m_swing_actor{};
+    WalkerResume m_walker_resume;
+    bool m_walker{},m_touch_controls{};
     VrLeftAButton m_left_a;
     VrTouchXButton m_touch_x; // Left X and Y on Touch controllers, in place of m_left_a.
     VrTapHold m_menu_button; // Left B, shared by gameplay, menu and viewer polls (menu_button_locked).

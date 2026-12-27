@@ -56,7 +56,8 @@ public:
         const bool recent=m_secondary_at!=Clock::time_point{} && now>=m_secondary_at && now-m_secondary_at<=REV_HOLDOVER;
         m_holdover=secondary!=std::optional{true} && m_confirmed==std::optional{true} && recent;
         if(m_confirmed==std::optional{true} && (secondary==std::optional{true} || m_holdover) && m_rev_rearmed) s.chainsword_rev=right;
-        if(s.guard || s.parry>.35f || s.confirm) m_strike_until=now+STRIKE_WINDOW;
+        if(s.walker) m_strike_until={}; // No Marine gun strike on a walker dodge or punch.
+        else if(s.guard || s.parry>.35f || s.confirm) m_strike_until=now+STRIKE_WINDOW;
         m_strike=now<m_strike_until;
         if(!m_rearmed) return;
         if(!secondary && !m_unknown_primary) return;
