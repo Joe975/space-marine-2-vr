@@ -1,15 +1,15 @@
 {
-    "schema":  1,
-    "channels":  {
-                     "stable":  {
-                                    "version":  "1.0.6",
-                                    "url":  "https://github.com/Joe975/space-marine-2-vr/releases/download/v1.0.6/SM2VR-1.0.6.zip",
-                                    "sha256":  "ebf45c22311e3509f0cb6814c10b9457fa4642fda3267ae07014aa3df92baba2",
-                                    "size":  18281106,
-                                    "game_exe_timestamp":  "0x6b0f432c",
-                                    "game_build_date":  "2026-12-09",
-                                    "changelog":  "Works with Space Marine 2 patch 16.1.\n\n**Your main gun stays in your right hand after a melee swing.** Swinging and then swapping weapons could leave the bolter in the left hand (or the right, if you play left-handed), and the trigger went with it. The mod was guessing which gun was out from where it sat in the hands. Now it reads the selected weapon from the game.\n\n**Fewer crooked pistols.** A pistol could come out almost sideways if the draw was measured mid-animation. The mod now waits for the grip to settle before it lines the gun up with your hand.\n\n**Controls under the pause menu.** Pause and look just below the game panel for a reminder of the buttons and gestures. It matches your controllers and your main hand.\n\nDownload `SM2VR-1.0.6.zip`, extract it outside the game folder and run `SM2VR.cmd`. If you already use the launcher, click **Check for updates**.",
-                                    "published_utc":  "2026-12-27T04:51:51.1525185Z"
-                                }
-                 }
+  "schema": 1,
+  "channels": {
+    "stable": {
+      "version": "1.0.7",
+      "url": "https://github.com/Joe975/space-marine-2-vr/releases/download/v1.0.7/SM2VR-1.0.7.zip",
+      "sha256": "130bb730a64e4c59ed47c26a32b8ff6adabf3df9843f8b2327263e0f3b721020",
+      "size": 18769854,
+      "game_exe_timestamp": "0x6b0f432c",
+      "game_build_date": "2026-12-09",
+      "changelog": "Works with Space Marine 2 patch 16.1. This is an unofficial alpha for offline play.\n\n**Melee follows your gaze.** Look at the enemy you want to strike. You can now swing while moving sideways without aiming the attack sideways. Your swing still determines the blade path. To finish a combo, punch with your left hand after one to three swings.\n\n**Pistol alignment.** The pistol now keeps its grip angle through the idle animation that could leave it pointing sideways. You may still see a brief tilt just after drawing or respawning.\n\n**Alternative control scheme for Index and Quest.** Tick the box in the launcher before pressing Play. Push the right stick up to toggle sprint or down to dodge. Press right A to use a stim. The launcher remembers your choice. Standard controls remain the default.\n\n**VR controls page.** Pause and click either stick to see the controls for your layout and main hand.\n\nWith alternative controls, if A stops accepting a Battle Barge prompt after pausing, push the right stick down. Some game tips still assume right-handed play.\n\nDownload `SM2VR-1.0.7.zip`, extract it outside the game folder and run `SM2VR.cmd`. If you already use the launcher, click **Check for updates**.",
+      "published_utc": "2026-12-29T00:29:18.4317020Z"
+    }
+  }
 }
