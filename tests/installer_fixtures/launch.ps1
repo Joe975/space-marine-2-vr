@@ -16,6 +16,9 @@ if ($Pretend) {
     New-Item -ItemType Directory -Force -Path (Join-Path $StateRoot 'pack\chase') | Out-Null
     $chase = Join-Path $StateRoot 'pack\chase\SM2VR_FirstPerson_Test.pak'
     [IO.File]::WriteAllText($chase, 'chase')
+    New-Item -ItemType Directory -Force -Path (Join-Path $StateRoot 'pack\alternative') | Out-Null
+    $alternative = Join-Path $StateRoot 'pack\alternative\SM2VR_FirstPerson_Test.pak'
+    [IO.File]::WriteAllText($alternative, 'alternative')
     $walker = @{}
     foreach ($kind in 'motion', 'chase') {
         $dir = Join-Path $StateRoot "pack\dreadnought\$kind"
@@ -26,6 +29,7 @@ if ($Pretend) {
     Write-Sm2InstallState $StateRoot ([ordered]@{ schema = 1; mod_version = $package.Version.mod_version; game_root = $game.Root
         exe_timestamp = (Get-Sm2PeTimestamp $game.Exe)
         pack = @{ path = $pak; sha256 = (Get-Sm2Sha256 $pak); chase = @{ path = $chase; sha256 = (Get-Sm2Sha256 $chase) }
+            alternative = @{ path = $alternative; sha256 = (Get-Sm2Sha256 $alternative) }
             dreadnought = @{ path = $walker.motion; sha256 = (Get-Sm2Sha256 $walker.motion); chase = @{ path = $walker.chase; sha256 = (Get-Sm2Sha256 $walker.chase) } } }
         grenade_layout_verified = $true; game_files = @() })
 }

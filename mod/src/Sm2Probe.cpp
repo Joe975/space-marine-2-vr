@@ -358,6 +358,8 @@ std::optional<std::string> Sm2Probe::on_initialize()
                 const bool sweep_installed=EngineMeleeSweep::get().install_in_game(GetModuleHandleW(nullptr));
                 if(sweep_installed) EngineArmDriver::get().set_sword_observer([](const auto& s){EngineMeleeSweep::get().observe({s.instance,s.sword,s.root,s.final,s.native,s.time});});
                 m_melee_sweep_control_path=control_path(L"SM2VR_MELEE_SWEEP_CONTROL",L"melee_sweep.txt");
+                m_strike_aim_control_path=control_path(L"SM2VR_STRIKE_AIM_CONTROL",L"strike_aim.txt");
+                spdlog::info("StrikeAim: hold_ms={} control={}",m_controller_input.strike_aim().count(),path_text(m_strike_aim_control_path));
                 spdlog::info("MeleeSweep: installed={} mode={} control={}",sweep_installed,vr_melee_sweep::name(EngineMeleeSweep::get().mode()),path_text(m_melee_sweep_control_path));
             }
             // Photo mode keeps the player's arm and finger pose unless the profile asks for the game's own.
@@ -1328,7 +1330,9 @@ void Sm2Probe::on_present()
             }
             m_vr_session = std::make_unique<VrSession>(std::move(backend));
             if(EnginePoseEditor::get().enabled())m_vr_session->set_pose_editor_input([](const auto& input){return EnginePoseEditor::get().input(input);});
-            m_vr_session->set_left_handed(left_handed_requested());
+            m_vr_session->set_left_handed(left_handed_requested(),env_flag_set("SM2VR_LEFT_HANDED_KEEP_STICKS"));
+            m_vr_session->set_alternative_controls(env_flag_set("SM2VR_ALT_CONTROLS"));
+            spdlog::info("VrControllers: scheme={}",m_vr_session->alternative_controls()?"alternative":"standard");
             m_vr_session->enable_two_hand(env_flag_set("SM2VR_TWO_HAND_AIM"));
             spdlog::info("Handedness: left_handed={} keep_sticks={}",m_vr_session->left_handed(),left_handed_requested() && env_flag_set("SM2VR_LEFT_HANDED_KEEP_STICKS"));
             if(m_ordinary_headset)m_vr_session->set_render_path(VrSession::RenderPath::ordinary);
@@ -1506,7 +1510,7 @@ void Sm2Probe::on_present()
         vr_trace::Recorder::get().chainsword_rev({std::chrono::steady_clock::now(),rev.installed(),state.property!=0,state.starts,state.stops,state.refused,state.play_rate,rev.audio_snapshot().gain});
     }
     vr_trace::Recorder::get().tick();
-    poll_weapon_settings();poll_camera_guard();poll_takeover_control();poll_melee_sweep_control();poll_menu_settings();
+    poll_weapon_settings();poll_camera_guard();poll_takeover_control();poll_melee_sweep_control();poll_strike_aim_control();poll_menu_settings();
     log_scene(scene_of(EngineCinematicState::get().sample(),m_screen_menu.active(std::chrono::steady_clock::now())));
     if (m_vr_session) {
         const auto swing_actor=EngineBodyProbe::get().active_actor();
@@ -1886,6 +1890,7 @@ void Sm2Probe::on_present()
                 const auto parry=EngineParryProbe::get().snapshot();
                 spdlog::info("ParryProbe: sounds={} indications={} sound_calls={} event_calls={}",parry.sounds,parry.indications,parry.sound_calls,parry.event_calls);
             }
+            if(!m_strike_aim_control_path.empty()) spdlog::info("StrikeAim: hold_ms={} strikes={}",m_controller_input.strike_aim().count(),m_controller_input.strikes_aimed());
             if(EngineMeleeSweep::get().installed()) {
                 const auto sweep=EngineMeleeSweep::get().snapshot();
                 spdlog::info("MeleeSweep: mode={} windows={} replays={} animation={} no_swing={} reads={} replaced={} refused={} player_reads={} detector_updates={} samples={} last_window_ms={:.0f} last_swing_age_ms={:.0f} last_path={}",
@@ -2329,6 +2334,16 @@ void Sm2Probe::present_menu_only(ID3D12CommandQueue* queue)
         bool sent{};GpuCompletionProbe::internal([&]{sent=m_vr_session->submit_menu({*left,*right},queue,now);});
         if(sent && fallback!=OrdinaryStereoRecovery::Fallback::none){if(++m_flat_fallback_frames%300==1)spdlog::info("VrFlatFallback: frames={} reason={}",m_flat_fallback_frames,OrdinaryStereoRecovery::name(fallback));}
         else if(sent && ++m_menu_frames%90==1)spdlog::info("VrMenuPanel: menu-only frames={} (ordinary producer idle)",m_menu_frames);
+        // Paused frames never pass submit_ordinary_ready, so they answer the eye picture request here.
+        if(sent && !m_eye_dump_directory.empty() && !PerformanceTrace::get().enabled() && now>=m_next_eye_dump_poll){
+            m_next_eye_dump_poll=now+std::chrono::seconds(1);
+            std::ifstream request{m_eye_dump_directory/"request.txt",std::ios::binary};char text[43]{};request.read(text,sizeof(text));
+            if(m_eye_dump_request.take(std::string{text,static_cast<size_t>(request.gcount())},true)){
+                HRESULT hr=E_FAIL;
+                try{GpuCompletionProbe::internal([&]{hr=OrdinaryEyeSnapshot::save({{*left,*right},m_menu_submitted_id},queue,m_eye_dump_directory/m_eye_dump_request.id(),true);});}catch(...){hr=E_FAIL;}
+                spdlog::info("OrdinaryEyeSnapshot: id={} menu frame={} controls={} hr={:#x}",m_eye_dump_request.id(),m_menu_submitted_id,left->metadata.menu_panel.controls,uint32_t(hr));
+            }
+        }
     }
     auto eyes=m_vr_session->menu_eyes(now);if(!eyes)return;
     Microsoft::WRL::ComPtr<ID3D12Resource> back_buffer;
@@ -3302,6 +3317,17 @@ void Sm2Probe::poll_melee_sweep_control() {
     if(!mode || *mode==EngineMeleeSweep::get().mode()) return;
     EngineMeleeSweep::get().set_mode(*mode);
     spdlog::info("MeleeSweep: mode={} (control)",vr_melee_sweep::name(*mode));
+}
+// strike_aim.txt beside shading.txt: milliseconds the stick follows the gaze from each strike press (0 = off).
+void Sm2Probe::poll_strike_aim_control() {
+    const auto now=std::chrono::steady_clock::now();
+    if(m_strike_aim_control_path.empty() || now<m_next_strike_aim_control_poll) return;
+    m_next_strike_aim_control_poll=now+std::chrono::seconds(1);if(!m_strike_aim_control_stamp.changed(m_strike_aim_control_path)) return;
+    std::ifstream control{m_strike_aim_control_path};std::string line;std::getline(control,line);
+    const auto value=VrControllerInput::parse_strike_aim(line);
+    if(!value || *value==m_controller_input.strike_aim()) return;
+    m_controller_input.set_strike_aim(*value);
+    spdlog::info("StrikeAim: hold_ms={} (control)",value->count());
 }
 void Sm2Probe::poll_weapon_settings() {
     const auto now=std::chrono::steady_clock::now();

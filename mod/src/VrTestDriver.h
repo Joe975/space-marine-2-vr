@@ -27,7 +27,7 @@ inline std::optional<Program> parse(const std::string& text,bool allow_head){
     for(unsigned n=0;n<count;++n){Frame f;
         if(!(in>>f.ms>>f.buttons>>f.x>>f.y>>f.turn>>f.fire>>f.aim>>f.right_grip>>f.left_grip>>f.utility_x>>f.utility_y>>f.utility_press))return {};
         for(auto* pose:{&f.left,&f.right,&f.head})for(auto& value:*pose)if(!(in>>value))return {};
-        if(f.buttons>255 || f.ms>p.duration || (!n && f.ms) || (n && f.ms<=p.frames.back().ms))return {};
+        if(f.buttons>1023 || f.ms>p.duration || (!n && f.ms) || (n && f.ms<=p.frames.back().ms))return {};
         for(auto value:{f.x,f.y,f.turn,f.utility_x,f.utility_y})if(!std::isfinite(value) || std::abs(value)>1)return {};
         for(auto value:{f.fire,f.aim,f.right_grip,f.left_grip,f.utility_press})if(!std::isfinite(value) || value<0 || value>1)return {};
         if(!pose_valid(f.left) || !pose_valid(f.right) || !pose_valid(f.head) || (!p.scripted_head && f.head!=Pose{}))return {};
@@ -48,7 +48,8 @@ inline VrControllerSample actions(const Frame& f){
     VrControllerSample s;s.move_x=f.x;s.move_y=f.y;s.turn_x=f.turn;s.fire=f.fire;s.aim=f.aim;s.melee=f.right_grip;s.parry=f.left_grip;
     s.utility_x=f.utility_x;s.utility_y=f.utility_y;s.utility_press=f.utility_press;
     s.confirm=f.buttons&1;s.interact=f.buttons&2;s.sprint=f.buttons&4;s.menu=f.buttons&8;s.recenter=f.buttons&16;s.finisher=f.buttons&32;
-    s.fire_touch=f.buttons&64;s.fire_touch_valid=f.buttons&128;return s;
+    s.fire_touch=f.buttons&64;s.fire_touch_valid=f.buttons&128;
+    s.turn_y=(f.buttons&256?1.f:0.f)-(f.buttons&512?1.f:0.f);return s; // The turning stick pushed up or down.
 }
 class Timeline {
 public:

@@ -197,9 +197,66 @@ void replay_fixture(const char* path) {
     require(old_total>30 && new_total<.5,"the replay shows the fix: over 30 s locked out before, under 0.5 s after");
 }
 
+// A strike points the game's stick along the gaze while the game picks its target; the player's stick is back after.
+void strike_aim_rules() {
+    using namespace std::chrono;
+    const auto t0=steady_clock::now();const auto at=[&](int ms){return t0+milliseconds(ms);};
+    const auto stick=[](const VrControllerInput& input,steady_clock::time_point t){const auto p=input.snapshot(t).pad.Gamepad;return std::array<int,2>{p.sThumbLX,p.sThumbLY};};
+    const auto near_to=[](std::array<int,2> a,float x,float y){return std::abs(a[0]-x*32767)<=2 && std::abs(a[1]-y*32767)<=2;};
+    const auto armed=[&](milliseconds hold){auto input=std::make_unique<VrControllerInput>();input->enable(true);input->set_strike_aim(hold);input->update(VrControllerSample{},0,true,at(0));input->update(VrControllerSample{},0,true,at(10));return input;};
+    VrControllerSample back;back.move_y=-1;VrControllerSample swing=back;swing.swing_melee=true;
+    {   // Backing away from the enemy while swinging at it, the head 30 degrees right of the game's camera.
+        const float h=.523598776f;const auto input=armed(milliseconds(400));
+        input->update(back,h,true,at(20));require(near_to(stick(*input,at(20)),-std::sin(h),-std::cos(h)),"fixture backs off, away from the gaze");
+        input->update(swing,h,true,at(40));
+        require((input->snapshot(at(40)).pad.Gamepad.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER) && near_to(stick(*input,at(40)),std::sin(h),std::cos(h)),"the strike press and the stick along the gaze reach the game together");
+        for(int ms=60;ms<=160;ms+=20) input->update(swing,h,true,at(ms));
+        for(int ms=180;ms<440;ms+=20) {input->update(back,-h,true,at(ms));require(near_to(stick(*input,at(ms)),-std::sin(h),std::cos(h)),"the aim outlives the press and follows the head");}
+        input->update(back,h,true,at(440));require(near_to(stick(*input,at(440)),-std::sin(h),-std::cos(h)),"then the player's own stick is back");
+        input->update(swing,h,true,at(460));require(near_to(stick(*input,at(460)),std::sin(h),std::cos(h)) && input->strikes_aimed()==2,"the next strike of a combo aims again");
+    }
+    {   // Power swings and left pushes are D-pad up. A strike with the stick at rest aims too.
+        const auto input=armed(milliseconds(400));VrControllerSample power;power.swing_melee=power.swing_power=true;
+        input->update(power,0,true,at(20));require(near_to(stick(*input,at(20)),0,1),"a power swing aims from a resting stick");
+        const auto push=armed(milliseconds(400));VrControllerSample left;left.left_push=true;
+        push->update(left,0,true,at(20));require(near_to(stick(*push,at(20)),0,1),"a left push aims");
+    }
+    {   // Held by the grip: one press, one aim.
+        const auto input=armed(milliseconds(100));VrControllerSample grip=back;grip.melee=1;
+        input->update(grip,0,true,at(20));input->update(grip,0,true,at(100));input->update(grip,0,true,at(140));
+        require((input->snapshot(at(140)).pad.Gamepad.wButtons&XINPUT_GAMEPAD_RIGHT_SHOULDER) && near_to(stick(*input,at(140)),0,-1),"a held attack does not keep the stick");
+    }
+    {   // Parries, menus and dodges keep the player's direction.
+        const auto parry=armed(milliseconds(400));VrControllerSample guard=back;guard.guard=true;
+        parry->update(guard,0,true,at(20));require(near_to(stick(*parry,at(20)),0,-1),"a parry does not walk at the enemy");
+        const auto dodge=armed(milliseconds(400));VrControllerSample a=back;a.confirm=true;
+        dodge->update(swing,0,true,at(20));dodge->update(a,0,true,at(40));require(near_to(stick(*dodge,at(40)),0,-1),"a dodge out of a strike goes where the stick points");
+        dodge->update(back,0,true,at(100));dodge->update(swing,0,true,at(200));require(near_to(stick(*dodge,at(200)),0,-1),"a strike during the dodge's start-up leaves its direction alone");
+        const auto menu=armed(milliseconds(400));VrControllerSample tab;tab.menu_navigation=true;tab.melee=1;
+        menu->update(tab,0,true,at(20));require(near_to(stick(*menu,at(20)),0,0),"a menu tab does not move the cursor");
+    }
+    {   // Off, and losing input mid-strike.
+        const auto off=armed(milliseconds(0));off->update(swing,0,true,at(20));require(near_to(stick(*off,at(20)),0,-1) && off->strikes_aimed()==0,"0 leaves the stick alone");
+        const auto lost=armed(milliseconds(400));lost->update(swing,0,true,at(20));lost->update(std::nullopt,0,true,at(40));lost->update(VrControllerSample{},0,true,at(60));lost->update(VrControllerSample{},0,true,at(80));
+        require(near_to(stick(*lost,at(80)),0,0),"tracking loss ends the aim");
+    }
+    using I=VrControllerInput;
+    require(I::parse_strike_aim("0")==milliseconds(0) && I::parse_strike_aim("400 ")==milliseconds(400) && !I::parse_strike_aim("-1") && !I::parse_strike_aim("9000") && !I::parse_strike_aim("on") && !I::parse_strike_aim("40 0"),"control file values");
+}
+// Standard controls: the second click only lets go (the alternative scheme's extra click must not leak here).
+void standard_sprint_has_no_extra_click() {
+    VrControllerInput input;input.enable(true);auto now=std::chrono::steady_clock::now();VrControllerSample s;
+    const auto play=[&](bool click){now+=std::chrono::milliseconds(20);s.move_y=1;s.sprint=click;input.update(s,0,true,now);return (input.snapshot(now).pad.Gamepad.wButtons&XINPUT_GAMEPAD_LEFT_THUMB)!=0;};
+    input.update(VrControllerSample{},0,true,now);play(false);
+    require(play(true) && play(false),"the first click sprints");
+    require(!play(true),"the second lets go");
+    for(int i=0;i<50;++i) require(!play(false),"and nothing presses it again");
+}
 int main(int argc,char** argv) {
     try {
+        standard_sprint_has_no_extra_click();
         rearm_rules();
+        strike_aim_rules();
         if(argc>1) replay_fixture(argv[1]);
         using namespace std::chrono;
         const auto now = steady_clock::now();

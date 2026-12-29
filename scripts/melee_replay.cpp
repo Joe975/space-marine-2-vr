@@ -76,6 +76,7 @@ int main(int argc,char** argv) {
         if(!done) { std::cerr<<"cannot set "<<set<<"\n";return 2; }
     }
     if(old_emote) { auto s=holster.settings();s.values[6]=0.15f;holster.set_settings(s);holster.set_raise_lead(10); } // 19 Oct emote: 0.15 m, fist owned anywhere
+    VrStrikeChain strikes;
     uint64_t lines{},swings{},guns{},power{},vetoes{},flicks{},guards{},windups{},emotes{},pushes{},selections{};
     std::string line;
     while(std::getline(in,line)) {
@@ -116,22 +117,22 @@ int main(int argc,char** argv) {
         const bool hard=zones?(p.gun?holster.quiets_gun_swing(now):holster.quiets_swing(now)):holster.suppresses_swing(now);
         p.allowed=armed && (sword || (p.gun && quiet)) && !hard;
         p.zone_block=zones && holster.blocks_swing();
-        p.two_handed=two;p.trigger=rt;
+        p.two_handed=two && !hands.passing();p.trigger=rt;
         p.trigger_held=power_hold?power_trigger.update(rt,now):std::chrono::hours(1);
         const auto before=swing.snapshot();
         vr_melee_poll(swing,left_motion,p,now);
         const auto after=swing.snapshot();
         if(after.swings!=before.swings) {
-            ++swings;power+=after.power;guns+=p.gun;guard.yield(now);
+            ++swings;strikes.swing(now);power+=after.power;guns+=p.gun;guard.yield(now);
             std::printf("swing %.3f %s %.2f %s\n",t,after.power?"power":"light",after.speed,p.gun?"gun":"sword");
         }
         if(after.vetoes!=before.vetoes) { ++vetoes;std::printf("veto %.3f %.2f\n",t,after.other_hand_speed); }
         if(after.flicks!=before.flicks) { ++flicks;std::printf("flick %.3f\n",t); }
         if(after.windups!=before.windups) { ++windups;std::printf("windup %.3f\n",t); }
         VrLeftPush::Input pi{.head=valid?std::optional{head}:std::nullopt,.hand=left,.trigger=lt,.grenade=grenade_on && grenade.owns_grip(),.right_speed=after.wrist_speed,
-            .guard=guard.owns_hand(),.allowed=pushes_on && armed && sword && !two && !after.pressed};
-        const auto pushes_before=push.snapshot().pushes;push.update(pi,now);
-        if(push.snapshot().pushes!=pushes_before) { ++pushes;std::printf("push %.3f %.2f %.2f %.2f\n",t,push.snapshot().forward,push.snapshot().travel,push.snapshot().peak); }
+            .guard=guard.owns_hand(),.strike_at=strikes.start(),.combo_only=!sword,.busy=p.two_handed || after.pressed,.allowed=pushes_on && armed && (sword || (p.gun && support==0))};
+        const auto pushes_before=push.snapshot().pushes,combos_before=push.snapshot().combos;push.update(pi,now);
+        if(push.snapshot().pushes!=pushes_before) { ++pushes;std::printf("push %.3f %.2f %.2f %.2f %s\n",t,push.snapshot().forward,push.snapshot().travel,push.snapshot().peak,push.snapshot().combos!=combos_before?"combo":"lone"); }
         if(t>=dump_from && t<=dump_to)
             std::printf("dump %.3f armed=%d sword=%d gun=%d hard=%d zone_block=%d two=%d allowed=%d ready=%d pressed=%d speed=%.2f travel=%.2f rt=%.2f\n",t,armed,sword,p.gun,hard,p.zone_block,two,p.allowed,after.ready,after.pressed,after.speed,after.travel,rt);
         VrControllerSample routed;routed.fire=rt;routed.aim=lt;routing.update(routed,secondary,support!=0,now);

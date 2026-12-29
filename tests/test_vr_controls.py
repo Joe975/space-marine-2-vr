@@ -13,7 +13,7 @@ spec.loader.exec_module(controls)
 from game_sources import game_text, require_game
 
 # The installed game's own control files (read from its pak, not kept in the repo).
-FIXTURE = PRESET = EDITABLE = SOCIAL = LIBRARY = PROJECT = NATIVE_PRESET = MELTA_HINT = HUB_SCREEN = SQUAD_PANEL = TIPS = ICONS = HUD_VIEW = None
+FIXTURE = PRESET = EDITABLE = SOCIAL = LIBRARY = PROJECT = NATIVE_PRESET = MELTA_HINT = HUB_SCREEN = SQUAD_PANEL = PAUSE_SCREEN = TIPS = ICONS = HUD_VIEW = STIM_SLOT = None
 COMBAT_ACTIONS = {"CounterAttack", "CycleWeaponNext", "Fire", "GunStrike", "MeleeHeavy", "MeleeLight",
                   "MeleeParry", "SelectPrimary", "SelectSecondary", "UseAttentionFocus"}
 RIGHT_B_ACTIONS = {"Game.Use", "Game.AbortHoldable", "Game.HoldUse", "Game.DropSupplies", "Game.ExitSmartDefenceMG",
@@ -22,7 +22,7 @@ EQUIPMENT_ACTIONS = {"Game.UseEquipment", "Game.CastAbilityRoutine", "Game.Abili
 
 
 def setUpModule():
-    global FIXTURE, PRESET, EDITABLE, SOCIAL, LIBRARY, PROJECT, NATIVE_PRESET, MELTA_HINT, HUB_SCREEN, SQUAD_PANEL, TIPS, ICONS, HUD_VIEW
+    global FIXTURE, PRESET, EDITABLE, SOCIAL, LIBRARY, PROJECT, NATIVE_PRESET, MELTA_HINT, HUB_SCREEN, SQUAD_PANEL, PAUSE_SCREEN, TIPS, ICONS, HUD_VIEW, STIM_SLOT
     require_game()
     FIXTURE = game_text(controls.INPUT)
     PRESET = NATIVE_PRESET = game_text(controls.PRESET)
@@ -33,9 +33,11 @@ def setUpModule():
     MELTA_HINT = game_text(controls.MELTA_HINT)
     HUB_SCREEN = game_text(controls.HUB_SCREEN)
     SQUAD_PANEL = game_text(controls.SQUAD_PANEL)
+    PAUSE_SCREEN = game_text(controls.PAUSE_SCREEN)
     TIPS = game_text(controls.TIPS)
     ICONS = game_text(controls.ICONS)
     HUD_VIEW = game_text(controls.HUD_VIEW)
+    STIM_SLOT = game_text(controls.STIM_SLOT)
 SPRINT = '''props = {
    prop_sprint = {
       sprintSettings = {
@@ -276,6 +278,26 @@ class VrControlsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 controls.patch_squad_prompt(text.replace("UI_SQUAD_EDIT_SQUAD", "UI_SQUAD_OTHER"))
 
+    def test_pause_screen_points_at_the_vr_controls_page(self):
+        patched = controls.patch_pause_prompt(PAUSE_SCREEN)
+        rows = re.findall(r"__value\s*=\s*\[(.*?)\]", patched, re.S)
+        native = re.findall(r"__value\s*=\s*\[(.*?)\]", PAUSE_SCREEN, re.S)
+        self.assertEqual(len(rows), 4)
+        for row, before in zip(rows, native):
+            self.assertEqual(re.findall(r'"(\w+)"', row), re.findall(r'"(\w+)"', before) + ["VrControls"])
+        # The new prompt is Photo Mode's with its own name, words and input; the rest is untouched.
+        blocks = dict(re.findall(r"(?ms)^ {9}(\w+)\s*=\s*(\{\n.*?^ {9}\})", patched.split("presets")[0]))
+        self.assertEqual(blocks["VrControls"].replace("VR Controls", "UI_ACTION_ACTIVATE_PHOTO_MODE")
+                         .replace("UI.GamepadRightStickPress", "UI.PhotoMode"), blocks["PhotoMode"])
+        gone = re.sub(r"(?ms)^ {9}VrControls\s*=\s*\{\n.*?^ {9}\}\n", "", patched)
+        self.assertEqual(re.sub(r',\n\s*"VrControls"', "", gone), PAUSE_SCREEN)
+        # The game has that input, on the right stick click (key 7) of both Xbox devices.
+        link = re.search(r"(?ms)^( *)GamepadRightStickPress\s*=\s*\{\n.*?^\1\}", SOCIAL).group()
+        self.assertLessEqual({(pad, 7) for pad in controls.PADS}, {(d, int(k)) for k, d in controls.SHORTCUT.findall(link)})
+        for text in (patched, PAUSE_SCREEN.replace("UI.PhotoMode", "UI.Other"), PAUSE_SCREEN.replace("noComboItemsNoPhotoMode   =   {", "x   =   [")):
+            with self.assertRaises(ValueError):
+                controls.patch_pause_prompt(text)
+
     def test_edit_squad_prompt_stays_on_the_corners_panel(self):
         # 1 Nov: the 33-character prompt grew left over x 0.70 and showed "(Y) Edit Sq" at the lens edge.
         self.assertLessEqual(len(controls.SQUAD_PROMPT), controls.SQUAD_PROMPT_MAX)
@@ -312,6 +334,39 @@ class VrControlsTests(unittest.TestCase):
         self.assertEqual(patched, TIPS, "nothing else in the library changes")
         with self.assertRaises(ValueError):
             controls.patch_pickup_tips(controls.patch_pickup_tips(TIPS))
+
+    def test_alternative_tips_name_the_alternative_controls(self):
+        # docs/ALTERNATIVE_CONTROLS.md: right A is the stim, right stick up sprints and down dodges, on both headsets.
+        patched = controls.patch_pickup_tips(TIPS, controls.ALTERNATIVE_TIPS)
+        self.assertLessEqual(set(controls.PICKUP_TIPS), set(controls.ALTERNATIVE_TIPS))
+        for key, words in controls.ALTERNATIVE_TIPS.items():
+            self.assertNotIn(f'"{key}"', patched)
+            self.assertNotRegex(words, r'[{}\[\]"]', "no slot, colour tag or quote: plain words")
+            self.assertLess(len(words), 180, "about the longest stock reminder")
+            for old in ("trackpad", "Touch:", "stick click to sprint"):
+                self.assertNotIn(old, words)
+            patched = patched.replace(f'"{words}"', f'"{key}"')
+        self.assertEqual(patched, TIPS, "nothing else in the library changes")
+        for key, control in (("PICKUP_HEALING_DESC", "right A"), ("PICKUP_HEALING_USE_DESC", "right A"), ("PICKUP_HEALINGSTIM_DESC", "right A"),
+                             ("DODGE_ATTACK_DESC", "right stick down")):
+            self.assertIn(control, controls.ALTERNATIVE_TIPS["UI_REMINDER_" + key])
+        # Every tip, hint and card that shows the button of a moved action is reworded. Its text is the last one
+        # named before that input; a tip closed by the input alone names it first, the same way.
+        moved = set()
+        for found in re.finditer(r'"Game\.(?:Dodge|Sprint|CastAbilityInjector|JetpackHoverToggle)"', TIPS):
+            moved.add(re.findall(r'"(UI_\w+_DESC)"', TIPS[:found.start()])[-1])
+        self.assertEqual(moved, set(controls.ALTERNATIVE_TIPS) - {"UI_REMINDER_PICKUP_MELTA_DESC"})
+
+    def test_alternative_stim_slot_shows_native_a(self):
+        patched = controls.patch_stim_slot(STIM_SLOT)
+        self.assertEqual(patched.count('"Game.Dodge"'), 2)
+        self.assertEqual(patched.replace("Game.Dodge", "Game.CastAbilityInjector"), STIM_SLOT)
+        # Dodge is native A on the pad the game reads, before and after the pack's edits, so the game draws A.
+        for text in (FIXTURE, controls.retarget(controls.patch_fire(controls.patch_melee(controls.patch(FIXTURE))), controls.LAYER, controls.RIGHT_B_LAYER)):
+            self.assertEqual([k for d, k in bindings(text, "Dodge") if d == "gamepad_xenon"], [8])
+        for wrong in (patched, STIM_SLOT + STIM_SLOT, STIM_SLOT.replace("CastAbilityInjector", "Other", 1)):
+            with self.assertRaises(ValueError):
+                controls.patch_stim_slot(wrong)
 
     def test_the_stim_glyph_is_a_trackpad_and_only_that_row_changes(self):
         patched = controls.patch_stim_glyph(ICONS)
@@ -364,12 +419,14 @@ class VrControlsTests(unittest.TestCase):
                 z.writestr(controls.MELTA_HINT, MELTA_HINT)
                 z.writestr(controls.HUB_SCREEN, HUB_SCREEN)
                 z.writestr(controls.SQUAD_PANEL, SQUAD_PANEL)
+                z.writestr(controls.PAUSE_SCREEN, PAUSE_SCREEN)
                 z.writestr(controls.TIPS, TIPS)
                 z.writestr(controls.ICONS, ICONS)
                 z.writestr(controls.HUD_VIEW, HUD_VIEW)
+                z.writestr(controls.STIM_SLOT, STIM_SLOT)
             fixture_hashes = {name: hashlib.sha256(data.encode()).hexdigest() for name,data in
                               ((controls.INPUT,FIXTURE),(controls.PRESET,PRESET),(controls.EDITABLE,EDITABLE),(controls.KEYMAP,SOCIAL),(controls.PRESET_LIBRARY,LIBRARY),(controls.PROJECT_ACTIONS,PROJECT),(controls.MELTA_HINT,MELTA_HINT),
-                               (controls.HUB_SCREEN,HUB_SCREEN),(controls.SQUAD_PANEL,SQUAD_PANEL),(controls.TIPS,TIPS),(controls.ICONS,ICONS),(controls.HUD_VIEW,HUD_VIEW))}
+                               (controls.HUB_SCREEN,HUB_SCREEN),(controls.SQUAD_PANEL,SQUAD_PANEL),(controls.PAUSE_SCREEN,PAUSE_SCREEN),(controls.TIPS,TIPS),(controls.ICONS,ICONS),(controls.HUD_VIEW,HUD_VIEW),(controls.STIM_SLOT,STIM_SLOT))}
             with self.assertRaisesRegex(ValueError, 'native source changed'):
                 controls.build(base, source, out)
             controls.build(base, source, out, fixture_hashes)
@@ -385,12 +442,24 @@ class VrControlsTests(unittest.TestCase):
                 self.assertEqual(z.read(controls.MELTA_HINT).decode(), controls.patch_melta_hint(MELTA_HINT))
                 self.assertEqual(z.read(controls.HUB_SCREEN).decode(), controls.patch_squad_prompt(HUB_SCREEN))
                 self.assertEqual(z.read(controls.SQUAD_PANEL).decode(), controls.patch_squad_prompt(SQUAD_PANEL))
+                self.assertEqual(z.read(controls.PAUSE_SCREEN).decode(), controls.patch_pause_prompt(PAUSE_SCREEN))
                 self.assertEqual(z.read(controls.TIPS).decode(), controls.patch_pickup_tips(TIPS))
                 self.assertEqual(z.read(controls.ICONS).decode(), controls.patch_stim_glyph(ICONS))
                 self.assertEqual(z.read(controls.HUD_VIEW).decode(), controls.patch_tip_position(HUD_VIEW))
                 self.assertNotIn('ssl/locomotion/prop_sprint.prop', z.namelist(), 'NPC/generic sprint defaults are not overridden')
-            controls.build(base, source, out, fixture_hashes)
+                self.assertNotIn(controls.STIM_SLOT, z.namelist())
+                standard = {name: z.read(name) for name in z.namelist()}
+            report = controls.build(base, source, out, fixture_hashes)
             self.assertEqual(first, out.read_bytes())
+            self.assertNotIn("scheme", report)
+            # The alternative scheme's pack is this one with other hints: every binding is the same.
+            report = controls.build(base, source, root / "alternative.pak", fixture_hashes, alternative=True)
+            self.assertEqual((report["scheme"], report["input_layout"]), ("alternative", controls.INPUT_LAYOUT))
+            with zipfile.ZipFile(root / "alternative.pak") as z:
+                changed = {name for name in z.namelist() if standard.get(name) != z.read(name)}
+                self.assertEqual(changed, {controls.TIPS, controls.STIM_SLOT})
+                self.assertEqual(set(standard) - set(z.namelist()), set())
+                self.assertEqual(z.read(controls.STIM_SLOT).decode(), controls.patch_stim_slot(STIM_SLOT))
             with self.assertRaises(ValueError):
                 controls.build(out, source, root / "again.pak")
 

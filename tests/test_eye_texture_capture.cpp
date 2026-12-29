@@ -42,8 +42,7 @@ int main(int argc,char** argv) {
         const auto dump=std::filesystem::temp_directory_path()/("sm2vr-eye-test-"+std::to_string(GetCurrentProcessId()));
         std::filesystem::remove_all(dump);
         VrMenuPanel panel;panel.width_degrees=60;
-        require(!panel.controls && VrMenuPanel::page(false,false,false)==1 && VrMenuPanel::page(false,true,true)==4 &&
-            VrMenuPanel::page(true,false,true)==5 && VrMenuPanel::page(true,true,false)==6,"pause controls follow device and role");
+        require(!panel.controls,"other panels carry no controls strip or page");
         require(panel.active(true,0x908,0x908,false) && !panel.active(true,0,0,false) && !panel.active(true,0x800,0x800,false) && !panel.active(true,0xc00,0xc00,false) && !panel.active(true,0x1800,0x1800,false) &&
             !panel.active(true,0x400,0x400,false) && !panel.active(true,0x108,0x108,false) && !panel.active(true,0x908,0x908,true) && !panel.active(true,0x810,0x810,true) &&
             !panel.active(false,0x800,0x800,false),"menu gate: the pause menu only; never gameplay (0, 0x108), the Battle Barge (0x800) or cutscenes (0x810)");
@@ -58,7 +57,7 @@ int main(int argc,char** argv) {
         vr_projection::build({-.8f,1.2f,-1,1},.1f,100,menu_right.projection);
         menu_left.runtime_eye_to_head[12]=-.064f;menu_right.runtime_eye_to_head[12]=.064f;
         menu_left.screen_menu=menu_right.screen_menu=true;menu_left.menu_panel=menu_right.menu_panel=panel;
-        menu_left.menu_panel.controls=menu_right.menu_panel.controls=VrMenuPanel::page(true,false,false);
+        menu_left.menu_panel.controls=menu_right.menu_panel.controls=vr_controls_page::STRIP;
         const auto left_uv=panel.transform(menu_left.projection,menu_left.runtime_eye_to_head,1);
         auto wider=panel;wider.width_degrees=90;auto further=panel;further.distance_metres=4;
         require(left_uv && wider.transform(menu_left.projection,menu_left.runtime_eye_to_head,1)!=left_uv &&
@@ -100,9 +99,9 @@ int main(int argc,char** argv) {
             unsigned left=128,right=0;
             for(unsigned x=0;x<128;++x) if(static_cast<unsigned char>(contents[header.size()+(64*128+x)*3])>250) {left=std::min(left,x);right=std::max(right,x);}
             unsigned letters{};
-            for(unsigned y=103;y<121;++y) for(unsigned x=0;x<128;++x) {
+            for(unsigned y=102;y<107;++y) for(unsigned x=0;x<128;++x) {
                 const auto pixel=header.size()+(y*128+x)*3;
-                if(static_cast<unsigned char>(contents[pixel+1])>90) ++letters;
+                if(static_cast<unsigned char>(contents[pixel+1])>60) ++letters;
             }
             require(letters>8,"each eye shows readable ink below the native menu");
             const float centre=(left+right+1)/256.f;
@@ -111,6 +110,27 @@ int main(int argc,char** argv) {
             require(std::abs(centre-expected)<1/128.f && left>0 && right<127,"GPU menu panel must converge on the same head-relative plane in asymmetric eyes, with black margins");
         }
         std::filesystem::remove_all(dump);
+        {   // The open page covers the middle of the menu in each eye and dims what is left of it.
+            EyeTextureCapture open_capture;auto l=menu_left,r=menu_right;
+            l.menu_panel.controls=r.menu_panel.controls=vr_controls_page::page({});
+            check(open_capture.capture(host.device.Get(),host.queue.Get(),square.Get(),l));
+            check(open_capture.capture(host.device.Get(),host.queue.Get(),square.Get(),r));
+            auto done=open_capture.latest(1);wait(done->fence.Get(),done->fence_value);
+            check(open_capture.dump_pair(dump,false));
+            for(const auto* name:{"left.ppm","right.ppm"}) {
+                std::ifstream file{dump/name,std::ios::binary};std::string contents{std::istreambuf_iterator<char>{file},{}};
+                const auto header=std::string{"P6\n128 128\n255\n"};require(contents.starts_with(header),"page dump");
+                unsigned bright{},dimmed{},letters{};
+                for(size_t i=header.size();i+2<contents.size();i+=3) {
+                    const auto red=static_cast<unsigned char>(contents[i]),green=static_cast<unsigned char>(contents[i+1]);
+                    if(red>250 && !green) ++bright;
+                    if(red>45 && red<57 && !green) ++dimmed;
+                    if(green>70) ++letters;
+                }
+                require(!bright && dimmed>20 && letters>100,"the page is readable over a dimmed menu in each eye");
+            }
+            std::filesystem::remove_all(dump);
+        }
         menu_left.render_id=22;menu_left.game_token=22;menu_right.render_id=23;menu_right.game_token=23;menu_right.screen_menu=false;
         check(menu_capture.capture(host.device.Get(),host.queue.Get(),square.Get(),menu_left));
         check(menu_capture.capture(host.device.Get(),host.queue.Get(),square.Get(),menu_right));

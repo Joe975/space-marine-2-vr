@@ -167,10 +167,12 @@ function Start-Sm2Play {
     $playProfile = Set-Sm2MainHand (Read-Sm2Profile $Package.Profile) $(if ($dreadnought) { 'right' } elseif ($settings) { $settings.main_hand })
     $playProfile = Set-Sm2Turn $playProfile $(if ($settings) { $settings.turn }) $(if ($settings) { $settings.turn_speed })
     $playProfile = Set-Sm2StickPitch $playProfile $(if ($settings) { $settings.stick_pitch })
+    # The Dreadnought has one control scheme, and its pack the standard hints.
+    $playProfile = Set-Sm2AlternativeControls $playProfile $(if ($dreadnought) { $false } elseif ($settings) { $settings.alternative_controls })
     $playProfile = Set-Sm2DiagnosticLog $playProfile $(if ($settings) { $settings.diagnostic_log })
     $runDir = Join-Path $StateRoot ('runs\' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '_play')
     $launch = ConvertTo-Sm2Launch -Profile $playProfile -ConfigDirectory (Join-Path $StateRoot 'config') -DumpDirectory (Join-Path $runDir 'dump') -Chase:($View -eq 'chase') -Dreadnought:$dreadnought
-    $pack = $(if ($walkerPack) { $walkerPack } elseif ($View -eq 'chase') { $install.pack.chase.path } else { $install.pack.path })
+    $pack = $(if ($walkerPack) { $walkerPack } elseif ($View -eq 'chase') { $install.pack.chase.path } elseif ($playProfile.alternative_controls) { $install.pack.alternative.path } else { $install.pack.path })
     if ($launch.Env.Contains('SM2VR_GRENADE_NATIVE_PROBE')) {
         if ($install.grenade_layout_verified) { $launch.Env['SM2VR_GRENADE_EQUIPMENT_LAYOUT'] = '192' }
         else { foreach ($n in 'SM2VR_GRENADE_NATIVE_PROBE', 'SM2VR_GRENADE_AIM', 'SM2VR_GRENADE_AIM_CONFIG') { $launch.Env.Remove($n) } }

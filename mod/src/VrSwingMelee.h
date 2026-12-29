@@ -271,19 +271,38 @@ private:
 // pose is not a guard. Left punches and guards in the 20 Oct session kept the hands 0.43 m
 // or more apart. Stays true for HOLD after the hands part, since a two-handed swing
 // separates them a little on the way through.
+// passing(): they came together only because the left hand is flying past, faster than the sword
+// hand: a left punch after a swing that ended on the left (28 Dec test room). Then the left hand
+// still vetoes a swing and may punch. It ends once the left hand slows, or when they part.
 class VrTwoHanded {
 public:
     using Clock=VrSwingMelee::Clock;
     static constexpr float METRES=0.30f;
-    static constexpr auto HOLD=std::chrono::milliseconds(300);
-    void reset() { m_until={}; }
+    static constexpr float PASS_SPEED=2.0f;
+    static constexpr auto HOLD=std::chrono::milliseconds(300),PASS_WINDOW=std::chrono::milliseconds(50),JOIN=std::chrono::milliseconds(80);
+    void reset() { m_until={};m_points.clear();m_passing=false; }
+    bool passing() const { return m_passing; }
     bool update(const std::optional<vr_camera::Matrix>& right,const std::optional<vr_camera::Matrix>& left,Clock::time_point now) {
         if(!right || !left) { reset();return false; }
-        float squared{};for(int i=12;i<15;++i) squared+=std::pow((*right)[i]-(*left)[i],2);
-        if(std::isfinite(squared) && squared<=METRES*METRES) m_until=now+HOLD;
+        const Point at{{(*right)[12],(*right)[13],(*right)[14]},{(*left)[12],(*left)[13],(*left)[14]},now};
+        const float apart=VrSwingMelee::distance(at.right,at.left);
+        if(!std::isfinite(apart)) return now<m_until;
+        const bool held=now<m_until;
+        m_points.push_back(at);
+        // The oldest of the last PASS_WINDOW, or the sample before this one at a low frame rate.
+        while(m_points.size()>2 && now-m_points.front().time>PASS_WINDOW) m_points.pop_front();
+        const float dt=std::chrono::duration<float>(now-m_points.front().time).count();
+        const float left_speed=dt>0?VrSwingMelee::distance(at.left,m_points.front().left)/dt:0,right_speed=dt>0?VrSwingMelee::distance(at.right,m_points.front().right)/dt:0;
+        const bool fast=left_speed>PASS_SPEED && left_speed>right_speed;
+        if(!held) m_joined=now;
+        if(apart<=METRES) { m_passing=fast && (m_passing || now-m_joined<=JOIN);m_until=now+HOLD; } // JOIN: the averaged speed lags a fast start.
+        if(now>=m_until) m_passing=false;
         return now<m_until;
     }
 private:
+    struct Point { std::array<float,3> right,left;Clock::time_point time; };
+    std::deque<Point> m_points;
+    bool m_passing{};Clock::time_point m_joined{};
     Clock::time_point m_until{};
 };
 
@@ -315,7 +334,7 @@ struct VrMeleePoll {
     std::optional<VrSwingMelee::Pose> right,left;
     bool allowed{};    // Sword loadout, focus, actor, armed, no snap, no holster selection.
     bool zone_block{}; // Hand in a holster zone (VrHolster::blocks_swing): no new swing starts.
-    bool two_handed{}; // VrTwoHanded: the left hand holds the sword too.
+    bool two_handed{}; // VrTwoHanded, and not just passing: the left hand holds the sword too.
     float trigger{};   // Raw right trigger: power above VrSwingMelee::POWER_TRIGGER...
     // ...held this long (VrPowerTrigger) at commitment, at least VrPowerTrigger::HOLD.
     VrSwingMelee::Clock::duration trigger_held{};

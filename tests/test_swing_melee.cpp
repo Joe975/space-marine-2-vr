@@ -281,6 +281,20 @@ void two_handed_hold() {
     left[12]=.5f;require(hands.update(right,left,START+milliseconds(200)),"a two-handed swing may part the hands briefly");
     require(!hands.update(right,left,START+milliseconds(320)),"apart for longer, each hand is its own");
     left[12]=.25f;require(hands.update(right,left,START+milliseconds(340)) && !hands.update(right,std::nullopt,START+milliseconds(350)),"a lost hand is not a grip");
+    // The sword hand rests across the body after a swing (28 Dec test room). Whichever hand is faster, they are
+    // close; only the left flying past leaves each hand its own.
+    const auto cross=[&](float left_step,float right_step,int still) {
+        VrTwoHanded h;auto r=vr_camera::IDENTITY,l=r;r[12]=-.35f;r[14]=-.52f+16*right_step;l[12]=-.2f;l[14]=-.52f+16*left_step;bool together=false,passing=false;
+        for(int i=0;i<16+still;++i) { if(i<16){l[14]-=left_step;r[14]-=right_step;} together=h.update(r,l,START+milliseconds(i*11));if(together && i<16) passing|=h.passing(); }
+        return std::array{together,passing,h.passing()};
+    };
+    require(cross(.035f,0,0)==std::array{true,true,true},"a punch past the resting sword hand is passing");
+    require(cross(.035f,0,10)==std::array{true,true,false},"a left hand that stops there has taken hold");
+    require(cross(0,.035f,0)==std::array{true,false,false},"the sword hand drawn back past the left hand is not a punch (Joe, 28 Dec, 1036.2 s)");
+    require(cross(.01f,0,0)==std::array{true,false,false},"a left hand reaching for the sword takes hold");
+    VrTwoHanded grip;right=left=vr_camera::IDENTITY;left[12]=.2f;for(int i=0;i<=10;++i) grip.update(right,left,START+milliseconds(i*11-110));
+    for(int i=1;i<9;++i) { left[14]-=.05f;right[14]-=.045f;grip.update(right,left,START+milliseconds(i*11)); }
+    require(!grip.passing(),"both hands swinging a held sword stay one grip");
     // Through the shared poll the left hand's speed then cannot veto the right.
     VrSwingMelee swing;VrHandMotion left_motion;VrMeleePoll p;p.allowed=true;p.two_handed=true;bool pressed=false;
     for(int i=0;i<=6;++i) {

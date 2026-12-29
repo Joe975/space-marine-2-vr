@@ -13,10 +13,7 @@ struct VrMenuPanel {
     // Runtime only (never saved): the level head pose the panel is fixed to in tracking space.
     // Without one the panel follows the head, as it did before 23 Oct.
     std::optional<vr_camera::Matrix> anchor;
-    unsigned controls{}; // Runtime only. Zero keeps screen menus and fallback panels clean.
-    static constexpr unsigned page(bool walker,bool touch,bool left) {
-        return 1u+(walker?4u:left?2u:0u)+(touch?1u:0u);
-    }
+    unsigned controls{}; // Runtime only (vr_controls_page). Zero keeps screen menus and fallback panels clean.
     bool valid() const {return std::isfinite(width_degrees) && width_degrees>=40 && width_degrees<=100 &&
         std::isfinite(distance_metres) && distance_metres>=1 && distance_metres<=5;}
     // The pause menu (0x908) as the scene classifier sees it (SceneMode.h). 0x800 alone is NOT a menu:

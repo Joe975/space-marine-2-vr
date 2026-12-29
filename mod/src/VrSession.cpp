@@ -254,11 +254,13 @@ void VrSession::enable_left_push(bool value) { std::lock_guard lock{m_mutex};m_l
 unsigned VrSession::controls_page(const VrControllerInput& input) const {
     if(!input.snapshot().enabled) return 0; // Chase camera or native gamepad passthrough.
     std::lock_guard lock{m_mutex};
-    return VrMenuPanel::page(m_walker,m_touch_controls,m_left_handed);
+    return m_controls_page.open()?vr_controls_page::page({m_touch_controls,m_left_handed,m_keep_sticks,m_walker,m_alt.enabled() && !m_walker}):vr_controls_page::STRIP;
 }
-void VrSession::set_walker(bool value) { std::lock_guard lock{m_mutex};if(value!=m_walker) { m_combat.reset();m_walker_resume={};m_left_push.reset();m_swing.reset(); }m_walker=value; }
+void VrSession::set_walker(bool value) { std::lock_guard lock{m_mutex};if(value!=m_walker) { m_combat.reset();m_walker_resume={};m_left_push.reset();m_swing.reset();m_alt.leave(); }m_walker=value; }
+void VrSession::set_alternative_controls(bool value) { std::lock_guard lock{m_mutex};m_alt.enable(value); }
+bool VrSession::alternative_controls() const { std::lock_guard lock{m_mutex};return m_alt.enabled(); }
 bool VrSession::left_push_enabled() const { std::lock_guard lock{m_mutex};return m_left_push_enabled; }
-void VrSession::set_left_handed(bool value) { std::lock_guard lock{m_mutex};m_left_handed=value;invalidate(); }
+void VrSession::set_left_handed(bool value,bool keep_sticks) { std::lock_guard lock{m_mutex};m_left_handed=value;m_keep_sticks=value && keep_sticks;invalidate(); }
 bool VrSession::left_handed() const { std::lock_guard lock{m_mutex};return m_left_handed; }
 VrLeftPush::Snapshot VrSession::left_push_statistics() const { std::lock_guard lock{m_mutex};return m_left_push.snapshot(); }
 void VrSession::enable_grenade_gesture(bool value) { std::lock_guard lock{m_mutex};m_grenade_enabled=value;m_grenade.reset();m_throw_aim.reset(); }
@@ -365,19 +367,28 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
         if(menu)m_touch_controls=menu->touch_layout;
         const auto raw_menu=menu;
         // Keeps sticks, A/B/X/Y routes, start, triggers (menu tabs) and trackpad back; drops turn,
-        // sprint, recenter and every motion gesture.
+        // sprint, recenter and every motion gesture. The alternative scheme changes nothing here except that
+        // a stim or a push of the stick still held from play waits for its release.
         // Left A (raw, the recenter button in gameplay) is native X on a menu (Joe, 25 Oct: all of
         // A, B, X and Y on the face buttons: right A/B, left A/B).
         // The right stick reaches the game raw on a menu (both sticks navigate, 25 Oct); no snap turn.
         // The grips are the shoulder buttons on a menu (Joe, 26 Oct: tabs): right grip = RB, left
         // grip = LB. In play they are melee and parry; only the guard and grenade gestures are dropped.
         if(menu){auto m=*menu;m.menu_navigation=true;m.menu_x=m.recenter;m.sprint=m.recenter=m.finisher=m.swing_melee=m.swing_power=m.select_primary=m.select_secondary=m.salute=m.guard=m.grenade_throw=m.ability=m.left_push=false;
-            m.chainsword_rev=0;menu=m;}
+            m.chainsword_rev=0;if(!m_walker) m_alt.standard(m);menu=m;}
         // Left B on a menu: tap = native Y on release, one-second hold = viewer mode. (It was Start
         // until 25 Oct; right B, native B, backs out of the pause menu.) On the pause menu itself a tap
         // is Start again, which closes it: the same button that opened it gets you out (Joe, 31 Oct).
         const bool pause_menu=native_flags && (*native_flags&scene_mode::PAUSE_MASK)==scene_mode::PAUSE_MASK;
-        const auto left_b=menu_button_locked(MenuButtonContext::menu,menu && menu->menu,menu.has_value(),now);
+        // The VR controls page (VrControlsPage.h): a stick click opens it on the pause menu and any button
+        // closes it. Neither click means anything to a menu. Meanwhile the game gets a neutral pad, and
+        // Left B is not armed, so the press that closes the page can't also close the menu or start the viewer.
+        std::optional<vr_controls_page::Input::Press> page_press;
+        if(raw_menu){const auto& m=*raw_menu;const bool click=m.finisher || m.sprint;
+            page_press={click,click || m.confirm || m.interact || m.recenter || m.menu || m.grenade>=.65f || m.utility_press>=.65f};}
+        const bool page=m_controls_page.update(pause_menu,page_press);
+        if(page && menu){VrControllerSample idle;idle.menu_navigation=true;idle.touch_layout=menu->touch_layout;menu=idle;}
+        const auto left_b=menu_button_locked(MenuButtonContext::menu,raw_menu && raw_menu->menu,menu.has_value() && !page,now);
         // Chosen on the tap's first frame: the Start closes the menu inside its own pulse, and the rest of
         // the pulse must not turn into Y, the class ability.
         if(left_b.tap && !m_menu_tap)m_menu_tap_start=pause_menu;
@@ -393,6 +404,7 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
         // scrolling" (29 Oct 08:19, 30 Oct 20:45), with no record of what the game was sent.
         if(vr_trace::Recorder::get().enabled()) trace_input_locked(input,now,menu,raw_menu,false,false,true);
         return;}
+    m_controls_page.reset();
     auto sample = foreground && input.snapshot(now).enabled ? (ordinary?m_ordinary_frames.back().input:m_backend->controllers()) : std::nullopt;
     if(sample)m_touch_controls=sample->touch_layout;
     const auto raw_sample=sample;
@@ -411,6 +423,9 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
     if (sample) sample->menu=left_b.tap;
     // EngineCinematicState::CINEMATIC (0x10) in the published or requested flags: a cutscene.
     if (sample && native_flags && (*native_flags&0x10u)) sample->cinematic=true;
+    // From here on confirm is the dodge and sprint the sprint toggle, whichever controls they are on.
+    if (sample && !m_walker) { if(sample->cinematic) m_alt.standard(*sample);
+        else m_alt.play(*sample,now,native_flags && (*native_flags&(scene_mode::HUB|scene_mode::PAUSED))); }
     if (left_b.hold && request_viewer(native_flags,now)) {
         m_throw_aim.reset();m_combat.reset();m_support.reset();m_swing.reset();m_holster.reset();m_guard.reset();m_grenade.reset();
         poll_viewer(input,foreground,now,native_flags);return;
@@ -436,7 +451,7 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
         (m_two_hand_enabled?(actual_contact || m_two_hand_grip.state().reserved):m_support.contains(zone_right,zone_left));
     // A right thumb button squeezes the Index grip with it: never a holster grab (VrHolster::thumb_squeeze).
     const bool holster_acquisition=sample && sample->fire<=0.05f && sample->aim<=0.05f && !support_intent &&
-        !VrHolster::thumb_squeeze(sample->confirm,sample->interact,sample->finisher,sample->grenade);
+        !VrHolster::thumb_squeeze(sample->confirm || sample->stim,sample->interact,sample->finisher,sample->grenade);
     // The held weapon is learned from where the gun sits on the hands. Loaded somewhere with the
     // gun in neither hand (25 Oct: the Battle Barge's battle simulator) it never resolves, and
     // the draws and sword swings that would resolve it were refused while unknown: no gun, no
@@ -531,7 +546,7 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
     // draw stop swings until the hand settles. A swing whose follow-through reaches the
     // hip keeps its full native pulse and cooldown (playtest 20 Oct).
     const auto swings_before=m_swing.snapshot().swings;
-    VrMeleePoll melee;melee.right=m_swing_pose;melee.left=left_fresh?m_left_pose:std::nullopt;melee.trigger=sample?sample->fire:0;melee.two_handed=two_handed;
+    VrMeleePoll melee;melee.right=m_swing_pose;melee.left=left_fresh?m_left_pose:std::nullopt;melee.trigger=sample?sample->fire:0;melee.two_handed=two_handed && !m_two_handed.passing();
     melee.trigger_held=m_power_trigger.update(melee.trigger,now);
     // Joe, 21 Oct: the bolter out may melee too, with the stricter gun gate: triggers released
     // for 300 ms, no support grip, strong wrist strokes only, holster zones a hard gate.
@@ -542,11 +557,14 @@ void VrSession::poll_controllers_locked(VrControllerInput& input,bool foreground
         std::abs(sample->turn_x)<0.7f && armed && !(m_holster_enabled && (melee.gun?m_holster.quiets_gun_swing(now):m_holster.quiets_swing(now)));
     melee.zone_block=m_holster_enabled && m_holster.blocks_swing();
     const bool swing=vr_melee_poll(m_swing,m_left_motion,melee,now);
-    if(m_swing.snapshot().swings!=swings_before) { m_guard.yield(now);if(m_swing_observer) m_swing_observer(now); }
+    if(m_swing.snapshot().swings!=swings_before) { m_strikes.swing(now);m_guard.yield(now);if(m_swing_observer) m_swing_observer(now); }
     if(sample) { sample->swing_melee=swing;sample->swing_power=swing && m_swing.snapshot().power; }
-    // Left-arm push or punch: knockback (the native held strike), sword out only. A Dreadnought always punches (its light melee).
+    // Left-arm push or punch: knockback (the native held strike), or the finisher of a swing combo. On its own it needs
+    // the sword out; after a swing the bolter will do. A Dreadnought always punches (its light melee).
+    const bool push_gun=!sword && melee.gun && !supporting;
     VrLeftPush::Input push{.head=left_head,.hand=left_hand,.trigger=raw_sample?raw_sample->aim:1.f,.grenade=m_grenade_enabled && m_grenade.owns_grip(),
-        .right_speed=m_swing.snapshot().wrist_speed,.guard=m_guard.owns_hand(),.walker=m_walker,.allowed=m_left_push_enabled && gestures_allowed && (m_walker || (sword && !two_handed && !swing))};
+        .right_speed=m_swing.snapshot().wrist_speed,.guard=m_guard.owns_hand(),.walker=m_walker,
+        .strike_at=m_strikes.start(),.combo_only=!sword,.busy=!m_walker && (melee.two_handed || swing),.allowed=m_left_push_enabled && gestures_allowed && (m_walker || sword || push_gun)};
     const bool pushed=m_left_push.update(push,now);
     if(sample) {
         sample->left_push=pushed;sample->walker=m_walker;
@@ -610,6 +628,7 @@ VrTapHold::Result VrSession::menu_button_locked(MenuButtonContext context,bool p
 }
 void VrSession::poll_viewer(VrControllerInput& input,bool foreground,std::chrono::steady_clock::time_point now,std::optional<uint32_t> native_flags) {
     m_throw_aim.reset();m_combat.reset();m_support.reset();m_swing.reset();m_holster.reset();m_guard.reset();m_grenade.reset();m_left_a.reset();
+    m_alt.leave();
     const bool owned=foreground && input.snapshot(now).enabled;
     const auto raw=owned?m_backend->controllers():std::nullopt;
     // Leave on a tap or a hold of Left B once active or playing; presses mid-sequence are ignored.

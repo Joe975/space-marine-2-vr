@@ -111,6 +111,24 @@ class LaunchTests(unittest.TestCase):
         self.ps('play', command.replace('controllers=', 'c='), pretend=True)
         self.assertEqual((self.bin / 'probe.txt').read_text().split(), ['pack', 'x=%SM2VR_CHASE_CAM%', 'c=1'])
 
+    def test_alternative_controls_box_picks_the_scheme_and_its_hints_together(self):
+        pak = '..\\..\\mods\\SM2VR_FirstPerson_Test.pak'
+        command = f'/c (type {pak}>probe.txt) & echo. >>probe.txt & echo alt=%SM2VR_ALT_CONTROLS% >>probe.txt'
+        self.state.mkdir(parents=True, exist_ok=True)
+
+        def play(settings, view='motion'):
+            (self.state / 'settings.json').write_text(json.dumps(settings), encoding='utf-8')
+            self.ps('play', command, pretend=True, view=view)
+            return tuple((self.bin / 'probe.txt').read_text().split())
+
+        off = 'alt=%SM2VR_ALT_CONTROLS%'
+        self.assertEqual(play({}), ('pack', off))
+        self.assertEqual(play({'alternative_controls': False}), ('pack', off))
+        self.assertEqual(play({'alternative_controls': True, 'main_hand': 'left'}), ('alternative', 'alt=1'))
+        # A gamepad view and the Dreadnought have one scheme each, and their own packs.
+        self.assertEqual(play({'alternative_controls': True}, 'chase'), ('chase', off))
+        self.assertEqual(play({'alternative_controls': True, 'dreadnought': True}), ('walker_motion', off))
+
     def test_dreadnought_box_swaps_the_pack_and_scale_until_it_is_unticked(self):
         pak = '..\\..\\mods\\SM2VR_FirstPerson_Test.pak'
         command = (f'/c (type {pak}>probe.txt) & echo. >>probe.txt'

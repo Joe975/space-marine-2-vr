@@ -9,6 +9,8 @@
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+#include <optional>
+#include <utility>
 
 // One committed weapon pose feeds both attachment publication and native collision aim.
 // Geometry is resolved by rig names. Units/epochs come from the existing wrist pipeline.
@@ -157,6 +159,13 @@ inline float turn_degrees(const vr_arm::Matrix& a,const vr_arm::Matrix& b) {
 }
 // Reject a transient socket pose on draw. A heavy can slide on the supporting
 // hand, so it must never learn a correction from that motion.
+//
+// The pistol also turns in the hand on purpose: a few seconds after the last action the game plays an
+// idle animation that rolls GUN_L about 84 degrees and holds it there for 2-7 s (29 Dec playtest, Joe:
+// "my pistol switched to a weird angle a few times after a couple seconds of it in the right spot").
+// So a pistol fit earns trust while its socket is seen (up to TRUST_MAX) and loses it while another pose
+// is held; only at zero is it replaced. The replaced fit is remembered, and if it had been seen for longer
+// than the new one it comes back as soon as its pose is held again. No primary did this in six playtest traces: it keeps the 750 ms rule.
 struct FitGuard {
     using Matrix=vr_arm::Matrix;
     using Time=std::chrono::steady_clock::time_point;
@@ -165,6 +174,9 @@ struct FitGuard {
     Matrix candidate{};
     Time since{},last{};
     unsigned samples{};
+    static constexpr float TRUST_START=.75f,TRUST_MAX=10; // seconds
+    float trust{},seen{};                          // The pistol fit's trust, and how long its pose has been seen.
+    std::optional<std::pair<Matrix,float>> earlier; // The pistol fit another replaced, and how long it was seen.
     Matrix resolve(Grip grip,bool seated,const Matrix& retained,const Matrix& observed,float units,Time now) {
         if(grip==Grip::two_handed) {sampling.reset();return retained;}
         auto& fit=trusted[hand_of(grip)];
@@ -173,15 +185,28 @@ struct FitGuard {
             const auto distance=[&](const Matrix& a,const Matrix& b){
                 return vr_arm::length(vr_arm::sub(vr_arm::position(a),vr_arm::position(b)))/units;
             };
-            if(sampling!=grip || now<last || now-last>std::chrono::milliseconds(100) ||
-               distance(candidate,observed)>.015f || turn_degrees(candidate,observed)>5) {
+            const auto differ=[&](const Matrix& a,const Matrix& b){return distance(a,b)>.06f || turn_degrees(a,b)>25;};
+            const bool unbroken=sampling==grip && now>=last && now-last<=std::chrono::milliseconds(100);
+            const float elapsed=unbroken?std::chrono::duration<float>(now-last).count():0;
+            if(!unbroken || distance(candidate,observed)>.015f || turn_degrees(candidate,observed)>5) {
                 sampling=grip;candidate=observed;since=now;samples=0;
             }
             last=now;
-            // Let a sustained new socket replace an old fit (e.g. a new loadout).
-            const auto hold=std::chrono::milliseconds(fit?750:200);
-            if(++samples>=6 && now-since>=hold &&
-               (!fit || distance(*fit,candidate)>.06f || turn_degrees(*fit,candidate)>25)) fit=candidate;
+            const bool enough=++samples>=6;
+            const auto held=[&](int milliseconds){return enough && now-since>=std::chrono::milliseconds(milliseconds);};
+            if(!fit) {
+                if(held(200)) {fit=candidate;if(grip==Grip::left) {trust=TRUST_START;seen=0;}}
+            } else if(grip!=Grip::left) {
+                // Let a sustained new socket replace an old fit (e.g. a new loadout).
+                if(held(750) && differ(*fit,candidate)) fit=candidate;
+            } else if(!differ(*fit,observed)) {
+                trust=std::min(TRUST_MAX,trust+elapsed);seen+=elapsed;
+            } else if(earlier && earlier->second>seen && held(750) && !differ(earlier->first,candidate)) {
+                std::swap(*fit,earlier->first);std::swap(seen,earlier->second);trust=TRUST_MAX;
+            } else if(held(200) && (trust-=elapsed)<=0) {
+                if(!earlier || seen>earlier->second) earlier.emplace(*fit,seen);
+                fit=candidate;trust=TRUST_START;seen=0;
+            }
         }
         return fit.value_or(retained);
     }

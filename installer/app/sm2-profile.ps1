@@ -11,7 +11,7 @@ function Read-Sm2Profile([string]$Path) {
     if ($p.schema -ne 1) { throw "Unsupported launch profile schema: $($p.schema)" }
     if ($p.runtime -cnotin @('OpenXR', 'OpenVR')) { throw "launch.json runtime must be OpenXR or OpenVR (got '$($p.runtime)')." }
     if ($p.gestures -and -not $p.controls) { throw 'launch.json: gestures needs controls.' }
-    foreach ($name in 'upright_torso', 'compact_hud', 'keep_head_visible', 'photo_native_pose', 'guard_guide', 'haptics', 'left_handed', 'two_hand_aim', 'photo_posing') {
+    foreach ($name in 'upright_torso', 'compact_hud', 'keep_head_visible', 'photo_native_pose', 'guard_guide', 'haptics', 'left_handed', 'two_hand_aim', 'photo_posing', 'alternative_controls') {
         if ($p.$name -and -not $p.controls) { throw "launch.json: $name needs controls." }
     }
     # left_handed: weapons, holsters and buttons change hands; OpenXR only (docs/LEFT_HANDED.md).
@@ -54,6 +54,15 @@ function Set-Sm2StickPitch($Profile, $StickPitch) {
     if ($null -eq $StickPitch -or "$StickPitch" -eq '') { return $Profile }
     if ($StickPitch -isnot [bool]) { throw "settings.json stick_pitch must be true or false (got '$StickPitch')." }
     $Profile | Add-Member -Force NoteProperty stick_pitch $StickPitch
+    return $Profile
+}
+
+# The alternative control scheme (docs/ALTERNATIVE_CONTROLS.md), from the app's "Alternative control scheme" box
+# (settings.json). Off unless chosen. The launcher also picks the data pack whose hints match.
+function Set-Sm2AlternativeControls($Profile, $Alternative) {
+    if ($null -eq $Alternative -or "$Alternative" -eq '') { return $Profile }
+    if ($Alternative -isnot [bool]) { throw "settings.json alternative_controls must be true or false (got '$Alternative')." }
+    $Profile | Add-Member -Force NoteProperty alternative_controls $Alternative
     return $Profile
 }
 
@@ -125,6 +134,7 @@ function ConvertTo-Sm2Launch {
         if (-not $Profile.keep_head_visible) { $e['SM2VR_HIDE_HEAD'] = '1' }
         if ($Profile.left_handed) { $e['SM2VR_LEFT_HANDED'] = '1' }
         if ($Profile.left_handed_keep_sticks) { $e['SM2VR_LEFT_HANDED_KEEP_STICKS'] = '1' }
+        if ($Profile.alternative_controls) { $e['SM2VR_ALT_CONTROLS'] = '1' }
         # Photo mode freezes the player's arm and finger pose unless the game's own was chosen (docs/VIEWER_MODE.md).
         if ($Profile.photo_native_pose) { $e['SM2VR_PHOTO_NATIVE_POSE'] = '1' }
         # Joint posing in photo mode: grab a joint with a trigger and turn it (docs/PHOTO_POSE_EDITOR.md).

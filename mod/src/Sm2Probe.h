@@ -165,6 +165,7 @@ private:
     void poll_camera_guard();
     void poll_takeover_control();
     void poll_melee_sweep_control();
+    void poll_strike_aim_control();
     void poll_view_settings();
     void poll_menu_settings();
     VrMenuPanel m_menu_settings;
@@ -209,11 +210,13 @@ private:
     std::chrono::steady_clock::time_point m_next_takeover_control_poll{};
     std::filesystem::path m_melee_sweep_control_path; // melee_sweep.txt: hand, replay or animation (EngineMeleeSweep)
     std::chrono::steady_clock::time_point m_next_melee_sweep_control_poll{};
+    std::filesystem::path m_strike_aim_control_path; // strike_aim.txt: milliseconds, 0 = off (VrControllerInput)
+    std::chrono::steady_clock::time_point m_next_strike_aim_control_poll{};
     bool m_takeover_injected{};
     std::filesystem::path m_weapon_settings_path;
     std::chrono::steady_clock::time_point m_next_weapon_settings_poll{};
     // Settings and control files are reloaded only when their last-write time or size changes (FileStamp.h).
-    FileStamp m_calibration_stamp,m_menu_settings_stamp,m_arm_settings_stamp,m_swing_settings_stamp,m_camera_guard_stamp,m_takeover_control_stamp,m_melee_sweep_control_stamp,m_weapon_settings_stamp,m_stereo_lights_stamp;std::array<FileStamp,6> m_hud_stamps;
+    FileStamp m_calibration_stamp,m_menu_settings_stamp,m_arm_settings_stamp,m_swing_settings_stamp,m_camera_guard_stamp,m_takeover_control_stamp,m_melee_sweep_control_stamp,m_strike_aim_control_stamp,m_weapon_settings_stamp,m_stereo_lights_stamp;std::array<FileStamp,6> m_hud_stamps;
     bool m_weapon_demo{};
     std::filesystem::path m_swing_settings_path;
     std::filesystem::path m_holster_settings_path;

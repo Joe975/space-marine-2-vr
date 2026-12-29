@@ -17,6 +17,7 @@
   "keep_head_visible": false,
   "left_handed": false,
   "left_handed_keep_sticks": false,
+  "alternative_controls": false,
   "photo_native_pose": false,
   "photo_posing": true,
   "thumbs_up": "play",

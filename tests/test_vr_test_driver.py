@@ -89,6 +89,15 @@ class DriverTests(unittest.TestCase):
         self.assertEqual(text.splitlines()[1].split()[1], "1")
         self.assertEqual(text.splitlines()[2].split()[1], "0")
 
+    def test_the_turning_stick_can_be_pushed_up_and_down(self):
+        # The alternative control scheme sprints and dodges on it (docs/ALTERNATIVE_CONTROLS.md).
+        text = driver.compile_script({"duration_ms": 500, "frames": [{"ms": 0, "buttons": ["stick_up"]}, {"ms": 200, "buttons": ["stick_down", "sprint"]}]}, "stick")
+        self.assertEqual([row.split()[1] for row in text.splitlines()[1:]], ["256", "516"])
+        header = (ROOT / "mod/src/VrTestDriver.h").read_text(encoding="utf-8")
+        self.assertIn(f"f.buttons>{sum(driver.BUTTONS.values())}", header, "the DLL takes every button the script can send")
+        for name, use in (("stick_up", "f.buttons&256?1.f"), ("stick_down", "f.buttons&512?1.f")):
+            self.assertIn(use, header, name)
+
     def test_invalid_inputs_never_replace_mailbox(self):
         cases = [{"duration_ms": 120001, "frames": [{"ms": 0}]},
                  {"duration_ms": 100, "frames": [{"ms": 0, "head": [1, 0, 0, 0, 0, 0]}]},

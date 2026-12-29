@@ -503,7 +503,32 @@ void left_push() {
       t+=1s;rest(p,t,in);require(thrust(p,t,.62f,170,in).pushes==1,"once the trigger has been released a while, it is"); }
     { VrLeftPush p;auto t=T0;auto in=on;in.right_speed=4;rest(p,t,in);require(!thrust(p,t,.62f,170,in).pushes,"both arms flailing is not a push"); }
     { VrLeftPush p;auto t=T0;auto in=on;in.guard=true;rest(p,t,in);require(!thrust(p,t,.62f,170,in).pushes,"a raised guard is not a push"); }
-    { VrLeftPush p;auto t=T0;auto in=on;in.allowed=false;rest(p,t,in);require(!thrust(p,t,.62f,170,in).pushes,"not allowed (bolter out, two-handed, menus): no push"); }
+    { VrLeftPush p;auto t=T0;auto in=on;in.allowed=false;rest(p,t,in);require(!thrust(p,t,.62f,170,in).pushes,"not allowed (menus, no weapon): no push"); }
+    // Combos: thrust() reaches the push point about 0.1 s in. Returns when the press began after the last swing, in ms (-1: none).
+    const auto finish=[&](int after_swing,float right=0,bool bolter=false,bool busy=false) {
+        VrLeftPush p;auto t=T0;auto in=on;in.combo_only=bolter;rest(p,t,in);in.strike_at=t;in.right_speed=right;in.busy=busy;
+        for(int ms=0;ms<after_swing;ms+=11) { in.head=head(0);in.hand=hand(0,-.1f,-.45f,.10f,Point::up);p.update(in,t);t+=11ms; }
+        int from=-1,held=0;
+        for(int i=0;i<=80;++i) { const float f=std::min(1.f,i/15.f);in.hand=hand(0,-.1f,-.45f,.10f+.52f*f,Point::up);
+            if(p.update(in,t)) { if(from<0) from=int(std::chrono::duration_cast<std::chrono::milliseconds>(t-*in.strike_at).count());held+=11; }
+            t+=11ms; }
+        require(from<0 || (held>=130 && held<=160),"the held strike is always a full press");
+        return from;
+    };
+    require(finish(80)>=420 && finish(80)<=435,"a punch just after a swing waits until the game takes it as the finisher");
+    // Chainsword, test room: when the third quick strike starts, so when its finisher may be sent.
+    const auto third=[](int gap) { VrStrikeChain c;for(int i=0;i<3;++i) c.swing(T0+std::chrono::milliseconds(i*gap));
+        return int(std::chrono::duration_cast<std::chrono::milliseconds>(*c.start()+VrLeftPush::CHAIN_DELAY-T0).count()); };
+    require(third(470)>=1500 && third(470)<=1560,"swings 0.47 s apart: 1.44 s was too early, 1.50 s was taken");
+    require(third(650)==1720,"slower swings do not queue");
+    { VrStrikeChain c;c.swing(T0);c.swing(T0+5s);require(c.start()==T0+5s,"a new combo starts afresh");
+      for(int i=1;i<12;++i) c.swing(T0+5s+std::chrono::milliseconds(450*i));require(*c.start()-(T0+5s+std::chrono::milliseconds(450*11))<=VrStrikeChain::MAX_LAG,"a long flurry never delays a punch far"); }
+    { const int from=finish(500);require(from>=560 && from<=640,"a later one is sent at once"); }
+    require(finish(300,2.4f)>=0,"in a combo the sword hand may pull back while the left fist goes out");
+    require(finish(300,4)<0,"but both arms thrown across together are not a punch (Joe, October, bolter out)");
+    require(finish(300,0,true)>=0 && finish(1200,0,true)<0,"with the bolter out, only a punch that follows a swing");
+    require(finish(300,0,false,true)<0,"a thrust during the swing's own press, or with both hands on the sword, is part of it");
+    { VrLeftPush p;auto t=T0;auto in=on;in.combo_only=true;rest(p,t,in);require(!thrust(p,t,.62f,170,in).pushes,"a lone punch with the bolter out is nothing"); }
     { VrLeftPush p;auto t=T0;
       for(int i=0;i<30;++i) { auto in=on;in.head=head(0);in.hand=hand(0,-.45f,-.45f,.05f,Point::up);p.update(in,t);t+=11ms; }
       // The hand held 0.45 m to the left, the head turning 80 degrees towards it: in the gaze

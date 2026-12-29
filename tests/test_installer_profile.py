@@ -21,6 +21,7 @@ CASES = {
     'photo_native_pose': ({'photo_native_pose': True}, ['-PhotoNativePose']),
     'left_handed': ({'left_handed': True}, ['-LeftHanded']),
     'left_handed_keep_sticks': ({'left_handed': True, 'left_handed_keep_sticks': True}, ['-LeftHanded', '-LeftHandedKeepSticks']),
+    'alternative_controls': ({'alternative_controls': True}, ['-AlternativeControls']),
     'thumbs_up_photo': ({'thumbs_up': 'photo'}, ['-ThumbsUp', 'photo']),
     'thumbs_up_off': ({'thumbs_up': 'off'}, ['-ThumbsUp', 'off']),
     'smooth_turn': ({'turn': 'smooth'}, ['-Turn', 'smooth']),
@@ -192,6 +193,26 @@ class ProfileParityTests(unittest.TestCase):
             off = run_ps_json(FIXTURES / 'profile_env.ps1', profile, REPO / 'config', work, '-DiagnosticLog', 'false')
             self.assertNotIn('SM2VR_DIAG_FALLBACK_LOG', off['env'], 'the box wins over the profile')
             self.assertNotEqual(run_ps(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', work, '-DiagnosticLog', 'yes').returncode, 0)
+
+    def test_alternative_controls_from_the_app_set_what_the_launcher_switch_sets(self):
+        # The app's "Alternative control scheme" box (settings.json) over the packaged profile, off by default.
+        TEMP.mkdir(parents=True, exist_ok=True)
+        script = REPO / 'scripts' / 'run-ordinary-headset.ps1'
+        self.assertIs(BASE['alternative_controls'], False, 'shipped off')
+        dev = run_ps_json(script, *dev_switches(['-AlternativeControls']), '-Tag', 'alternative', '-PrintEnv')
+        env = lambda *args, profile=REPO / 'installer' / 'launch.json': run_ps_json(  # noqa: E731
+            FIXTURES / 'profile_env.ps1', profile, REPO / 'config', dev['SM2VR_ORDINARY_DUMP_DIR'], *args)['env']
+        self.assertEqual(dict(sorted(env('-Alternative', 'true').items())), dev)
+        self.assertEqual(dev['SM2VR_ALT_CONTROLS'], '1')
+        self.assertNotIn('SM2VR_ALT_CONTROLS', env())
+        self.assertNotIn('SM2VR_ALT_CONTROLS', env('-Alternative', 'false'))
+        self.assertNotIn('SM2VR_ALT_CONTROLS', env('-Alternative', 'true', '-Chase'), 'the chase camera is played with a gamepad')
+        with tempfile.TemporaryDirectory(dir=TEMP) as work:
+            profile = Path(work) / 'launch.json'
+            profile.write_text(json.dumps({**BASE, 'alternative_controls': True}), encoding='utf-8')
+            self.assertNotIn('SM2VR_ALT_CONTROLS', env('-Alternative', 'false', profile=profile), 'the box wins over the profile')
+            self.assertNotEqual(run_ps(FIXTURES / 'profile_env.ps1', REPO / 'installer' / 'launch.json', REPO / 'config', work, '-Alternative', 'yes').returncode, 0)
+        self.assertNotEqual(run_ps(script, '-AlternativeControls', '-PrintEnv').returncode, 0, 'needs -Controls')
 
     def test_main_hand_right_wins_over_the_profile_and_none_leaves_it(self):
         TEMP.mkdir(parents=True, exist_ok=True)

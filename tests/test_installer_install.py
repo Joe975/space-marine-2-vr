@@ -24,8 +24,8 @@ STAND_IN = textwrap.dedent('''\
     import sys
     from pathlib import Path
     args = sys.argv[1:]
-    vr = '--vr' in args
-    args = [a for a in args if a not in ('--camera-only', '--vr')]
+    vr, alternative = '--vr' in args, '--alternative' in args
+    args = [a for a in args if a not in ('--camera-only', '--vr', '--alternative')]
     named = dict(zip(args[::2], args[1::2]))
     for key in ('--source', '--presets-pack', '--preset'):
         if key in named and not Path(named[key]).is_file():
@@ -34,7 +34,7 @@ STAND_IN = textwrap.dedent('''\
     previous = Path(base).read_text() if base else ''
     print('warning on stderr', file=sys.stderr)
     Path(named['--out']).parent.mkdir(parents=True, exist_ok=True)
-    Path(named['--out']).write_text(previous + Path(__file__).stem + ('_vr' if vr else '') + '\\n')
+    Path(named['--out']).write_text(previous + Path(__file__).stem + ('_vr' if vr else '') + ('_alternative' if alternative else '') + '\\n')
     if Path(__file__).stem == 'build_vr_controls':
         Path(named['--out']).with_suffix('.json').write_text('{"input_layout": LAYOUT}')
     ''').replace('LAYOUT', str(LAYOUT))
@@ -107,6 +107,10 @@ class InstallTests(unittest.TestCase):
                          'the chase pack is the menus pack minus its cameras, without the motion controls')
         self.assertEqual(chase.parent, self.state / 'pack/chase')
         self.assertEqual(chase.name, pak.name)
+        alternative = Path(state['pack']['alternative']['path'])
+        self.assertEqual(alternative.read_text(), pak.read_text().replace('build_vr_controls', 'build_vr_controls_alternative'),
+                         'the controls pack again, with the alternative hints')
+        self.assertEqual((alternative.parent, alternative.name), (self.state / 'pack/alternative', pak.name))
         walker = state['pack']['dreadnought']
         self.assertEqual(Path(walker['path']).read_text(), pak.read_text() + 'build_dreadnought_vr\n')
         self.assertEqual(Path(walker['chase']['path']).read_text(), chase.read_text() + 'build_dreadnought\n',
@@ -228,6 +232,18 @@ class InstallTests(unittest.TestCase):
         state_file.write_text(json.dumps(old), encoding='utf-8')
         self.assertEqual(problems(), ['the chase camera pack is missing or changed'])
         state_file.write_text(current, encoding='utf-8')
+        alternative = self.state / 'pack/alternative/SM2VR_FirstPerson_Test.pak'
+        original = alternative.read_text()
+        alternative.write_text('edited')
+        self.assertEqual(problems(), ['the alternative controls pack is missing or changed'])
+        alternative.write_text(original)
+        # An install from before the alternative scheme: reinstall.
+        old = json.loads(current)
+        del old['pack']['alternative']
+        state_file.write_text(json.dumps(old), encoding='utf-8')
+        self.assertEqual(problems(), ['the alternative controls pack is missing or changed'])
+        state_file.write_text(current, encoding='utf-8')
+        self.assertEqual(problems(), [])
         # A DLL replaced at the same mod version, over a pack with the old button layout.
         report = self.state / 'pack/SM2VR_FirstPerson_Test.json'
         original = report.read_text()

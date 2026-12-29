@@ -111,6 +111,12 @@ $stickPitchBox = New-Object Windows.Forms.CheckBox; $stickPitchBox.Text = 'Right
 $stickPitchBox.Checked = $settings.stick_pitch -is [bool] -and $settings.stick_pitch
 (New-Object Windows.Forms.ToolTip).SetToolTip($stickPitchBox, "Chase camera and shoulder view: right stick up/down tilts the view and the crosshair stays in front, like the flat game.`r`nOff: the view stays level and your head looks up and down. Tilting the view without moving your head can cause motion sickness.")
 $stickPitchBox.Add_CheckedChanged({ $settings | Add-Member -Force NoteProperty stick_pitch ([bool]$stickPitchBox.Checked); Save-Settings })
+# The alternative control scheme (Set-Sm2AlternativeControls, docs/ALTERNATIVE_CONTROLS.md), read at the next
+# Play like the main hand. Off by default.
+$alternativeBox = New-Object Windows.Forms.CheckBox; $alternativeBox.Text = 'Alternative control scheme'; $alternativeBox.AutoSize = $true; $alternativeBox.Margin = New-Object Windows.Forms.Padding(8, 7, 0, 0); $bar.Controls.Add($alternativeBox)
+$alternativeBox.Checked = $settings.alternative_controls -is [bool] -and $settings.alternative_controls
+(New-Object Windows.Forms.ToolTip).SetToolTip($alternativeBox, "Motion controls, Index and Touch, from the next Play. Right stick up: sprint on or off. Right stick down: dodge the way you are walking, or backwards. Right A: stim.`r`nThe standard sprint and stim controls are then off. Everything else, menus included, stays the same. The pause menu's VR Controls page shows the scheme in use.")
+$alternativeBox.Add_CheckedChanged({ $settings | Add-Member -Force NoteProperty alternative_controls ([bool]$alternativeBox.Checked); Save-Settings })
 # Read at the next Play (Test-Sm2Dreadnought, docs/DREADNOUGHT.md). Off by default, and only shown by a local
 # build that carries the Dreadnought.
 $dreadnoughtBox = New-Object Windows.Forms.CheckBox; $dreadnoughtBox.Text = 'Play as Dreadnought'; $dreadnoughtBox.AutoSize = $true; $dreadnoughtBox.Margin = New-Object Windows.Forms.Padding(8, 7, 0, 0)
@@ -161,7 +167,7 @@ function Update-View {
         if ($s.Action2) { $r.Button2.Text = $buttonText[$s.Action2] }
         $r.Button2.Enabled = -not $ui.Busy
     }
-    foreach ($b in $reportButton, $updatesButton, $uninstallButton, $channelBox, $handBox, $dreadnoughtBox) { $b.Enabled = -not $ui.Busy }
+    foreach ($b in $reportButton, $updatesButton, $uninstallButton, $channelBox, $handBox, $alternativeBox, $dreadnoughtBox) { $b.Enabled = -not $ui.Busy }
     return $steps
 }
 
@@ -334,7 +340,7 @@ if ($SelfTest) {
         $image.Save($Screenshot, [Drawing.Imaging.ImageFormat]::Png); $image.Dispose()
         $form.Hide()
     }
-    @{ steps = @($steps | ForEach-Object { @{ status = $_.Status; action = $_.Action; title = $_.Title } }); log = $log.Text; main_hand = [string]$handBox.SelectedItem; turn = [string]$turnBox.SelectedItem; turn_speed = [int]$speedBox.Value; stick_pitch = [bool]$stickPitchBox.Checked; diagnostic_log = [bool]$diagLogBox.Checked; dreadnought = [bool]$dreadnoughtBox.Checked; dreadnought_shown = $bar.Controls.Contains($dreadnoughtBox) } | ConvertTo-Json -Depth 4
+    @{ steps = @($steps | ForEach-Object { @{ status = $_.Status; action = $_.Action; title = $_.Title } }); log = $log.Text; main_hand = [string]$handBox.SelectedItem; turn = [string]$turnBox.SelectedItem; turn_speed = [int]$speedBox.Value; stick_pitch = [bool]$stickPitchBox.Checked; alternative_controls = [bool]$alternativeBox.Checked; diagnostic_log = [bool]$diagLogBox.Checked; dreadnought = [bool]$dreadnoughtBox.Checked; dreadnought_shown = $bar.Controls.Contains($dreadnoughtBox) } | ConvertTo-Json -Depth 4
     $form.Dispose()
     return
 }

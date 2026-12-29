@@ -50,6 +50,7 @@ through it.
 | Reload / interact | Tap right B to reload; hold it to use a pickup, console or armoury. Look at what you want to use, shove your hand inside it for good measure. |
 | Grenade / melta detonation | Left grip at your belt, then throw and release. Right trackpad press also uses equipment. Hold the right stick click to detonate a placed melta charge. |
 | Stim / class ability | Left trackpad right for a stim. Tap left A for your ability; hold left trackpad up for abilities that need aiming or charging. |
+| Sprint, dodge and stim, the other way | Tick **Alternative control scheme** in the app: right stick up sprints, right stick down dodges, right A is a stim. Off by default. |
 | Pause / camera mode / recenter | Tap left B to pause; hold it one second for camera mode. Hold left A one second to recenter, standing straight (Touch: hold X and Y together). Putting the headset on recenters by itself. |
 
 <details>

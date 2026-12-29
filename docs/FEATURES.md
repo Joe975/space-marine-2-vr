@@ -13,6 +13,7 @@ test does not mean every class, weapon or mission has been played through.
 | Guard and push | Forearm guarding and an open-palm knockback gesture. Gesture arbitration has automated coverage; class-specific blocking needs more playtests. |
 | Grenades | Grab at the belt and release during a throw. Direction and force follow the hand. Different grenade types and detonation need more headset checks. |
 | Emote | Raise a fist above the head for the native shout. |
+| Alternative control scheme | A box in the app, off by default: right stick up sprints, right stick down dodges, right A is a stim. Index and Touch. Not yet tried in a headset. |
 | Camera mode | Freeze the game, fly around, drag and scale the world. Includes tabletop and giant-scale views. |
 | Chase camera | The game's over-the-shoulder camera in stereo, controlled with a gamepad. Broader headset testing is still needed. |
 | Menus and interaction | Room-fixed menu panels, gaze-directed prompts and native use/reload. Coverage varies across game screens. |

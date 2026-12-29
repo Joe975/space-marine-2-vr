@@ -13,6 +13,9 @@ are correct; [Changing controls](DEVELOPING.md#changing-controls-and-gestures) e
 Left-handed? Set **Main hand** in the SM2VR app. Left and right then swap in every table here,
 holsters and gestures included: [LEFT_HANDED](LEFT_HANDED.md).
 
+Want sprint and dodge on the right stick and stims on right A? See
+[Alternative control scheme](#alternative-control-scheme).
+
 ## Left controller
 
 | Input | Does | Native pad |
@@ -28,7 +31,7 @@ holsters and gestures included: [LEFT_HANDED](LEFT_HANDED.md).
 | Grip on the primary gun body | Hold two-handed aiming at the chosen grab point. The padded region follows native grip positions and the gun origin; it is not the full mesh outline. Support holds the game's aimed mode and releasing it restores manual trigger aim | LT full |
 | Grip elsewhere | No direct parry/block input. Grip is for grabbing guns, grenades and holsters | none |
 | Forearm raised across the face, hand close to the face | Guard (parry/block); starts no lower than 40 cm below the eyes in the body-scaled zone. Lower the hand to release and rearm | LB held |
-| Open hand thrust straight out from the chest (sword out) | Knockback: the held strike. At least 30 cm at 2 m/s, ending 40 cm out at chest height. A fist, a squeezed grip or a raised guard is not a push; needs finger tracking ([details](COMBAT_CONTROLS.md)) | D-pad up |
+| Left punch or push straight out from the chest (sword out) | The held strike. On its own it knocks back. With a chainsword it ends the combo: after 1 swing a Front Kick, after 2 a Shoulder Bash, after 3 a Stomp. Punch within about 0.8 s of the last swing; after 4 swings there is no finisher. Also works after swings with the bolter out. At least 30 cm at 2 m/s, ending 40 cm out at chest height; open hand or fist. Not while the guard is raised ([details](COMBAT_CONTROLS.md)) | D-pad up |
 | Trackpad press up | Class ability; held, aimed ones aim at where you look and fire on release. Assault: hold it a moment (a fifth of a second) to leap into the air with the jump pack, onto the landing marker where you look; swing the sword in the air to slam down | Y |
 | Trackpad press down | Weapon cycle | D-pad down |
 | Trackpad press right | Stim: press firmly on the right side of the pad. One press, no hold. [Details](#stims-and-pickups) | D-pad right |
@@ -43,7 +46,7 @@ holsters and gestures included: [LEFT_HANDED](LEFT_HANDED.md).
 | A | Dodge in the stick direction (backwards with the stick centred); menu confirm. Held, it is the same one dodge, at 0.35 s, and never a run: sprint is the left stick click | A |
 | B | Hold: interact (pick up, activate, open the armoury). Tap: reload. In a cutscene: hold to skip (the game's prompt may say Hold Enter). The game chooses the target from its own camera, which follows your gaze (not your hand; [docs/INTERACTION.md](INTERACTION.md)) | B |
 | Trigger | Primary out: fire. Pistol/chainsword out: rev the chainsword; pull depth sets tooth speed and volume (a finger resting on the trigger doesn't rev) | RT / none |
-| Swing (pistol/chainsword out) | The hand must move, a wrist flick does nothing. Swings may start from the hip or shoulder; lifting the sword (straight up, or up and back) is not a swing; slashes can follow each other without stopping. Both hands together on the sword work. Trigger released (a resting finger counts as released): light attack. Trigger held: power attack. A left-hand punch does nothing. The game turns your Marine onto the enemy nearest where you look (or where the stick points) for the strike | RB / D-pad up |
+| Swing (pistol/chainsword out) | The hand must move, a wrist flick does nothing. Swings may start from the hip or shoulder; lifting the sword (straight up, or up and back) is not a swing; slashes can follow each other without stopping. Both hands together on the sword work. Trigger released (a resting finger counts as released): light attack. Trigger held: power attack. A left-hand punch is its own move (see the left controller). The strike goes where you look, even while the stick moves you another way; the game may turn your Marine onto an enemy near there | RB / D-pad up |
 | Hard swing with the bolter out | Light attack: triggers released for 0.3 s, a strong stroke below eye level (aiming and recoil never count) | RB |
 | Grip at the right hip | Swap weapons, both ways: primary to pistol, pistol to primary (Joe, 31 Oct: the hip only; a grip over the shoulder no longer draws). A squeeze that starts while the thumb presses A, B, the stick or the trackpad never swaps: pressing A squeezes the Index grip | D-pad down |
 | Grip, fist raised well above the head (35 cm above the eyes) | Emote (shout and fist raise) | D-pad left |
@@ -54,7 +57,8 @@ always stays in the right hand and on the right trigger, even when the game's an
 the left hand for a finisher or a knife strike. It changes hands only after a weapon switch (left
 trackpad down, or a holster grab).
 
-Not bound: the system buttons, right stick up and down (except in viewer mode), and trackpad touch on its own.
+Not bound: the system buttons, right stick up and down (except in viewer mode and the
+[alternative scheme](#alternative-control-scheme)), and trackpad touch on its own.
 Grip melee (right grip = RB) exists but is off; enable it with `$env:SM2VR_MELEE='1'`.
 
 ## Stims and pickups
@@ -62,7 +66,7 @@ Grip melee (right grip = RB) exists but is off; enable it with `$env:SM2VR_MELEE
 **Pick something up:** look at it and hold right B. The game takes about 0.2 s of hold. Ammo, stims,
 weapons and relics all work this way.
 
-**Use a stim:** press the right side of the left trackpad (Touch: right stick up). A Medicae Stimm gives
+**Use a stim:** press the right side of the left trackpad (Touch: right stick up; [alternative scheme](#alternative-control-scheme): right A). A Medicae Stimm gives
 back about a third of your health over a second. You need one first: you carry up to 2, and an
 Operation above the lowest difficulty starts you with none. With none, the press plays a short refusal
 sound. It won't go off during a parry, finisher, gun strike, grab, stagger or stun. Restorative Stimms
@@ -90,10 +94,37 @@ because Touch has no trackpads. Played a little on a Meta Quest 3 over Steam Lin
 | Grenade | The belt grab-and-throw only (there is no right trackpad) | X on throw |
 | Weapon cycle | The right hip grab only (there is no left trackpad) | D-pad down |
 
+## Alternative control scheme
+
+Tick **Alternative control scheme** in the SM2VR app, then press Play. Off by default, and the app remembers it. On Index and
+Touch these replace the rows above:
+
+| Input | Does | Native pad |
+|---|---|---|
+| Right stick up | Sprint (toggle; forward only, within ±40°) | LS click |
+| Right stick down | Dodge in the walking direction, backwards with the left stick centred | A |
+| Right A | Stim | D-pad right |
+| Left stick click | Nothing on Index. Touch: held 1 s it is still the scoreboard | none / Back |
+| Left trackpad press right | Nothing in play | none |
+
+Push the stick nearly straight up or down. A diagonal, or a stick you are turning with, does neither: let it centre first. A
+sprint, dodge or stim you hold while a menu opens or closes does nothing until you let go.
+
+Menus, cutscenes and viewer mode keep the standard buttons, right A to confirm included. So does everything else in play. The
+pause menu's VR controls page, the game's tips and the stim picture on the status strip show the scheme you are using.
+
+On the Battle Barge right A accepts small pop-ups, such as the battle simulator's, until you have opened the pause menu
+there. After that, accept them with right stick down.
+
+Left-handed, the controls swap hands as usual, but the game's own tips still say "right".
+
+It is for motion controls only: the chase camera, diorama and shoulder views are played with a gamepad.
+
 ## Menus
 
-Tap left B to pause on Index. Look just below the game panel for a reminder of the controls.
-Press the **right edge of the left trackpad** firmly to use a stim.
+Tap left B to pause on Index, left Y on Touch. **Click either stick on the pause menu for the VR controls page**:
+every button and move, for your controllers and main hand. Any button closes it
+(PAUSE_CONTROLS_PAGE.md). Its words are in `mod/src/VrControlsPage.h`; change them with these tables.
 
 The pause menu and the full-screen menus that keep the world running (the Battle Barge's mission
 select, training, the Datavault) show whole on a panel fixed in the room. The face buttons are the

@@ -112,7 +112,7 @@ HRESULT EyeTextureCapture::capture(ID3D12Device* device,ID3D12CommandQueue* queu
     const auto canvas=menu_image?menu_image->GetDesc():desc;
     const auto panel=metadata.screen_menu?metadata.menu_panel.transform(metadata.projection,metadata.runtime_eye_to_head,float(canvas.Width)/canvas.Height,metadata.runtime_head):std::nullopt;
     if(metadata.screen_menu && !panel) return E_INVALIDARG;
-    if(panel) {result=m_menu_renderer.prepare(device,desc.Format,slot.menu_bindings);if(FAILED(result)) return result;}
+    if(panel) {result=m_menu_renderer.prepare(device,desc.Format,slot.menu_bindings,metadata.menu_panel.controls);if(FAILED(result)) return result;}
     if(hud_transform){result=m_hud_renderer.prepare(device,desc.Format,slot.hud_bindings);if(FAILED(result))return result;}
     // Guard guide: optional, so a refused projection or pipeline skips it and keeps the eye.
     std::array<std::optional<std::array<float,16>>,std::tuple_size_v<decltype(VrGuardGuide::Draw::quads)>> guide_corners;

@@ -414,7 +414,9 @@ inline std::string sample(double t,const std::optional<Input>& input,const std::
         }
         if(i.sample) { const auto& s=*i.sample;
             j.key("controls").open().key("move").vector({s.move_x,s.move_y,0},3).key("turn").number(s.turn_x,3).key("turn_y").number(s.turn_y,3).key("fire").number(s.fire,3).key("aim").number(s.aim,3)
-                .key("right_grip").number(s.melee,3).key("left_grip").number(s.parry,3).key("trackpad").number(s.grenade,3).key("left_trackpad").vector({s.utility_x,s.utility_y,s.utility_press},3).key("fire_touch").boolean(s.fire_touch).key("chainsword_rev").number(s.chainsword_rev,3).close(); }
+                .key("right_grip").number(s.melee,3).key("left_grip").number(s.parry,3).key("trackpad").number(s.grenade,3).key("left_trackpad").vector({s.utility_x,s.utility_y,s.utility_press},3).key("fire_touch").boolean(s.fire_touch).key("chainsword_rev").number(s.chainsword_rev,3);
+            if(s.alternative) j.key("alternative").boolean(true);
+            j.close(); }
         if(i.raw_sample){const auto& s=*i.raw_sample;j.key("raw_controls").open().key("right_trigger").number(s.fire,3).key("left_trigger").number(s.aim,3).key("right_grip").number(s.melee,3).key("left_grip").number(s.parry,3)
             .key("left_a").boolean(s.recenter).key("left_b").boolean(s.menu).close();} // Raw Left A/B: was Left B pressed, and for how long.
         j.key("support_aim").boolean(i.supporting).key("two_handed").boolean(i.two_handed);

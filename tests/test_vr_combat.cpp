@@ -139,7 +139,7 @@ int main() {
         VrControllerInput melee;melee.enable(true);
         melee.update(VrControllerSample{},0,true,now);
         VrControllerSample squeeze;squeeze.melee=0.9f;
-        uint32_t held_packet{};
+        uint32_t held_packet{};SHORT held_stick{};int stick_returns{};
         for(int frame=1;frame<=80;++frame) {
             const auto sample_time=now+milliseconds(frame*16);
             melee.update(squeeze,0,true,sample_time);
@@ -147,9 +147,12 @@ int main() {
             melee.get_state(&result,0,&native,sample_time+milliseconds(8));
             require(result==ERROR_SUCCESS && native.Gamepad.wButtons==XINPUT_GAMEPAD_RIGHT_SHOULDER,
                 "held right grip must stay held through native polls for charged melee");
-            if(frame==1) held_packet=native.dwPacketNumber;
+            // The strike aim hands the stick back once during the hold; nothing else may make a new packet.
+            if(frame==1) {held_packet=native.dwPacketNumber;held_stick=native.Gamepad.sThumbLY;}
+            if(native.Gamepad.sThumbLY!=held_stick) {held_stick=native.Gamepad.sThumbLY;held_packet=native.dwPacketNumber;++stick_returns;}
             require(native.dwPacketNumber==held_packet,"held melee must not manufacture repeated press edges");
         }
+        require(stick_returns==1 && held_stick==0,"a held strike aims once, then the player's stick returns");
         const auto release_time=now+milliseconds(1296);
         melee.update(VrControllerSample{},0,true,release_time);
         melee.get_state(&result,0,&native,release_time);

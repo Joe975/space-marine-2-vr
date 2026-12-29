@@ -28,6 +28,12 @@ SQUAD_PANEL = "ssl/ui/fusion/hud/squad_panel/code/ui_hub_squad_panel_widget.sso"
 # the lens edge and the rest on the panel (docs/BUTTON_HINTS.md). It says left: the right pad is a grenade.
 SQUAD_PROMPT = "Squad: left pad up"
 SQUAD_PROMPT_MAX = 20
+PAUSE_SCREEN = "ssl/ui/screens/pause/ui_pause_screen_widget.sso"
+PAUSE_PROMPT = "VR Controls"
+# The game's own link for the right stick click on menus. Nothing in its data or scripts listens to it, and
+# the mod never sends that click to a menu: the prompt only shows the button that opens the mod's page
+# (docs/PAUSE_CONTROLS_PAGE.md).
+PAUSE_LINK = "UI.GamepadRightStickPress"
 TIPS = "ssl/tutorial/tutorial_tips_library.sso"
 ICONS = "ssl/ui/fusion/assets/switchers/ui_control_icon_hint_switcher.sso"
 HUD_VIEW = "ssl/ui/fusion/hud/hud_layout/ui_hud_pve_view.sso"
@@ -43,6 +49,23 @@ PICKUP_TIPS = {
     "UI_REMINDER_PICKUP_HEALINGSTIM_DESC": f"{STIM_PRESS} to apply Stimms that slowly restore Contested Health. You can carry up to 2. {STIM_TOUCH}",
     "UI_REMINDER_PICKUP_MELTA_DESC": "Grip at your belt to grab the bomb, then let go mid-swing to throw it. Hold the right stick click to detonate. Melta Bombs deal catastrophic Damage.",
 }
+# The alternative control scheme (docs/ALTERNATIVE_CONTROLS.md, --alternative): right A is the stim and the
+# right stick is sprint (up) and dodge (down), on both headsets. The launchers pick this pack when the scheme
+# is on. Every tip that names one of the three gets plain words; the native button in it would be wrong.
+ALTERNATIVE_TIPS = PICKUP_TIPS | {
+    "UI_REMINDER_PICKUP_HEALING_DESC": "Press right A to use Medicae Stimms and restore some Health. You can carry up to 2.",
+    "UI_REMINDER_PICKUP_HEALING_USE_DESC": "Low Health! Press right A to use Medicae Stimms.",
+    "UI_REMINDER_PICKUP_HEALINGSTIM_DESC": "Press right A to apply Stimms that slowly restore Contested Health. You can carry up to 2.",
+    "UI_REMINDER_DODGE_ATTACK_DESC": "Push the right stick down to dodge attacks with a red indicator.",
+    "UI_BATTLEHINT_LOCO_SPRINT_DESC": "Push the right stick up to sprint, and again to stop.",
+    "UI_BATTLEHINT_ADVANCED_DASH_DESC": "Push the right stick down to dodge.",
+    "UI_BATTLEHINT_JETPACK_HOVER_DESC": "Push the right stick up to briefly hover in the air.",
+    "UI_TUTORIALS_FS_DUEL_1_DESC": "Push the right stick down to dodge attacks marked with a red indicator. These attacks cannot be parried.",
+    "UI_TUTORIAL_FS_JETPACK_3_DESC": "Push the right stick up to briefly hover in the air during your jump. Aiming and shooting in the air also allows you to hover.",
+}
+# The HUD's stim slot shows the button of its input. Reading Dodge there makes the game draw native A's own
+# glyph, and A is the button. (Changing the D-pad right row instead would break it on menus.)
+STIM_SLOT = "ssl/ui/fusion/hud/equipment_panel/code/ui_equipment_panel_widget.sso"
 STIM_GLYPH = ('"textures/ui/nav_panel/xbox/gamepad_xbox_dpad_right.asset/gamepad_xbox_dpad_right.texture.asset"',
               '"textures/ui/nav_panel/ps/gamepad_tpad_right.asset/gamepad_tpad_right.texture.asset"')
 TIP_NATIVE, TIP_VR = (1300, 540), (1390, 630)
@@ -62,9 +85,11 @@ SOURCE_SHA256 = {
     MELTA_HINT: "ea18e124fbc3dfd68b9e96cf635eaa7db18454df533caaaea17fcd320b1eb833",
     HUB_SCREEN: "f89ebeb23612a4191faaf24cb85b3265af4d86a9905153f271df66195e42750b",
     SQUAD_PANEL: "7c9bbf6d9351ea075d2b2a6f0b21687b8099511b50dcd1b5b246cbb729637586",
+    PAUSE_SCREEN: "cfeab995152127e5ebf7434f3d0f937dab55a97253d0f8a0b8005f0d72295524",
     TIPS: "0b7126b627d42c44799ea13e8206a1672b003040b85e16ab34938e2aefede4e8",
     ICONS: "f5a321edb3c47f8dd48b76c04e07baea0db704765e0fd6885a4e790a247eb9a7",
     HUD_VIEW: "2f13aa45e5f358d8115403ee2523a8ccbeb3131150b33a63999e7e3d4934a99d",
+    STIM_SLOT: "e3df8f89a29464fa55722b08c5347d668fe606c589187b2fa24443fe5e95f81f",
 }
 PRIMARY_KEY, SECONDARY_KEY = 2, 4
 PADS = ("gamepad_xenon", "gamepad_xbox_one")
@@ -363,11 +388,29 @@ def patch_squad_prompt(text):
     return changed
 
 
-def patch_pickup_tips(text):
+def patch_pause_prompt(text):
+    # The pause screen's prompt row (Back, Select, Photo Mode) gets one more, in the shape of Photo Mode's,
+    # and each of the four rows the game picks from lists it last.
+    button = re.compile(r"(?ms)^ {9}PhotoMode\s*=\s*\{\n.*?^ {9}\}\n")
+    row = re.compile(r'(?ms)(^ {9}\w+\s*=\s*\{\n {12}__value\s*=\s*\[\n(?: {15}"\w+",?\n)*? {15}"\w+")(\n {12}\]\n)')
+    found = button.findall(text)
+    if len(found) != 1 or len(row.findall(text)) != 4 or "VrControls" in text:
+        raise ValueError("unexpected pause screen prompts")
+    extra = found[0].replace("PhotoMode ", "VrControls", 1)
+    for old, new in (("UI_ACTION_ACTIVATE_PHOTO_MODE", PAUSE_PROMPT), ("UI.PhotoMode", PAUSE_LINK)):
+        if extra.count(f'"{old}"') != 1:
+            raise ValueError("unexpected Photo Mode prompt")
+        extra = extra.replace(f'"{old}"', f'"{new}"')
+    text = text.replace(found[0], found[0] + extra)
+    return row.sub(r'\1,\n               "VrControls"\2', text)
+
+
+def patch_pickup_tips(text, tips=PICKUP_TIPS):
     # Joe, 31 Oct 19:01:11: "I don't know how to use stims or pickups". No {STRING} is left, so the tip
     # has the shape of the stock Guardian Relic tip: words, and completeInputs still naming the input.
-    for key, words in PICKUP_TIPS.items():
-        text, count = re.subn(r'(description\s*=\s*)"%s"' % key, r'\1"%s"' % words, text)
+    # Reminder tips say description, battle hints desc and tutorial cards text.
+    for key, words in tips.items():
+        text, count = re.subn(r'(\b(?:description|desc|text)\s*=\s*)"%s"' % key, r'\1"%s"' % words, text)
         if count != 1:
             raise ValueError(f"unexpected reminder tip {key}")
     return text
@@ -384,6 +427,13 @@ def patch_stim_glyph(text):
     return text[:found[0].start()] + found[0].group().replace(*STIM_GLYPH) + text[found[0].end():]
 
 
+def patch_stim_slot(text):
+    changed, count = re.subn(r'(inputLink\s*=\s*)"Game\.CastAbilityInjector"', r'\1"Game.Dodge"', text)
+    if count != 2 or text.count('"Game.Dodge"'):
+        raise ValueError("unexpected stim slot buttons")
+    return changed
+
+
 def patch_tip_position(text):
     # The tip's stock place straddles what the headset shows: its top and left at the lens edge, 27 to
     # 51 degrees out, its lower right cut away to the corners panel. Here all of it is on that panel,
@@ -395,7 +445,7 @@ def patch_tip_position(text):
     return changed
 
 
-def build(base, source, output, expected_sources=SOURCE_SHA256):
+def build(base, source, output, expected_sources=SOURCE_SHA256, alternative=False):
     with zipfile.ZipFile(base) as z:
         # About 100 entries since the base pack switches every depth-of-field preset off (64 of them).
         if len(z.infolist()) > 256 or any(i.file_size > 2_000_000 for i in z.infolist()) or {INPUT, PRESET} & set(z.namelist()):
@@ -408,9 +458,11 @@ def build(base, source, output, expected_sources=SOURCE_SHA256):
         project_actions = z.read(PROJECT_ACTIONS)
         melta_hint = z.read(MELTA_HINT)
         hub_screen, squad_panel = z.read(HUB_SCREEN), z.read(SQUAD_PANEL)
+        pause_screen = z.read(PAUSE_SCREEN)
         tips, icons, hud_view = z.read(TIPS), z.read(ICONS), z.read(HUD_VIEW)
+        stim_slot = z.read(STIM_SLOT) if alternative else None
     for name, data in ((INPUT, original), (PRESET, preset), (EDITABLE, editable), (KEYMAP, keymap), (PRESET_LIBRARY, library), (PROJECT_ACTIONS, project_actions), (MELTA_HINT, melta_hint),
-                       (HUB_SCREEN, hub_screen), (SQUAD_PANEL, squad_panel), (TIPS, tips), (ICONS, icons), (HUD_VIEW, hud_view)):
+                       (HUB_SCREEN, hub_screen), (SQUAD_PANEL, squad_panel), (PAUSE_SCREEN, pause_screen), (TIPS, tips), (ICONS, icons), (HUD_VIEW, hud_view), *([(STIM_SLOT, stim_slot)] if alternative else [])):
         if hashlib.sha256(data).hexdigest() != expected_sources[name]:
             raise ValueError(f"native source changed: {name}; re-audit preset activation before rebuilding")
     entries[INPUT] = retarget(patch_fire(patch_melee(patch(original.decode("utf-8")))), LAYER, RIGHT_B_LAYER).encode("utf-8")
@@ -424,7 +476,11 @@ def build(base, source, output, expected_sources=SOURCE_SHA256):
     entries[MELTA_HINT] = patch_melta_hint(melta_hint.decode("utf-8")).encode("utf-8")
     entries[HUB_SCREEN] = patch_squad_prompt(hub_screen.decode("utf-8")).encode("utf-8")
     entries[SQUAD_PANEL] = patch_squad_prompt(squad_panel.decode("utf-8")).encode("utf-8")
-    entries[TIPS] = patch_pickup_tips(tips.decode("utf-8").replace("\r", "")).encode("utf-8")
+    entries[PAUSE_SCREEN] = patch_pause_prompt(pause_screen.decode("utf-8").replace("\r", "")).encode("utf-8")
+    words = ALTERNATIVE_TIPS if alternative else PICKUP_TIPS
+    entries[TIPS] = patch_pickup_tips(tips.decode("utf-8").replace("\r", ""), words).encode("utf-8")
+    if alternative:
+        entries[STIM_SLOT] = patch_stim_slot(stim_slot.decode("utf-8").replace("\r", "")).encode("utf-8")
     entries[ICONS] = patch_stim_glyph(icons.decode("utf-8").replace("\r", "")).encode("utf-8")
     entries[HUD_VIEW] = patch_tip_position(hud_view.decode("utf-8").replace("\r", "")).encode("utf-8")
     output = Path(output)
@@ -443,12 +499,15 @@ def build(base, source, output, expected_sources=SOURCE_SHA256):
               "melta_hint_source_sha256": hashlib.sha256(melta_hint).hexdigest(),
               "hub_screen_source_sha256": hashlib.sha256(hub_screen).hexdigest(),
               "squad_panel_source_sha256": hashlib.sha256(squad_panel).hexdigest(),
+              "pause_screen_source_sha256": hashlib.sha256(pause_screen).hexdigest(),
               "tips_source_sha256": hashlib.sha256(tips).hexdigest(),
               "icons_source_sha256": hashlib.sha256(icons).hexdigest(),
               "hud_view_source_sha256": hashlib.sha256(hud_view).hexdigest(),
               "melta_prompt": MELTA_PROMPT,
               "squad_prompt": SQUAD_PROMPT,
-              "pickup_tips": PICKUP_TIPS,
+              "pause_prompt": PAUSE_PROMPT,
+              "pickup_tips": words,
+              **({"scheme": "alternative"} if alternative else {}),
               "input_layout": INPUT_LAYOUT,
               "sprint": "marine player class 70deg/0.85 -> 180deg/0.4; VR forward gate 40deg, click toggle",
               "pak_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
@@ -468,5 +527,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for key in ("base", "source", "out"):
         parser.add_argument("--" + key, type=Path, required=True)
+    parser.add_argument("--alternative", action="store_true", help="hints for the alternative control scheme (docs/ALTERNATIVE_CONTROLS.md)")
     args = parser.parse_args()
-    print(json.dumps(build(args.base, args.source, args.out), indent=2))
+    print(json.dumps(build(args.base, args.source, args.out, alternative=args.alternative), indent=2))

@@ -13,12 +13,14 @@
 #include "VrGrenadeThrow.h"
 #include "VrSupportGrip.h"
 #include "VrSprintCamera.h"
+#include "VrAltControls.h"
 #include "VrCombatRouting.h"
 #include "UnknownGrace.h"
 #include "VrWeaponAim.h"
 #include "VrTwoHandAim.h"
 #include "VrTrace.h"
 #include "VrEyeSourceDiagnostic.h"
+#include "VrControlsPage.h"
 #include "VrLeftAButton.h"
 #include "VrTouchXButton.h"
 #include "VrTapHold.h"
@@ -192,6 +194,8 @@ public:
     bool swing_melee_enabled() const;
     void allow_swing_melee(uintptr_t actor);
     unsigned controls_page(const VrControllerInput& input) const;
+    void set_alternative_controls(bool);
+    bool alternative_controls() const;
     void set_walker(bool); // The player is a Dreadnought (docs/DREADNOUGHT.md): its left fist punches, its right arm is the gun.
     bool set_swing_settings(const VrSwingMelee::Settings&);
     VrSwingMelee::Settings swing_settings() const;
@@ -225,7 +229,7 @@ public:
     void enable_left_push(bool);
     bool left_push_enabled() const;
     // Left-handed play: the gestures see a mirrored player (VrHandedness.h). Set before tracking starts.
-    void set_left_handed(bool value);
+    void set_left_handed(bool value,bool keep_sticks=false);
     bool left_handed() const;
     VrLeftPush::Snapshot left_push_statistics() const;
     // Game rumble -> controller haptics (docs/HAPTICS.md), played from poll_controllers.
@@ -387,6 +391,7 @@ private:
     VrTwoHanded m_two_handed; // Both hands on the sword: no left veto, no guard.
     VrGunMeleeGate m_gun_gate; // Bolter-out swings: triggers released and no support grip for 300 ms.
     VrLeftPush m_left_push;
+    VrStrikeChain m_strikes; // A left punch soon after a swing finishes the combo.
     VrPowerTrigger m_power_trigger; // Power: right trigger pulled before the stroke (VrPowerTrigger::HOLD).
     VrGuard m_guard;
     VrGuardGuide::Tracker m_guard_guide;
@@ -409,6 +414,9 @@ private:
     uintptr_t m_swing_actor{};
     WalkerResume m_walker_resume;
     bool m_walker{},m_touch_controls{};
+    VrAltControls m_alt; // The alternative control scheme; never on a Dreadnought.
+    bool m_keep_sticks{}; // Left-handed with the sticks left alone (the controls page names them).
+    vr_controls_page::Input m_controls_page; // The VR controls page over the pause menu.
     VrLeftAButton m_left_a;
     VrTouchXButton m_touch_x; // Left X and Y on Touch controllers, in place of m_left_a.
     VrTapHold m_menu_button; // Left B, shared by gameplay, menu and viewer polls (menu_button_locked).

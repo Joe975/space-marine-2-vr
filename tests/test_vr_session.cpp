@@ -805,6 +805,102 @@ void pause_menu_left_b(Host& gpu) {
     fake->controller_sample.reset();
     check(gpu.queue->Signal(gpu.fence.Get(),++gpu.tick));wait(gpu.fence.Get(),gpu.tick);
 }
+// The VR controls page: a stick click on the pause menu opens it, any button closes it, and the menu
+// underneath hears neither press.
+void pause_controls_page(Host& gpu) {
+    auto backend=std::make_unique<Backend>();auto* fake=backend.get();fake->present=true;
+    VrSession session{std::move(backend)};session.enable(true);session.set_stereo(true);
+    require(session.set_render_path(VrSession::RenderPath::ordinary),"ordinary path for the controls page fixture");
+    const auto now=std::chrono::steady_clock::now();session.poll(now,gpu.queue.Get());
+    VrControllerInput input;input.enable(true);fake->controller_sample=VrControllerSample{};
+    auto red=gpu.color(1,0,0,32);std::array<EyeTextureCapture,2> eyes;uint32_t token=50;int ms=0;
+    const auto step=[&](uint32_t flags){ // One menu frame, then one poll 10 ms later.
+        const auto when=now+std::chrono::milliseconds(ms);++token;const auto frame=session.ordinary_frame({token,token+100,0},when);require(frame.has_value(),"ordinary pose issued");
+        for(int eye=0;eye<2;++eye){auto m=tracked_meta(frame->eyes[eye],token);m.screen_menu=true;
+            check(eyes[eye].capture(gpu.device.Get(),gpu.queue.Get(),red.Get(),m));const auto image=*eyes[eye].latest(eye);wait(image.fence.Get(),image.fence_value);}
+        require(session.submit_ordinary({{*eyes[0].latest(0),*eyes[1].latest(1)},token},gpu.queue.Get(),when),"a pair carrying the menu panel is submitted");
+        ms+=10;const auto time=now+std::chrono::milliseconds(ms);session.poll_controllers(input,true,time,0,true,flags);return input.snapshot(time).pad.Gamepad;};
+    const auto quiet=[](const XINPUT_GAMEPAD& p){return !p.wButtons && !p.bLeftTrigger && !p.bRightTrigger && !p.sThumbLX && !p.sThumbLY && !p.sThumbRX && !p.sThumbRY;};
+    const auto page=[&]{return session.controls_page(input);};
+    auto& s=*fake->controller_sample;
+    step(0x908);require(page()==vr_controls_page::STRIP,"the pause menu starts with the strip");
+    s.finisher=true;require(quiet(step(0x908)) && page()==vr_controls_page::page({}),"a right stick click opens the page for this player");
+    s={};step(0x908);s.move_y=1;s.turn_x=1;s.fire=1;require(quiet(step(0x908)) && page()!=vr_controls_page::STRIP,"sticks and triggers don't move the menu behind the page");
+    s={};step(0x908);s.interact=true;
+    require(quiet(step(0x908)) && page()==vr_controls_page::STRIP,"right B closes the page and is not Back");
+    require(quiet(step(0x908)),"not even while it is held");s={};step(0x908);step(0x908);
+    s.interact=true;require(step(0x908).wButtons&XINPUT_GAMEPAD_B,"the next right B backs out of the menu");
+    s={};step(0x908);s.sprint=true;step(0x908);require(page()!=vr_controls_page::STRIP,"the left stick click opens it too, for left-handed play");
+    s={};step(0x908);s.menu=true;step(0x908);require(page()==vr_controls_page::STRIP,"left B closes it");
+    s={};for(int i=0;i<4;++i) require(quiet(step(0x908)),"without closing the pause menu as well");
+    s.menu=true;step(0x908);s={};require(step(0x908).wButtons&XINPUT_GAMEPAD_START,"a later left B tap still closes the menu");
+    for(int i=0;i<20;++i) step(0x908);
+    s.finisher=true;step(0u);require(page()==vr_controls_page::STRIP,"no page on a menu that is not the pause menu");
+    s={};step(0u);fake->controller_sample.reset();
+    input.enable(false);require(page()==vr_controls_page::NONE,"nothing for a real gamepad");
+    check(gpu.queue->Signal(gpu.fence.Get(),++gpu.tick));wait(gpu.fence.Get(),gpu.tick);
+}
+// The alternative scheme (VrAltControls.h) through the real poll: play, a menu, a cutscene, the viewer's
+// owner change and the Dreadnought each pick the right rules, and the pause page shows the scheme.
+void alternative_controls(Host& gpu) {
+    auto backend=std::make_unique<Backend>();auto* fake=backend.get();fake->present=true;
+    VrSession session{std::move(backend)};session.enable(true);session.set_stereo(true);
+    require(session.set_render_path(VrSession::RenderPath::ordinary),"ordinary path for the alternative scheme fixture");
+    require(!session.alternative_controls(),"the standard scheme is the default");
+    session.set_alternative_controls(true);require(session.alternative_controls(),"the alternative scheme is chosen");
+    const auto start=std::chrono::steady_clock::now();session.poll(start,gpu.queue.Get());
+    VrControllerInput input;input.enable(true);fake->controller_sample=VrControllerSample{};
+    auto red=gpu.color(1,0,0,32);std::array<EyeTextureCapture,2> eyes;uint32_t token=400;int ms=0;
+    auto& s=*fake->controller_sample;
+    const auto poll=[&](uint32_t flags){const auto time=start+std::chrono::milliseconds(ms);session.poll_controllers(input,true,time,0,true,flags);return input.snapshot(time).pad.Gamepad;};
+    const auto play=[&](uint32_t flags=0){ms+=20;++token;require(session.ordinary_frame({token,token+100,0},start+std::chrono::milliseconds(ms)).has_value(),"gameplay pose issued");return poll(flags);};
+    const auto menu=[&](uint32_t flags=0){ms+=20;++token;const auto when=start+std::chrono::milliseconds(ms);
+        const auto frame=session.ordinary_frame({token,token+100,0},when);require(frame.has_value(),"menu pose issued");
+        for(int eye=0;eye<2;++eye){auto m=tracked_meta(frame->eyes[eye],token);m.screen_menu=true;
+            check(eyes[eye].capture(gpu.device.Get(),gpu.queue.Get(),red.Get(),m));const auto image=*eyes[eye].latest(eye);wait(image.fence.Get(),image.fence_value);}
+        require(session.submit_ordinary({{*eyes[0].latest(0),*eyes[1].latest(1)},token},gpu.queue.Get(),when),"a pair carrying the menu panel is submitted");
+        return poll(flags);};
+    // Long enough for the menu panel to be gone (m_panel_over_stereo_until). Returns the buttons pressed on
+    // the way: a button the panel's last frames still hold is no new press.
+    const auto back_to_play=[&]{WORD out{},last=input.snapshot(start+std::chrono::milliseconds(ms)).pad.Gamepad.wButtons;
+        for(int i=0;i<60;++i){const WORD now=play().wButtons;out|=now&~last;last=now;}
+        require(!(last&(XINPUT_GAMEPAD_A|XINPUT_GAMEPAD_DPAD_RIGHT)),"nothing is left held in play");return out;};
+    constexpr WORD A=XINPUT_GAMEPAD_A,LS=XINPUT_GAMEPAD_LEFT_THUMB,STIM=XINPUT_GAMEPAD_DPAD_RIGHT;
+    play();play();
+    s.confirm=true;require((play().wButtons&(A|STIM))==STIM,"right A in play is the stim");
+    s={};back_to_play();s.move_y=1;play();s.turn_y=1;require(play().wButtons&LS,"right stick up sprints");
+    s.turn_y=0;play();s.turn_y=-1;auto p=play();require((p.wButtons&A) && !(p.wButtons&LS) && p.sThumbLY==32767,"right stick down dodges the way the walking stick points");
+    s={};back_to_play();s.turn_y=-1;p=play();require((p.wButtons&A) && p.sThumbLY==-32767,"and backwards with it at rest");
+    s={};back_to_play();s.move_y=1;s.sprint=true;play();require(!(play().wButtons&LS),"the left stick click doesn't sprint");
+    // A menu: A confirms. The press that closed it does nothing in play until it is let go.
+    s={};menu();s.confirm=true;require((menu().wButtons&(A|STIM))==A,"right A confirms on a menu");
+    require(!(back_to_play()&(A|STIM)),"the A that closed the menu is no stim and no dodge");
+    s={};play();s.confirm=true;require(play().wButtons&STIM,"the next press is a stim");
+    s={};menu();s.turn_y=1;require(menu().sThumbRY==32767,"the right stick moves the menu");
+    s.move_y=1;require(!(back_to_play()&LS),"still pushed as the menu closes it doesn't sprint");
+    // A cutscene.
+    s={};play(0x810);s.confirm=true;require((play(0x810).wButtons&(A|STIM))==A,"right A is A in a cutscene");
+    require(!(play().wButtons&(A|STIM)),"and no stim as it ends");
+    // The Battle Barge (0x800): its small pop-ups never reach the menu panel and are accepted with native A.
+    for(const uint32_t flags:{0x800u,0x400u}) {
+        s={};play(flags);s.confirm=true;require((play(flags).wButtons&(A|STIM))==A,"right A stays A in the hub and while the game is paused");
+        require(!(play().wButtons&(A|STIM)),"held as the hub ends, it is no stim and no dodge");
+        s={};play();s.confirm=true;require((play().wButtons&(A|STIM))==STIM,"and the next press is a stim");
+        s={};back_to_play();
+    }
+    s.move_y=1;play(0x800);s.turn_y=1;require(play(0x800).wButtons&LS,"the right stick still sprints in the hub");s={};back_to_play();
+    // The pause menu's page.
+    s={};menu(0x908);s.finisher=true;menu(0x908);
+    require(session.controls_page(input)==vr_controls_page::page({.alternative=true}),"the pause page shows the alternative scheme");
+    s={};menu(0x908);s.interact=true;menu(0x908);s={};menu(0x908);
+    session.set_walker(true);s.finisher=true;menu(0x908);
+    require(session.controls_page(input)==vr_controls_page::page({.walker=true}),"the Dreadnought's page is the standard one");
+    s={};menu(0x908);s.interact=true;menu(0x908);s={};back_to_play();
+    s.confirm=true;require((play().wButtons&(A|STIM))==A,"on a Dreadnought right A keeps its standard use");
+    session.set_walker(false);require(!(play().wButtons&STIM),"held as the Dreadnought ends, it is no stim");
+    s={};play();fake->controller_sample.reset();
+    check(gpu.queue->Signal(gpu.fence.Get(),++gpu.tick));wait(gpu.fence.Get(),gpu.tick);
+}
 void menu_input_trace(Host& gpu) {
     auto backend=std::make_unique<Backend>();auto* fake=backend.get();fake->present=true;
     VrSession session{std::move(backend)};session.enable(true);session.set_stereo(true);
@@ -1538,18 +1634,31 @@ void melee_hand_arbitration_session() {
     require((thrust()&XINPUT_GAMEPAD_DPAD_UP) && session.left_push_statistics().pushes==2,"a fist thrust with the grip squeezed sends the held strike");
     sample.parry=0;fake->pose.fingers[0].reset();rest(10);
     loadout=false;rest(20);require(!(thrust()&XINPUT_GAMEPAD_DPAD_UP) && session.left_push_statistics().pushes==2,"with the bolter out a push does nothing");
+    // 28 Dec: a hard bolter swing across the body, then a left punch past the sword hand: the combo's finisher.
+    // The sword hand pulls back as the fist goes out, and must not become a second swing.
+    {
+        const auto before=session.swing_statistics().swings;WORD b{},late{};
+        for(int i=1;i<=4;++i) b|=step({front.x+.3f-.13f*i,front.y,front.z},side);
+        const Right across{front.x+.3f-.52f,front.y,front.z};
+        for(int i=0;i<12;++i) b|=step(across,left_hand(-.1f,1.25f,-.1f,2));
+        require((b&XINPUT_GAMEPAD_RIGHT_SHOULDER) && !(b&XINPUT_GAMEPAD_DPAD_UP),"the bolter swing is a light attack");
+        for(int i=0;i<=8;++i) late|=step({across.x,across.y,across.z+.045f*i},left_hand(-.1f,1.25f,-.1f-.06f*i,2));
+        late|=rest(30);
+        require((late&XINPUT_GAMEPAD_DPAD_UP) && !(late&XINPUT_GAMEPAD_RIGHT_SHOULDER) && session.left_push_statistics().combos==1 && session.swing_statistics().swings==before+1,
+            "swing, then punch: one light attack and one finisher");
+    }
     // A Dreadnought holds its gun all the time: a left punch is its light melee, and its gun arm never swings.
     session.set_walker(true);rest(20);
     {
         VrControllerInput guide;
         require(!session.controls_page(guide),"no motion guide for gamepad chase");
         guide.enable(true);
-        require(session.controls_page(guide)==5,"walker pause guide");
+        require(session.controls_page(guide)==vr_controls_page::STRIP,"motion controls get the strip");
         guide.native_passthrough(true);
         require(!session.controls_page(guide),"no motion guide in native passthrough");
     }
     sample.aim=.65f;
-    {const auto b=thrust();require((b&XINPUT_GAMEPAD_RIGHT_SHOULDER) && !(b&XINPUT_GAMEPAD_DPAD_UP) && session.left_push_statistics().pushes==3,"the Dreadnought's left punch is its light melee");}
+    {const auto b=thrust();require((b&XINPUT_GAMEPAD_RIGHT_SHOULDER) && !(b&XINPUT_GAMEPAD_DPAD_UP) && session.left_push_statistics().pushes==4,"the Dreadnought's left punch is its light melee");}
     sample.aim=0;
     require(!(stroke(.13f)&XINPUT_GAMEPAD_RIGHT_SHOULDER),"swinging the Dreadnought's gun arm punches nothing");
     session.set_walker(false);rest(20);require(!(thrust()&(XINPUT_GAMEPAD_RIGHT_SHOULDER|XINPUT_GAMEPAD_DPAD_UP)),"a marine again: with the bolter out a push does nothing");
@@ -2450,7 +2559,7 @@ int main(int argc,char** argv) {
         if(argc==2 && std::string_view{argv[1]}=="--cpu-only"){std::cout<<"CPU-only session regression and actual support ownership passed\n";return 0;}
         Host gpu;
         ordinary_submission(gpu);ordinary_fence_gated_worker(gpu);ordinary_deferred_capacity(gpu,false);ordinary_deferred_capacity(gpu,true);
-        menu_only_submission(gpu);screen_menu_over_stereo(gpu);menu_input_trace(gpu);pause_menu_left_b(gpu);menu_controls_coverage(gpu);
+        menu_only_submission(gpu);screen_menu_over_stereo(gpu);menu_input_trace(gpu);pause_menu_left_b(gpu);pause_controls_page(gpu);alternative_controls(gpu);menu_controls_coverage(gpu);
         lease_follows_completion_queue(gpu);submit_thread_session(gpu);
         skipped_transfers_recover(gpu);
         auto backend = std::make_unique<Backend>(); auto* fake = backend.get(); fake->gpu = &gpu;

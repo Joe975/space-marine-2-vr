@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <sstream>
+#include <string>
 #include "LockedClockRead.h"
 
 struct VrControllerSample {
@@ -32,6 +34,9 @@ struct VrControllerSample {
     bool touch_layout{}; // Touch controllers (Quest, Rift S): no trackpads, so stim, scoreboard and the held ability move (docs/QUEST_STEAM_LINK.md).
     bool cinematic{}; // The game's cutscene flag: a held right stick click doesn't detonate.
     bool walker{}; // Playing the Dreadnought: a left punch is its light melee (RB), the equipment button its stomp (D-pad up).
+    // The alternative scheme (VrAltControls.h) has rewritten this sample: confirm is the dodge and sprint the
+    // sprint toggle, both from the turning stick, and these two are what the A button and the walking stick's click became.
+    bool alternative{},stim{},scoreboard{};
 };
 
 // Cached pad reads never call SteamVR or advance snap-turn state on the game's input thread.
@@ -84,6 +89,24 @@ public:
     // DODGE_MAX_PRESS even with A still down: a held press is the same one dodge as a tap and never
     // runs. Shorter presses are untouched. Menus keep a plain A, held for as long as it is held.
     static constexpr auto DODGE_MAX_PRESS=std::chrono::milliseconds(350);
+    // Strikes go where the player looks (docs/MELEE_SCHEMES_2026-12-28.md). The game's melee target
+    // selector reads the left stick (Game.Movement) before its camera, so a strike made while backing off
+    // or strafing went after the stick: in Joe's 29-31 Oct sessions 38% ended over 30 degrees off his gaze
+    // with the stick elsewhere, 5% with it near the gaze. From each new strike press (RB, D-pad up) the
+    // stick the game gets points along the gaze for this long, then the player's own stick returns. The game
+    // reads it 150-250 ms after a press and later for queued swings: 400 ms still lost some third swings. 0 is
+    // off. A dodge keeps its own direction: a press cancels the aim and none starts during its start-up.
+    static constexpr auto STRIKE_AIM_DEFAULT=std::chrono::milliseconds(600),STRIKE_AIM_MAX=std::chrono::milliseconds(2000);
+    static std::optional<std::chrono::milliseconds> parse_strike_aim(const std::string& text) {
+        std::istringstream in{text};long ms{};std::string extra;
+        if(!(in>>ms) || in>>extra || ms<0 || ms>STRIKE_AIM_MAX.count()) return {};
+        return std::chrono::milliseconds(ms);
+    }
+    void set_strike_aim(std::chrono::milliseconds value) {
+        std::lock_guard lock{m_mutex};m_strike_aim=std::clamp(value,std::chrono::milliseconds(0),std::chrono::milliseconds(STRIKE_AIM_MAX));m_strike_aim_until={};
+    }
+    std::chrono::milliseconds strike_aim() const { std::lock_guard lock{m_mutex};return m_strike_aim; }
+    uint64_t strikes_aimed() const { std::lock_guard lock{m_mutex};return m_strikes_aimed; }
     // The game detonates a placed melta charge on X held 0.3 s (keymap.sso AbilityRoutineDetonate:
     // InputActionHold, time 0.3, moved to X by the controls pack); throwing is X pressed (UseEquipment).
     // A quick trackpad click is shorter than that, so it throws but can't detonate (26 Oct: "we have no
@@ -100,6 +123,7 @@ public:
     // stick up holds D-pad right with hysteresis (STIM_PRESS, STIM_RELEASE), for at least STIM_MIN_HOLD so a
     // flick still reaches the game; the left stick click held SCOREBOARD_HOLD holds Back while
     // it stays held (the click's sprint toggle still happens, and the scoreboard cancels sprint).
+    static constexpr auto SPRINT_STOP_GAP=std::chrono::milliseconds(80),SPRINT_STOP_PRESS=std::chrono::milliseconds(100);
     static constexpr auto STIM_MIN_HOLD=std::chrono::milliseconds(150),SCOREBOARD_HOLD=std::chrono::milliseconds(1000);
     static constexpr float STIM_PRESS=.7f,STIM_RELEASE=.4f; // right stick Y, upwards
     // Re-arming after a disarm (docs/CONTROL_CUTOUT_2026-10-26.md). Until 26 Oct every disarm
@@ -130,9 +154,9 @@ public:
     };
     // One bit per control the neutral check reads; held() names them for logs and the trace.
     enum Control : uint32_t { MOVE,TURN,CONFIRM,INTERACT,SPRINT,MENU,MENU_X,RECENTER,ABILITY,FINISHER,SWING,LEFT_PUSH,
-        SELECT_PRIMARY,SELECT_SECONDARY,SALUTE,GUARD,GRENADE_THROW,FIRE,AIM,MELEE,PARRY,GRENADE,UTILITY,CONTROLS };
+        SELECT_PRIMARY,SELECT_SECONDARY,SALUTE,GUARD,GRENADE_THROW,FIRE,AIM,MELEE,PARRY,GRENADE,UTILITY,STIM,SCOREBOARD,CONTROLS };
     static constexpr std::array<const char*,CONTROLS> CONTROL_NAMES{"move","turn","confirm","interact","sprint","menu","menu_x","recenter","ability",
-        "finisher","swing","left_push","select_primary","select_secondary","salute","guard","grenade_throw","fire","aim","melee","parry","grenade","utility"};
+        "finisher","swing","left_push","select_primary","select_secondary","salute","guard","grenade_throw","fire","aim","melee","parry","grenade","utility","stim","scoreboard"};
     // Raw grips VrSession's gestures mask while they own them (grenade, support, holsters).
     static constexpr uint32_t GESTURE_GRIPS=(1u<<MELEE)|(1u<<PARRY);
     // The controls in value that are not at rest (the same thresholds as the old neutral check).
@@ -144,6 +168,7 @@ public:
         set(SELECT_PRIMARY,value.select_primary);set(SELECT_SECONDARY,value.select_secondary);set(SALUTE,value.salute);set(GUARD,value.guard);
         set(GRENADE_THROW,value.grenade_throw);set(FIRE,value.fire>0.05f);set(AIM,value.aim>0.05f);set(MELEE,value.melee>0.35f);
         set(PARRY,value.parry>0.35f);set(GRENADE,value.grenade>0.35f);set(UTILITY,value.utility_press>0.35f);
+        set(STIM,value.stim);set(SCOREBOARD,value.scoreboard);
         return mask;
     }
     // Puts the controls in mask at rest in value.
@@ -172,6 +197,8 @@ public:
         if(on(PARRY)) value.parry=0;
         if(on(GRENADE)) value.grenade=0;
         if(on(UTILITY)) value.utility_press=0;
+        if(on(STIM)) value.stim=false;
+        if(on(SCOREBOARD)) value.scoreboard=false;
     }
     struct Snapshot { bool enabled{}, armed{}; XINPUT_STATE pad{}; uint64_t snaps{}; float snap_degrees{30}; const char* reason{"disabled"}; float chainsword_rev{};
         uint32_t blocked{};           // Controls held when input last armed, still waiting for their release.
@@ -305,7 +332,7 @@ public:
                 m_dodge_down=value.confirm && (m_last_held&(1u<<CONFIRM)); // A held through the stall is not a new press, so not a new dodge.
                 ++m_stall_resumes;m_last_stall_ms=std::chrono::duration<double,std::milli>(now-stalled_from).count();
             } else {
-                m_sprinting=false;m_sprint_down=value.sprint;
+                m_sprinting=false;m_sprint_down=value.sprint;m_board_down=value.alternative?value.scoreboard:value.sprint;
                 if(m_rearm.whole_pad) { if(!held(value)) {m_armed=true;m_snap_ready=true;m_blocked=0;} }
                 else { m_armed=true;m_snap_ready=true;m_blocked=held(value); }
                 m_reason=!m_armed?"awaiting neutral controls":m_blocked?"active, held controls wait for release":"active";
@@ -375,15 +402,25 @@ public:
         const bool sprint_edge=value.sprint && !m_sprint_down;
         m_sprint_down=value.sprint;
         const bool touch_play=value.touch_layout && !value.menu_navigation;
-        if(sprint_edge) m_sprint_from=now;
-        const bool scoreboard=touch_play && value.sprint && m_sprint_from!=std::chrono::steady_clock::time_point{} && now-m_sprint_from>=SCOREBOARD_HOLD;
+        const bool board_click=value.alternative?value.scoreboard:value.sprint;
+        if(board_click && !m_board_down) m_board_from=now;
+        m_board_down=board_click;
+        const bool scoreboard=touch_play && board_click && m_board_from!=std::chrono::steady_clock::time_point{} && now-m_board_from>=SCOREBOARD_HOLD;
         // Native camera yaw is independent of the VR body. The controls pack
         // removes its camera-angle veto; enforce forward eligibility here before
         // heading conversion, retaining click-to-sprint until stopping/cancelling.
         const bool sprint_forward=magnitude>(.2f+.8f*.4f) && value.move_y/magnitude>=.766044443f;
-        if(sprint_edge) m_sprinting=!m_sprinting;
-        if(!sprint_forward || value.confirm || value.fire>.05f || value.aim>.05f || value.parry>.35f || value.grenade>.35f || value.guard || value.grenade_throw || value.swing_melee || value.left_push || value.finisher || value.menu || scoreboard) m_sprinting=false;
-        if(m_sprinting) pad.wButtons|=XINPUT_GAMEPAD_LEFT_THUMB;
+        // The game flips sprint on each new press (its default, isSprintToggleEnabled), so letting native LS go
+        // doesn't stop it: 29 Dec, 8.7 m/s until the walking stick was let go, and the next press stopped it. The
+        // alternative scheme clicks once more to stop. With the game set to hold, that is a 0.1 s blip.
+        if(sprint_edge && now>=m_sprint_stop_until) {
+            if(value.alternative && m_sprinting) m_sprint_stop_until=now+SPRINT_STOP_GAP+SPRINT_STOP_PRESS;
+            m_sprinting=!m_sprinting;
+        }
+        // These stop it in the game too, so no click: it would start it again.
+        if(value.menu_navigation) m_sprint_stop_until={};
+        if(!sprint_forward || value.confirm || value.fire>.05f || value.aim>.05f || value.parry>.35f || value.grenade>.35f || value.guard || value.grenade_throw || value.swing_melee || value.left_push || value.finisher || value.menu || scoreboard) {m_sprinting=false;m_sprint_stop_until={};}
+        if(m_sprinting || (now<m_sprint_stop_until && now>=m_sprint_stop_until-SPRINT_STOP_PRESS)) pad.wButtons|=XINPUT_GAMEPAD_LEFT_THUMB;
         if (value.menu) { pad.wButtons |= XINPUT_GAMEPAD_START; }
         pad.bRightTrigger=BYTE(std::lround(std::clamp(value.fire,0.0f,1.0f)*255));
         pad.bLeftTrigger=BYTE(std::lround(std::clamp(value.aim,0.0f,1.0f)*255));
@@ -398,11 +435,12 @@ public:
         if(m_detonate && !detonate_was) m_equipment_until=now+EQUIPMENT_MIN_HOLD;
         if(no_detonate) m_equipment_until={};
         const bool stim_was=m_stim;
-        if(!touch_play || !std::isfinite(value.turn_y)) m_stim=false;
+        if(value.alternative) m_stim=value.stim && !value.menu_navigation;
+        else if(!touch_play || !std::isfinite(value.turn_y)) m_stim=false;
         else if(value.turn_y>=STIM_PRESS) m_stim=true;
         else if(value.turn_y<STIM_RELEASE) m_stim=false;
         if(m_stim && !stim_was) m_stim_until=now+STIM_MIN_HOLD;
-        if(!touch_play) m_stim_until={};
+        if(value.menu_navigation || !(touch_play || value.alternative)) m_stim_until={};
         if(m_stim || now<m_stim_until) pad.wButtons|=XINPUT_GAMEPAD_DPAD_RIGHT;
         if(scoreboard) pad.wButtons|=XINPUT_GAMEPAD_BACK;
         if(m_melee || (value.swing_melee && !value.swing_power) || (value.left_push && value.walker)) pad.wButtons|=XINPUT_GAMEPAD_RIGHT_SHOULDER;
@@ -427,7 +465,8 @@ public:
                 (value.utility_y>=0 ? XINPUT_GAMEPAD_Y : XINPUT_GAMEPAD_DPAD_DOWN) :
                 (value.utility_x>=0 ? XINPUT_GAMEPAD_DPAD_RIGHT : XINPUT_GAMEPAD_BACK);
         }
-        pad.wButtons|=m_utility;
+        // The trackpad's right side is no stim in the alternative scheme; on a menu it is still D-pad right.
+        if(!(value.alternative && !value.menu_navigation && m_utility==XINPUT_GAMEPAD_DPAD_RIGHT)) pad.wButtons|=m_utility;
         if(value.ability) pad.wButtons|=XINPUT_GAMEPAD_Y;
         // A Dreadnought carries no grenades or equipment. Its ability (native Y) stays: it heals.
         if(value.walker && !value.menu_navigation && !value.cinematic) {
@@ -436,6 +475,7 @@ public:
             if(pad.wButtons&XINPUT_GAMEPAD_X) pad.wButtons=WORD((pad.wButtons&~(XINPUT_GAMEPAD_X|XINPUT_GAMEPAD_RIGHT_SHOULDER))|XINPUT_GAMEPAD_DPAD_UP);
         }
         if(value.menu_navigation && value.menu_x) pad.wButtons|=XINPUT_GAMEPAD_X;
+        aim_strike(pad,value,heading,now);
         publish(pad);
         return delta;
     }
@@ -514,11 +554,24 @@ private:
             if(!std::isfinite(axis) || axis<0 || axis>1.01f) return false;
         return std::isfinite(value.utility_x) && std::isfinite(value.utility_y) && std::abs(value.utility_x)<=1.01f && std::abs(value.utility_y)<=1.01f;
     }
+    // The game's stick along the gaze while a strike picks its target (STRIKE_AIM_DEFAULT). heading is the
+    // gaze clockwise from the game's camera, so this is "stick forward" in the player's view.
+    void aim_strike(XINPUT_GAMEPAD& pad,const VrControllerSample& value,float heading,std::chrono::steady_clock::time_point now) {
+        const bool play=!value.menu_navigation && !value.cinematic;
+        const bool strike=play && (pad.wButtons&(XINPUT_GAMEPAD_RIGHT_SHOULDER|XINPUT_GAMEPAD_DPAD_UP))!=0;
+        if(play && value.confirm) m_strike_dodge_until=now+NEUTRAL_DODGE_DIRECTION_HOLD;
+        if(!play || now<m_strike_dodge_until) m_strike_aim_until={};
+        else if(strike && !m_strike_down && m_strike_aim.count()>0) {m_strike_aim_until=now+m_strike_aim;++m_strikes_aimed;}
+        m_strike_down=strike;
+        if(now>=m_strike_aim_until) return;
+        pad.sThumbLX=SHORT(std::lround(std::sin(heading)*32767));
+        pad.sThumbLY=SHORT(std::lround(std::cos(heading)*32767));
+    }
     static void latch(float force,bool& held) { if(force<=0.35f) held=false;else if(force>=0.65f) held=true; }
     void publish(const XINPUT_GAMEPAD& pad) {
         // A stall that may resume keeps the sprint toggle: running on after a long frame.
-        if(!m_armed && !stalling()) {m_sprinting=m_sprint_down=false;m_sprint_from={};}
-        if(!m_armed) { m_chainsword_rev=0;m_melee=m_parry=m_grenade=m_parry_yielded=m_detonate=m_finisher_down=m_stim=false;m_equipment_until=m_stim_until={};m_utility=0;m_neutral_dodge=m_dodge_down=false;m_dodge_direction_until=m_dodge_press_until={}; }
+        if(!m_armed && !stalling()) {m_sprinting=m_sprint_down=m_board_down=false;m_board_from=m_sprint_stop_until={};}
+        if(!m_armed) { m_chainsword_rev=0;m_melee=m_parry=m_grenade=m_parry_yielded=m_detonate=m_finisher_down=m_stim=false;m_equipment_until=m_stim_until={};m_utility=0;m_neutral_dodge=m_dodge_down=false;m_dodge_direction_until=m_dodge_press_until={};m_strike_down=false;m_strike_aim_until=m_strike_dodge_until={}; }
         if (pad.wButtons != m_state.Gamepad.wButtons || pad.sThumbLX != m_state.Gamepad.sThumbLX || pad.sThumbLY != m_state.Gamepad.sThumbLY ||
             pad.bLeftTrigger!=m_state.Gamepad.bLeftTrigger || pad.bRightTrigger!=m_state.Gamepad.bRightTrigger) {
             ++m_state.dwPacketNumber;
@@ -532,9 +585,12 @@ private:
     WORD m_native_dpad_down{},m_native_dpad_hidden{};int m_native_scale_steps{};
     bool m_melee{},m_parry{},m_grenade{},m_parry_yielded{},m_detonate{},m_finisher_down{},m_stim{};
     bool m_neutral_dodge{},m_dodge_down{};
-    bool m_sprinting{},m_sprint_down{};
+    bool m_sprinting{},m_sprint_down{},m_board_down{};
     float m_chainsword_rev{};
-    std::chrono::steady_clock::time_point m_dodge_direction_until{},m_dodge_press_until{},m_equipment_until{},m_stim_until{},m_sprint_from{},m_finisher_from{};
+    std::chrono::steady_clock::time_point m_dodge_direction_until{},m_dodge_press_until{},m_equipment_until{},m_stim_until{},m_board_from{},m_sprint_stop_until{},m_finisher_from{};
+    std::chrono::milliseconds m_strike_aim{STRIKE_AIM_DEFAULT};
+    std::chrono::steady_clock::time_point m_strike_aim_until{},m_strike_dodge_until{};
+    bool m_strike_down{};uint64_t m_strikes_aimed{};
     WORD m_utility{},m_test_button{};
     DWORD m_test_packet{};
     std::chrono::steady_clock::time_point m_test_until{};

@@ -191,6 +191,16 @@ class WindowSelfTest(unittest.TestCase):
                                    capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=120)
             self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
             self.assertIs(json.loads(again.stdout)['stick_pitch'], shown)
+        # The "Alternative control scheme" box: off for a new player and for anything but true.
+        self.assertIs(view['alternative_controls'], False)
+        for saved, shown in ((True, True), (False, False), ('true', False)):
+            (work / 'state/settings.json').write_text(json.dumps({'game_root': None, 'channel': 'stable', 'alternative_controls': saved}), encoding='utf-8')
+            again = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
+                                    str(package / 'app/Sm2VrApp.ps1'), '-SelfTest'],
+                                   capture_output=True, text=True, encoding='utf-8', errors='replace', env=env, timeout=120)
+            self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+            self.assertIs(json.loads(again.stdout)['alternative_controls'], shown)
+        self.assertIn("$alternativeBox.Text = 'Alternative control scheme'", (package / 'app/Sm2VrApp.ps1').read_text(encoding='utf-8'))
         # The "Diagnostic logging" box (issue #4): off for a new player and for anything but true.
         self.assertIs(view['diagnostic_log'], False)
         for saved, shown in ((True, True), (False, False), ('true', False)):

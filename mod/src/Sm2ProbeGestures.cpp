@@ -208,7 +208,7 @@ void Sm2Probe::log_gestures() {
         spdlog::info("GuardGuide: state={} changes={} polls hidden={} idle={} turn={} blocked={} active={}",VrGuardGuide::name(s.state),s.changes,s.polls[0],s.polls[1],s.polls[2],s.polls[3],s.polls[4]);
     }
     const auto push=m_vr_session->left_push_statistics();
-    spdlog::info("VrLeftPush: enabled={} pushes={} ready={} forward={} height={} lateral={} travel={} peak={}",m_vr_session->left_push_enabled(),push.pushes,push.ready,push.forward,push.height,push.lateral,push.travel,push.peak);
+    spdlog::info("VrLeftPush: enabled={} pushes={} combos={} ready={} forward={} height={} lateral={} travel={} peak={}",m_vr_session->left_push_enabled(),push.pushes,push.combos,push.ready,push.forward,push.height,push.lateral,push.travel,push.peak);
     if(const auto r=m_vr_session->rumble_statistics();r.enabled) {
         const auto& registration=EngineControllerRegistration::get();
         // amplitude_bins: applied pulses under 0.1, 0.25, 0.5 and above (vr_rumble::Driver::bins).

@@ -137,7 +137,12 @@ function Build-Sm2Pack {
         New-Item -ItemType Directory -Force -Path (Split-Path $chase) | Out-Null
         Invoke-Sm2Python $py (Join-Path $b 'build_chase_cam.py') @('--base', $out.menus, '--out', $chase) | Out-Null
         if (-not (Test-Path -LiteralPath $chase -PathType Leaf)) { throw 'The chase camera builder wrote no pack.' }
-        # The Dreadnought's packs: each of the two above with the walker added (docs/DREADNOUGHT.md). An extra,
+        # The controls pack again, with the hints of the alternative control scheme (docs/ALTERNATIVE_CONTROLS.md).
+        $alternative = Join-Path (Join-Path (Join-Path $work 'controls') 'alternative') $name
+        New-Item -ItemType Directory -Force -Path (Split-Path $alternative) | Out-Null
+        Invoke-Sm2Python $py (Join-Path $b 'build_vr_controls.py') @('--base', $out.menus, '--source', (Join-Path $paks 'default_other.pak'), '--out', $alternative, '--alternative') | Out-Null
+        if (-not (Test-Path -LiteralPath $alternative -PathType Leaf)) { throw 'The alternative controls builder wrote no pack.' }
+        # The Dreadnought's packs: the controls and chase packs with the walker added (docs/DREADNOUGHT.md). An extra,
         # so a game update that breaks it must not stop the Marine from being installed. Releases leave it out.
         $walkers = Join-Path (Join-Path $work 'controls') 'dreadnought'
         $walkerNote = $null
@@ -154,6 +159,7 @@ function Build-Sm2Pack {
         Move-Item -LiteralPath (Join-Path $work 'controls') -Destination $packDir
         $pak = Join-Path $packDir $name
         $chasePak = Join-Path (Join-Path $packDir 'chase') $name
+        $alternativePak = Join-Path (Join-Path $packDir 'alternative') $name
         $record = { param($p) [pscustomobject]@{ path = $p; sha256 = (Get-Sm2Sha256 $p) } }
         $walker = $null
         if ($Package.Dreadnought -and -not $walkerNote) {
@@ -161,7 +167,7 @@ function Build-Sm2Pack {
             $walker = & $record (Join-Path $walkers $name)
             $walker | Add-Member NoteProperty chase (& $record (Join-Path (Join-Path $walkers 'chase') $name))
         }
-        return [pscustomobject]@{ path = $pak; sha256 = (Get-Sm2Sha256 $pak); chase = (& $record $chasePak); dreadnought = $walker; dreadnought_error = $walkerNote }
+        return [pscustomobject]@{ path = $pak; sha256 = (Get-Sm2Sha256 $pak); chase = (& $record $chasePak); alternative = (& $record $alternativePak); dreadnought = $walker; dreadnought_error = $walkerNote }
     } finally {
         if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
     }
@@ -264,6 +270,7 @@ function Get-Sm2InstallProblems {
     if (-not $InstallState.pack -or -not (Test-Path -LiteralPath $InstallState.pack.path) -or (Get-Sm2Sha256 $InstallState.pack.path) -ne $InstallState.pack.sha256) { $problems += 'the data pack is missing or changed' }
     elseif (-not (Test-Sm2PackLayout $InstallState.pack.path)) { $problems += 'the data pack was built for an older version of the mod' }
     elseif (-not $InstallState.pack.chase -or -not (Test-Path -LiteralPath $InstallState.pack.chase.path) -or (Get-Sm2Sha256 $InstallState.pack.chase.path) -ne $InstallState.pack.chase.sha256) { $problems += 'the chase camera pack is missing or changed' }
+    elseif (-not $InstallState.pack.alternative -or -not (Test-Path -LiteralPath $InstallState.pack.alternative.path) -or (Get-Sm2Sha256 $InstallState.pack.alternative.path) -ne $InstallState.pack.alternative.sha256) { $problems += 'the alternative controls pack is missing or changed' }
     return $problems
 }
 

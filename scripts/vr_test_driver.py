@@ -16,7 +16,8 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 BUTTONS = {"dodge": 1, "interact": 2, "sprint": 4, "menu": 8, "recenter": 16,
-           "finisher": 32, "fire_touch": 64, "fire_touch_valid": 128}
+           "finisher": 32, "fire_touch": 64, "fire_touch_valid": 128,
+           "stick_up": 256, "stick_down": 512}  # The turning stick pushed up or down.
 DEFAULT_LEFT = [-.25, -.35, -.45, 0, 0, 0]
 DEFAULT_RIGHT = [.25, -.35, -.45, 0, 0, 0]
 

@@ -70,6 +70,40 @@ int main(int argc,char** argv) {try {
         require(guard.resolve(G::left,false,bad,bad,1,start+600ms)==good,"ignore transient carry");
         for(int i=0;i<40;++i) require(guard.resolve(G::two_handed,true,bad,good,1,start+1s+i*40ms)==bad,"heavy slide cannot teach a fit");
     }
+    {   // The pistol's idle animation turns it in the hand for 2-7 s (29 Dec playtest).
+        using G=vr_weapon::Grip;
+        const auto good=at(0,0,0);auto idle=at(.1f,.2f,0);idle[0]=idle[5]=0;idle[1]=1;idle[4]=-1;
+        struct Play {
+            vr_weapon::FitGuard guard;vr_weapon::FitGuard::Time now{};vr_arm::Matrix out{};
+            // Holds one socket pose at 40 frames a second; returns how many seconds the drawn fit was not `wanted`.
+            float hold(G grip,const vr_arm::Matrix& pose,float seconds,const vr_arm::Matrix& wanted) {
+                int wrong=0;
+                for(int i=0;i<int(seconds*40+.5f);++i) {now+=std::chrono::milliseconds(25);out=guard.resolve(grip,true,pose,pose,1,now);wrong+=out!=wanted;}
+                return wrong/40.f;
+            }
+        };
+        Play play;
+        play.hold(G::left,good,6,good);
+        for(int i=0;i<4;++i) {
+            require(play.hold(G::left,idle,3,good)==0,"an idle animation never turns a trusted pistol");
+            require(play.hold(G::left,good,5,good)==0,"the pistol is still right when the idle animation ends");
+        }
+        Play longer;
+        longer.hold(G::left,good,20,good);longer.hold(G::left,idle,14,idle);
+        require(longer.out==idle,"a pose held longer than the trust earned replaces the pistol's fit (a new pistol)");
+        require(longer.hold(G::left,good,2,good)<=.8f,"the longer-seen fit comes back as soon as its pose is held");
+        require(longer.hold(G::left,idle,3,good)==0,"and is trusted again at once");
+        Play fresh;
+        fresh.hold(G::left,good,3,good);fresh.hold(G::left,idle,4,good);
+        require(fresh.hold(G::left,good,5,good)<=.8f,"an idle animation soon after a draw is undone at once");
+        Play drawn;
+        drawn.hold(G::left,idle,.3f,idle);
+        require(drawn.hold(G::left,good,12,good)<=1.2f,"a pistol first seen turned is put right within about a second");
+        require(drawn.hold(G::left,idle,3,good)==0,"a briefly seen first fit does not come back");
+        Play rifle;
+        rifle.hold(G::right,good,12,good);
+        require(rifle.hold(G::right,idle,3,idle)<=.8f,"a primary still takes a new socket after 750 ms");
+    }
     const std::vector<std::string> names{"ROOT","BACKup","ARM2R","HANDR","GUN_ANIM","Gun_pose","OTHER"};
     std::vector<int32_t> parents{-1,0,1,2,1,4,0};
     std::vector<vr_arm::Matrix> original{at(10,0,20),at(0,1,0),at(.3f,.3f,0),at(.4f,0,0),at(.1f,.2f,.3f),at(.2f,0,0),at(0,0,3)};
